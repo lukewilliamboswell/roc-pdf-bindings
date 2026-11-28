@@ -35,5 +35,15 @@
     "url": "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst"
   },
   "wasmtime": ">=51,<52",
-  "jsonschema": ">=4.23,<5"
+  "jsonschema": ">=4.23,<5",
+  "roc_pdf_license": {
+    "url": "https://raw.githubusercontent.com/lukewilliamboswell/roc-pdf/0.5.0/LICENSE",
+    "sha256": "9c6defa99376e523e3c152db2082e8ddf4257c78938bf7d52aa50ab987a0833d"
+  },
+  "python_tools": {
+    "build": "==1.6.1",
+    "hatchling": "==1.33.0",
+    "mypy": "==2.4.1",
+    "pytest": "==9.2.0"
+  }
 }

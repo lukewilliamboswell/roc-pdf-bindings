@@ -11,6 +11,7 @@
 ##
 ## Emitters: the Roc decoder (`emit_wire_decode`) and the JSON Schema
 ## (`emit_schema`). The TypeScript and Python emitters are added beside them.
+## The Python types and encoders: `emit_python`.
 app [make_glue] { pf: platform glue }
 
 import pf.Types
@@ -29,10 +30,12 @@ make_glue = |types_list| {
 	model = build_model(rows)?
 	schema = emit_schema(model)?
 	wire_decode = emit_wire_decode(model)?
+	python = emit_python(model)?
 	Ok(
 		[
 			{ name: "schema/roc-pdf.schema.json", content: schema },
 			{ name: "shim/app/WireDecode.roc", content: wire_decode },
+			{ name: "python/src/roc_pdf/_generated.py", content: python },
 		],
 	)
 }
@@ -845,6 +848,651 @@ emit_wire_decode = |model| {
 		.concat(["}", ""])
 		.concat($bodies)
 	Ok(Str.join_with(lines, "\n"))
+}
+
+# ---------------------------------------------------------------------------
+# Emitter: python/src/roc_pdf/_generated.py
+# ---------------------------------------------------------------------------
+#
+# Python types and their JSON encoding, over the runtime helpers in
+# python/src/roc_pdf/_wire.py. Per declaration:
+#
+# - Record `R`: a frozen, keyword-only dataclass `R`.
+# - `Enum` union `U`: `U = Literal[...]` of the JSON names.
+# - `Tagged` union `U`: per tag `T` a frozen, keyword-only dataclass `TU`
+#   whose class variable `type` is the JSON name. A `Fields` payload's
+#   fields are its fields, a `RecordRef` payload's record is its base class,
+#   and a `NoPayload` tag has no fields. `U` is the union of those classes.
+# - `Keyed` union `U`: per tag `T` with a `Value` payload a frozen dataclass
+#   `TU` with the one field `value` (positional) and the class variable
+#   `key`; `U` is the union of those classes and a `Literal` of the JSON
+#   names of the payload-free tags.
+#
+# Every type has an encoder `_enc_<Name>(value, path)` that checks the value
+# (its class, integer ranges, a bool where an int belongs) and returns its
+# wire JSON; each class exposes its own as `to_json()`. An optional field
+# defaults to `None`, which no wire value is, and is omitted from the JSON.
+# The tags of `py_constructor_unions` get a constructor function named by
+# the tag's JSON name. Where a list of `py_inline_union` is expected, a
+# string is also accepted, as one `py_inline_text_tag` inline.
+
+## The unions whose tags get a constructor function each.
+py_constructor_unions : List(Str)
+py_constructor_unions = ["Block", "Cell", "Inline"]
+
+## Where a list of this union is expected, the Python API also takes a
+## string: the one inline of tag `py_inline_text_tag`, whose record has one
+## `Str` field.
+py_inline_union : Str
+py_inline_union = "Inline"
+
+py_inline_text_tag : Str
+py_inline_text_tag = "Text"
+
+## Records that also get a `TypedDict` of their fields, `<Name>Args`, for
+## keyword arguments (the options of `render`).
+py_kwargs_records : List(Str)
+py_kwargs_records = ["Options"]
+
+py_keywords : List(Str)
+py_keywords = [
+	"False",
+	"None",
+	"True",
+	"and",
+	"as",
+	"assert",
+	"async",
+	"await",
+	"break",
+	"class",
+	"continue",
+	"def",
+	"del",
+	"elif",
+	"else",
+	"except",
+	"finally",
+	"for",
+	"from",
+	"global",
+	"if",
+	"import",
+	"in",
+	"is",
+	"lambda",
+	"nonlocal",
+	"not",
+	"or",
+	"pass",
+	"raise",
+	"return",
+	"try",
+	"while",
+	"with",
+	"yield",
+]
+
+## Module-level names the generated code itself uses, which no generated
+## class, alias or function may take.
+py_reserved : List(Str)
+py_reserved = [
+	"Callable",
+	"ClassVar",
+	"Literal",
+	"Mapping",
+	"Required",
+	"Sequence",
+	"TypeAlias",
+	"TypedDict",
+	"annotations",
+	"bool",
+	"dataclass",
+	"decimal",
+	"dict",
+	"frozenset",
+	"int",
+	"isinstance",
+	"list",
+	"object",
+	"str",
+	"type",
+]
+
+## The class of tag `tag` of a `Tagged` or `Keyed` union.
+py_variant : UnionShape, Tag -> Str
+py_variant = |union, tag| "${tag.name}${union.name}"
+
+## Whether a tag of `union` has a class: every tag of a `Tagged` union, and
+## the tags of a `Keyed` union that carry a value.
+py_has_class : UnionShape, Tag -> Bool
+py_has_class = |union, tag| match union.encoding {
+	Tagged => True
+	Keyed => tag.payload != NoPayload
+	Enum => False
+}
+
+## The record fields of a `Tagged` union's tag.
+py_tag_fields : Tag -> List(Field)
+py_tag_fields = |tag| match tag.payload {
+	Fields(record) | RecordRef(record) => record.fields
+	_ => []
+}
+
+py_int_name : IntKind -> Str
+py_int_name = |kind| match kind {
+	I8 => "i8"
+	I16 => "i16"
+	I32 => "i32"
+	I64 => "i64"
+	U8 => "u8"
+	U16 => "u16"
+	U32 => "u32"
+	U64 => "u64"
+}
+
+py_leaf_type : Leaf -> Str
+py_leaf_type = |leaf| match leaf {
+	Str => "str"
+	Bool => "bool"
+	Dec => "int | decimal.Decimal"
+	Int(_) => "int"
+	Named(name) => name
+}
+
+py_leaf_encoder : Leaf -> Str
+py_leaf_encoder = |leaf| match leaf {
+	Str => "_w.str_"
+	Bool => "_w.bool_"
+	Dec => "_w.dec"
+	Int(kind) => "_enc_${py_int_name(kind)}"
+	Named(name) => "_enc_${name}"
+}
+
+## The innermost Python type of `ty`, its encoder, and the list levels
+## around it. With the inline shorthand (`inline`), `List(Inline)` is the
+## innermost type `InlineContent`.
+py_base : Ty, Bool -> { encoder : Str, lists : U64, text : Str }
+py_base = |ty, inline|
+	if inline and ty.lists > 0 and ty.leaf == Named(py_inline_union) {
+		{ encoder: "_enc_InlineContent", lists: ty.lists - 1, text: "InlineContent" }
+	} else {
+		{ encoder: py_leaf_encoder(ty.leaf), lists: ty.lists, text: py_leaf_type(ty.leaf) }
+	}
+
+## The annotation of a value of type `ty`.
+py_type : Ty, Bool -> Str
+py_type = |ty, inline| {
+	base = py_base(ty, inline)
+	var $text = base.text
+	var $depth = base.lists
+	while $depth > 0 {
+		$text = "Sequence[${$text}]"
+		$depth = $depth - 1
+	}
+	$text
+}
+
+## An encoder of type `Callable[[object, str], JsonValue]` for `ty`.
+py_encoder : Ty, Bool -> Str
+py_encoder = |ty, inline| {
+	base = py_base(ty, inline)
+	var $expr = base.encoder
+	var $depth = base.lists
+	while $depth > 0 {
+		$expr = "_w.list_of(${$expr})"
+		$depth = $depth - 1
+	}
+	$expr
+}
+
+## A call encoding the Python expression `value`, at the error path `path`
+## (a Python `str` expression), as `ty`.
+py_encode_call : Ty, Bool, Str, Str -> Str
+py_encode_call = |ty, inline, value, path| {
+	base = py_base(ty, inline)
+	if base.lists == 0 {
+		"${base.encoder}(${value}, ${path})"
+	} else {
+		"_w.list_(${value}, ${path}, ${py_encoder({ ..ty, lists: ty.lists - 1 }, inline)})"
+	}
+}
+
+py_param : Field, Bool -> Str
+py_param = |field, inline|
+	if field.optional {
+		"${field.name}: ${py_type(field.ty, inline)} | None = None"
+	} else {
+		"${field.name}: ${py_type(field.ty, inline)}"
+	}
+
+## A dataclass. `base` is "" or the base class; `class_vars` are lines.
+PyClass : { base : Str, class_vars : List(Str), doc : Str, fields : List(Field), keyword_only : Bool, name : Str }
+
+py_class : PyClass, Bool -> List(Str)
+py_class = |shape, inline| {
+	decorator = if shape.keyword_only "@dataclass(frozen=True, kw_only=True, slots=True)" else "@dataclass(frozen=True, slots=True)"
+	header = if shape.base == "" "class ${shape.name}:" else "class ${shape.name}(${shape.base}):"
+	members = shape.class_vars.concat(shape.fields.map(|field| "    ${py_param(field, inline)}"))
+	member_lines = if members.is_empty() [] else [""].concat(members)
+	[decorator, header, "    \"\"\"${shape.doc}\"\"\""]
+		.concat(member_lines)
+		.concat(
+			[
+				"",
+				"    def to_json(self) -> JsonValue:",
+				"        \"\"\"This value as wire JSON, checked.\"\"\"",
+				"        return _enc_${shape.name}(self, \"\")",
+				"",
+				"",
+			],
+		)
+}
+
+py_type_var : Str, Tag -> Str
+py_type_var = |name, tag| "    ${name}: ClassVar[Literal[${quote(tag.json)}]] = ${quote(tag.json)}"
+
+py_variant_classes : UnionShape, Bool -> List(Str)
+py_variant_classes = |union, inline| union.tags.join_map(
+	|tag| {
+		name = py_variant(union, tag)
+		owner = "`Wire.${union.name}.${tag.name}`"
+		written = "`{\"type\": ${quote(tag.json)}, ...}`"
+		match union.encoding {
+			Tagged =>
+				match tag.payload {
+					Fields(record) => py_class({ base: "", class_vars: [py_type_var("type", tag)], doc: "${owner}, written ${written}.", fields: record.fields, keyword_only: True, name }, inline)
+					RecordRef(record) => py_class({ base: record.name, class_vars: [py_type_var("type", tag)], doc: "${owner}: a `${record.name}` written ${written}.", fields: [], keyword_only: True, name }, inline)
+					_ => py_class({ base: "", class_vars: [py_type_var("type", tag)], doc: "${owner}, written `{\"type\": ${quote(tag.json)}}`.", fields: [], keyword_only: True, name }, inline)
+				}
+			Keyed =>
+				match tag.payload {
+					Value(ty) => py_class({ base: "", class_vars: [py_type_var("key", tag)], doc: "${owner}, written `{${quote(tag.json)}: value}`.", fields: [{ name: "value", optional: False, ty }], keyword_only: False, name }, inline)
+					_ => []
+				}
+			Enum => []
+		}
+	},
+)
+
+py_literal : List(Tag) -> Str
+py_literal = |tags| "Literal[${Str.join_with(tags.map(|tag| quote(tag.json)), ", ")}]"
+
+py_alias : UnionShape -> List(Str)
+py_alias = |union| {
+	members = match union.encoding {
+		Enum => [py_literal(union.tags)]
+		Tagged => union.tags.map(|tag| py_variant(union, tag))
+		Keyed => {
+			bare = union.tags.keep_if(|tag| tag.payload == NoPayload)
+			classes = union.tags.keep_if(|tag| tag.payload != NoPayload).map(|tag| py_variant(union, tag))
+			if bare.is_empty() classes else [py_literal(bare)].concat(classes)
+		}
+	}
+	match members {
+		[one] => ["${union.name}: TypeAlias = ${one}", ""]
+		_ =>
+			["${union.name}: TypeAlias = ("]
+				.concat(members.map_with_index(|member, index| if index == 0 "    ${member}" else "    | ${member}"))
+				.concat([")", ""])
+	}
+}
+
+py_encoder_def : Str, Str -> Str
+py_encoder_def = |name, result| "def _enc_${name}(value: object, path: str) -> ${result}:"
+
+## The encoder of class `name` as a JSON object: the members `first` (Python
+## text, the `type` of a tagged variant) and then `fields`.
+py_object_encoder : Str, Str, List(Field), Bool -> List(Str)
+py_object_encoder = |name, first, fields, inline|
+	if fields.is_empty() {
+		[py_encoder_def(name, "dict[str, JsonValue]"), "    _w.instance(value, ${name}, path)", "    return {${first}}", "", ""]
+	} else {
+		statements = fields.join_map(
+			|field| {
+				call = py_encode_call(field.ty, inline, "v.${field.name}", "f\"{path}.${field.name}\"")
+				if field.optional {
+					["    if v.${field.name} is not None:", "        out[${quote(field.name)}] = ${call}"]
+				} else {
+					["    out[${quote(field.name)}] = ${call}"]
+				}
+			},
+		)
+		[py_encoder_def(name, "dict[str, JsonValue]"), "    v = _w.instance(value, ${name}, path)", "    out: dict[str, JsonValue] = {${first}}"]
+			.concat(statements)
+			.concat(["    return out", "", ""])
+	}
+
+py_variant_encoder : UnionShape, Tag, Bool -> List(Str)
+py_variant_encoder = |union, tag, inline| {
+	name = py_variant(union, tag)
+	type_member = "${quote("type")}: ${quote(tag.json)}"
+	match tag.payload {
+		Fields(record) => py_object_encoder(name, type_member, record.fields, inline)
+		RecordRef(record) => [
+			py_encoder_def(name, "dict[str, JsonValue]"),
+			"    out: dict[str, JsonValue] = {${type_member}}",
+			"    out.update(_enc_${record.name}(_w.instance(value, ${name}, path), path))",
+			"    return out",
+			"",
+			"",
+		]
+		NoPayload => py_object_encoder(name, type_member, [], inline)
+		Value(ty) => [
+			py_encoder_def(name, "dict[str, JsonValue]"),
+			"    v = _w.instance(value, ${name}, path)",
+			"    return {${quote(tag.json)}: ${py_encode_call(ty, inline, "v.value", "f\"{path}.value\"")}}",
+			"",
+			"",
+		]
+	}
+}
+
+py_decl_encoders : Decl, Bool -> List(Str)
+py_decl_encoders = |decl, inline| match decl {
+	Record(record) => py_object_encoder(record.name, "", record.fields, inline)
+	Union(union) => {
+		names = union.tags.keep_if(|tag| union.encoding != Tagged and tag.payload == NoPayload)
+		names_lines = if names.is_empty() [] else ["_${union.name}_names: frozenset[str] = frozenset({${Str.join_with(names.map(|tag| quote(tag.json)), ", ")}})", "", ""]
+		literal_call = "_w.literal(value, path, _${union.name}_names, ${quote(union.name)})"
+		match union.encoding {
+			Enum => names_lines.concat([py_encoder_def(union.name, "str"), "    return ${literal_call}", "", ""])
+			_ => {
+				classes = union.tags.keep_if(|tag| py_has_class(union, tag))
+				table = ["_${union.name}_variants: Mapping[type[object], Callable[[object, str], JsonValue]] = {"]
+					.concat(classes.map(|tag| "    ${py_variant(union, tag)}: _enc_${py_variant(union, tag)},"))
+					.concat(["}", "", ""])
+				bare_check = if names.is_empty() [] else ["    if isinstance(value, str):", "        return ${literal_call}"]
+				dispatch = [py_encoder_def(union.name, "JsonValue")]
+					.concat(bare_check)
+					.concat(["    return _w.variant(value, path, _${union.name}_variants, ${quote(union.name)})", "", ""])
+				classes.join_map(|tag| py_variant_encoder(union, tag, inline)).concat(names_lines).concat(table).concat(dispatch)
+			}
+		}
+	}
+}
+
+py_constructor : UnionShape, Tag, Bool -> List(Str)
+py_constructor = |union, tag, inline| {
+	name = py_variant(union, tag)
+	fields = py_tag_fields(tag)
+	written = if fields.is_empty() "`{\"type\": ${quote(tag.json)}}`" else "`{\"type\": ${quote(tag.json)}, ...}`"
+	signature = match fields {
+		[] => ["def ${tag.json}() -> ${name}:"]
+		[field] => ["def ${tag.json}(${py_param(field, inline)}) -> ${name}:"]
+		_ =>
+			["def ${tag.json}(", "    *,"]
+				.concat(fields.map(|field| "    ${py_param(field, inline)},"))
+				.concat([") -> ${name}:"])
+	}
+	signature.concat(
+		[
+			"    \"\"\"A `${union.name}`, `${name}`: ${written}.\"\"\"",
+			"    return ${name}(${Str.join_with(fields.map(|field| "${field.name}=${field.name}"), ", ")})",
+			"",
+			"",
+		],
+	)
+}
+
+py_kwargs_class : RecordShape, Bool -> List(Str)
+py_kwargs_class = |record, inline| {
+	fields = record.fields.map(
+		|field| {
+			text = py_type(field.ty, inline)
+			if field.optional "    ${field.name}: ${text}" else "    ${field.name}: Required[${text}]"
+		},
+	)
+	["class ${record.name}Args(TypedDict, total=False):", "    \"\"\"The fields of `${record.name}`, as keyword arguments.\"\"\""]
+		.concat(if fields.is_empty() [] else [""].concat(fields))
+		.concat(["", ""])
+}
+
+## The string shorthand for inline content: the class and the field of the
+## `py_inline_text_tag` inline, or none when the model has no
+## `py_inline_union`.
+PyShorthand : [NoShorthand, Shorthand({ class_name : Str, field : Str })]
+
+py_shorthand : Model -> Try(PyShorthand, Str)
+py_shorthand = |model| {
+	problem = "Wire.${py_inline_union}: the string shorthand for inline content needs a tagged union with a tag ${py_inline_text_tag} carrying a record of one Str field"
+	for decl in model.decls {
+		match decl {
+			Union(union) =>
+				if union.name == py_inline_union {
+					if union.encoding != Tagged {
+						return Err(problem)
+					}
+					match union.tags.find_first(|tag| tag.name == py_inline_text_tag) {
+						Ok(tag) =>
+							match py_tag_fields(tag) {
+								[field] if field.ty == { leaf: Str, lists: 0 } and !field.optional => return Ok(Shorthand({ class_name: py_variant(union, tag), field: field.name }))
+								_ => return Err(problem)
+							}
+						Err(NotFound) => return Err(problem)
+					}
+				}
+			Record(_) => {}
+		}
+	}
+	Ok(NoShorthand)
+}
+
+PyName : { name : Str, owner : Str }
+
+## Every module-level class and alias name, with the wire type it comes from.
+py_type_names : Model, Bool -> List(PyName)
+py_type_names = |model, inline| {
+	var $names = [{ name: "JsonValue", owner: "the JSON value type" }]
+	if inline {
+		$names = $names.append({ name: "InlineContent", owner: "the inline content shorthand" })
+	}
+	for decl in model.decls {
+		match decl {
+			Record(record) => {
+				$names = $names.append({ name: record.name, owner: "Wire.${record.name}" })
+				if py_kwargs_records.contains(record.name) {
+					$names = $names.append({ name: "${record.name}Args", owner: "the keyword arguments of Wire.${record.name}" })
+				}
+			}
+			Union(union) => {
+				$names = $names.append({ name: union.name, owner: "Wire.${union.name}" })
+				for tag in union.tags {
+					if py_has_class(union, tag) {
+						$names = $names.append({ name: py_variant(union, tag), owner: "Wire.${union.name}.${tag.name}" })
+					}
+				}
+			}
+		}
+	}
+	$names
+}
+
+## The constructor functions' names, and the unions they come from. A union
+## of `py_constructor_unions` must be a `Tagged` union.
+py_constructor_names : Model -> Try(List(PyName), Str)
+py_constructor_names = |model| {
+	var $names = []
+	for decl in model.decls {
+		match decl {
+			Union(union) =>
+				if py_constructor_unions.contains(union.name) {
+					if union.encoding != Tagged {
+						return Err("Wire.${union.name}: constructor functions are generated only for a tagged union")
+					}
+					for tag in union.tags {
+						$names = $names.append({ name: tag.json, owner: "Wire.${union.name}.${tag.name}" })
+					}
+				}
+			Record(_) => {}
+		}
+	}
+	Ok($names)
+}
+
+## No two names are equal, and none is a Python keyword or a name the module
+## uses itself.
+py_check_names : List(PyName) -> Try({}, Str)
+py_check_names = |names| {
+	var $seen = []
+	for entry in names {
+		if py_keywords.contains(entry.name) or py_reserved.contains(entry.name) {
+			return Err("${entry.owner}: its Python name ${entry.name} is a Python keyword or a name the generated module uses")
+		}
+		match $seen.find_first(|other| other.name == entry.name) {
+			Ok(other) => return Err("${entry.owner}: its Python name ${entry.name} is also the Python name of ${other.owner}")
+			Err(NotFound) => {}
+		}
+		$seen = $seen.append(entry)
+	}
+	Ok({})
+}
+
+## A field becomes a dataclass field and a keyword argument, so it cannot be
+## a Python keyword or the method `to_json`.
+py_check_fields : Str, List(Field) -> Try({}, Str)
+py_check_fields = |owner, fields| {
+	for field in fields {
+		if py_keywords.contains(field.name) or field.name == "to_json" {
+			return Err("${owner}.${field.name}: a Python field cannot be named ${field.name}")
+		}
+	}
+	Ok({})
+}
+
+## Every type in the model.
+py_all_tys : Model -> List(Ty)
+py_all_tys = |model| model.decls.join_map(
+	|decl| match decl {
+		Record(record) => record.fields.map(|field| field.ty)
+		Union(union) =>
+			union.tags.join_map(
+				|tag| match tag.payload {
+					Fields(record) | RecordRef(record) => record.fields.map(|field| field.ty)
+					Value(ty) => [ty]
+					NoPayload => []
+				},
+			)
+	},
+)
+
+py_import_line : Str, List(Str) -> List(Str)
+py_import_line = |source, names| if names.is_empty() [] else ["from ${source} import ${Str.join_with(names, ", ")}"]
+
+py_int_encoder : IntKind -> List(Str)
+py_int_encoder = |kind| {
+	range = int_range(kind)
+	[py_encoder_def(py_int_name(kind), "int"), "    return _w.int_(value, path, ${range.min}, ${range.max})", "", ""]
+}
+
+## `lines` without its trailing empty lines.
+py_trim_end : List(Str) -> List(Str)
+py_trim_end = |lines| {
+	var $count = lines.len()
+	while $count > 0 and (lines.get($count - 1) ?? "x") == "" {
+		$count = $count - 1
+	}
+	lines.take_first($count)
+}
+
+emit_python : Model -> Try(Str, Str)
+emit_python = |model| {
+	shorthand = py_shorthand(model)?
+	inline = shorthand != NoShorthand
+	type_names = py_type_names(model, inline)
+	constructor_names = py_constructor_names(model)?
+	py_check_names(type_names.concat(constructor_names))?
+	for decl in model.decls {
+		match decl {
+			Record(record) => py_check_fields("Wire.${record.name}", record.fields)?
+			Union(union) =>
+				for tag in union.tags {
+					py_check_fields("Wire.${union.name}.${tag.name}", py_tag_fields(tag))?
+				}
+		}
+	}
+
+	records = model.decls.join_map(
+		|decl| match decl {
+			Record(record) => [record]
+			Union(_) => []
+		},
+	)
+	unions = model.decls.join_map(
+		|decl| match decl {
+			Union(union) => [union]
+			Record(_) => []
+		},
+	)
+	tys = py_all_tys(model)
+	ints = [I8, I16, I32, I64, U8, U16, U32, U64].keep_if(|kind| tys.any(|ty| ty.leaf == Int(kind)))
+	has_classes = !records.is_empty() or unions.any(|union| union.encoding != Enum)
+	has_variants = unions.any(|union| union.encoding != Enum)
+	kwargs = model.decls.join_map(
+		|decl| match decl {
+			Record(record) => if py_kwargs_records.contains(record.name) [record] else []
+			Union(_) => []
+		},
+	)
+
+	abc_names = (if has_variants ["Callable", "Mapping"] else []).concat(if inline or tys.any(|ty| ty.lists > 0) ["Sequence"] else [])
+	typing_names = (if has_variants ["ClassVar"] else [])
+		.concat(if unions.is_empty() [] else ["Literal"])
+		.concat(if kwargs.any(|record| record.fields.any(|field| !field.optional)) ["Required"] else [])
+		.concat(if unions.is_empty() and !inline [] else ["TypeAlias"])
+		.concat(if kwargs.is_empty() [] else ["TypedDict"])
+	import_lines = ["from __future__ import annotations", ""]
+		.concat(if tys.any(|ty| ty.leaf == Dec) ["import decimal"] else [])
+		.concat(py_import_line("collections.abc", abc_names))
+		.concat(if has_classes ["from dataclasses import dataclass"] else [])
+		.concat(py_import_line("typing", typing_names))
+		.concat(["", "from . import _wire as _w", "from ._wire import JsonValue", "", ""])
+
+	constructor_unions = unions.keep_if(|union| py_constructor_unions.contains(union.name))
+	public = type_names.concat(constructor_names).map(|entry| entry.name).sort_with(compare_str)
+
+	inline_lines = match shorthand {
+		Shorthand(text) => {
+			alias = ["InlineContent: TypeAlias = str | Sequence[${py_inline_union}]", ""]
+			encoder = [
+				py_encoder_def("InlineContent", "JsonValue"),
+				"    if isinstance(value, str):",
+				"        return [_enc_${py_inline_union}(${text.class_name}(${text.field}=value), f\"{path}[0]\")]",
+				"    return _w.list_(value, path, _enc_${py_inline_union})",
+				"",
+				"",
+			]
+			{ alias, encoder }
+		}
+		NoShorthand => { alias: [], encoder: [] }
+	}
+
+	lines = [
+		generated_header("#"),
+		"\"\"\"The wire types of shim/platform/Wire.roc as Python types, and their JSON.",
+		"",
+		"A record or a variant of a tagged union is a frozen, keyword-only dataclass;",
+		"an optional field defaults to None and is omitted from the JSON. A union of",
+		"payload-free tags is a Literal of its JSON names. `to_json()` checks a value,",
+		"including integer ranges, and returns its wire JSON.",
+		"\"\"\"",
+		"",
+	]
+		.concat(import_lines)
+		.concat(["__all__ = ["])
+		.concat(public.map(|name| "    ${quote(name)},"))
+		.concat(["]", "", ""])
+		.concat(records.join_map(|record| py_class({ base: "", class_vars: [], doc: "`Wire.${record.name}`.", fields: record.fields, keyword_only: True, name: record.name }, inline)))
+		.concat(unions.join_map(|union| py_variant_classes(union, inline)))
+		.concat(unions.join_map(py_alias))
+		.concat(inline_lines.alias)
+		.concat([""])
+		.concat(kwargs.join_map(|record| py_kwargs_class(record, inline)))
+		.concat(constructor_unions.join_map(|union| union.tags.join_map(|tag| py_constructor(union, tag, inline))))
+		.concat(ints.join_map(py_int_encoder))
+		.concat(model.decls.join_map(|decl| py_decl_encoders(decl, inline)))
+		.concat(inline_lines.encoder)
+	Ok("${Str.join_with(py_trim_end(lines), "\n")}\n")
 }
 
 # ---------------------------------------------------------------------------

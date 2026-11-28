@@ -4,7 +4,7 @@ Accessible, archival PDF 2.0 documents from JavaScript and TypeScript. The
 package runs [roc-pdf](https://github.com/lukewilliamboswell/roc-pdf)
 compiled to one WebAssembly module, and produces the same bytes native
 roc-pdf produces for the same document. It has no runtime dependencies and
-runs on Node 20 and later, Deno, Bun and current browsers.
+runs on Node 22 and later, Deno, Bun and current browsers.
 
 **Experimental.** The package is on `0.x`, as roc-pdf's facade is. The API
 and the document format follow roc-pdf and may change in any minor release.

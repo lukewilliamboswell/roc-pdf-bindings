@@ -1,0 +1,8 @@
+# Every checkout has the same bytes on every OS. Text files keep LF line
+# endings, also on Windows, where git would otherwise convert them to CRLF.
+* text=auto eol=lf
+
+# Corpus resources are document bytes: the renders embed them, so their
+# hashes depend on every byte. Git never converts them, even if they look
+# like text (CSV, HTML, XML, plain text).
+corpus/*/resources/** -text

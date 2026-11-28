@@ -9,7 +9,7 @@ same bytes native roc-pdf produces for the same document.
 and may change in any minor release. They are not on npm or PyPI yet; each
 release attaches the npm tarball and the Python wheel.
 
-- **Guides:** [JavaScript and TypeScript](npm/README.md) (Node 20 and
+- **Guides:** [JavaScript and TypeScript](npm/README.md) (Node 22 and
   later, Deno, Bun, browsers) and [Python](python/README.md) (CPython 3.11
   and later).
 - **Reference:** every [wire type](docs/reference.md), the

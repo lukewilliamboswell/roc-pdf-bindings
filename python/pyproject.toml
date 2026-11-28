@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "roc-pdf"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Accessible, archival PDF 2.0 documents from Python, rendered by roc-pdf compiled to WebAssembly (experimental)"
 readme = "README.md"
 requires-python = ">=3.11"

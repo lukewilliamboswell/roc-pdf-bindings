@@ -47,6 +47,7 @@ export async function runSuite(roc, env) {
   await test("versions() names the shipped module", async () => {
     const versions = roc.versions();
     const pins = await json("pins.json");
+    equal(versions.package, (await json("npm/package.json")).version, "package");
     equal(versions.rocPdf, pins.roc_pdf.version, "rocPdf");
     equal(versions.roc, pins.roc.nightly, "roc");
     equal(versions.abi, 4, "abi");

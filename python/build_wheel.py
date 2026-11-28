@@ -52,11 +52,15 @@ def project() -> dict:
 
 
 def check_project(meta: dict) -> None:
-    """pyproject.toml agrees with pins.json: wasmtime in the pinned range is
-    the only runtime dependency."""
+    """pyproject.toml agrees with pins.json, where wasmtime in the pinned
+    range is the only runtime dependency, and with npm/package.json, whose
+    version the two packages share."""
     wanted = [f"wasmtime{PINS['wasmtime']}"]
     if meta["dependencies"] != wanted:
         raise Failure(f"python/pyproject.toml dependencies are {meta['dependencies']}; pins.json requires {wanted}")
+    npm_version = json.loads((ROOT / "npm" / "package.json").read_text(encoding="utf-8"))["version"]
+    if meta["version"] != npm_version:
+        raise Failure(f"python/pyproject.toml has version {meta['version']}, but npm/package.json has {npm_version}; the two packages share one version")
 
 
 def source_files() -> list[str]:

@@ -7,7 +7,8 @@
 // 1. Compiles src/ with tsc into dist/ (JavaScript and .d.ts).
 // 2. Copies the module to dist/roc_pdf.wasm. If `<module>.sha256` exists
 //    (scripts/build.py writes it), the module must match it.
-// 3. Writes dist/metadata.js: the roc-pdf version and Roc compiler from
+// 3. Writes dist/metadata.js: the package version (which must equal
+//    python/pyproject.toml's), the roc-pdf version and Roc compiler from
 //    pins.json, and the module's SHA-256, which versions() returns.
 // 4. Copies the repository LICENSE and licenses/ (roc-pdf's licence and those
 //    of the fonts and ICC profile compiled into the module) into the package.
@@ -51,8 +52,14 @@ if (existsSync(recorded)) {
 }
 writeFileSync(join(DIST, "roc_pdf.wasm"), wasm);
 
+// The npm and Python packages share one version; python/pyproject.toml
+// must declare the same one.
+const version = JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8")).version;
+const pythonVersion = /^version = "([^"]*)"$/m.exec(readFileSync(join(ROOT, "python", "pyproject.toml"), "utf8"))?.[1];
+if (pythonVersion !== version) fail(`package.json has version ${version}, but python/pyproject.toml has ${pythonVersion}; the two packages share one version`);
+
 const pins = JSON.parse(readFileSync(join(ROOT, "pins.json"), "utf8"));
-const metadata = { rocPdf: pins.roc_pdf.version, roc: pins.roc.nightly, wasmSha256: sha256 };
+const metadata = { package: version, rocPdf: pins.roc_pdf.version, roc: pins.roc.nightly, wasmSha256: sha256 };
 writeFileSync(
   join(DIST, "metadata.js"),
   `// Written by scripts/build.mjs.\nexport const METADATA = Object.freeze(${JSON.stringify(metadata, null, 2)});\n`,

@@ -37,7 +37,7 @@ def test_versions() -> None:
     assert versions.roc_pdf == pins["roc_pdf"]["version"]
     assert versions.roc == pins["roc"]["nightly"]
     assert versions.abi == pdf.ABI_VERSION == 4
-    assert versions.package == "0.1.0.dev0"
+    assert versions.package == json.loads((ROOT / "npm" / "package.json").read_text(encoding="utf-8"))["version"]
     bundled = Path(pdf.__file__).with_name("roc_pdf.wasm").read_bytes()
     assert versions.module_sha256 == sha256(bundled) == sha256(MODULE.read_bytes())
 

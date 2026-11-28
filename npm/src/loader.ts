@@ -46,6 +46,8 @@ export type InitSource = URL | Response | PromiseLike<Response> | ArrayBuffer | 
 
 /** What this package was built from. */
 export interface Versions {
+  /** This package's version. */
+  readonly package: string;
   /** The roc-pdf release compiled into the module. */
   readonly rocPdf: string;
   /** The Roc compiler that built the module. */
@@ -59,7 +61,7 @@ export interface Versions {
 }
 
 export function versions(): Versions {
-  return { rocPdf: METADATA.rocPdf, roc: METADATA.roc, wasmSha256: METADATA.wasmSha256, abi: ABI_VERSION, schema: SCHEMA_VERSION };
+  return { package: METADATA.package, rocPdf: METADATA.rocPdf, roc: METADATA.roc, wasmSha256: METADATA.wasmSha256, abi: ABI_VERSION, schema: SCHEMA_VERSION };
 }
 
 // The compiled module, and the instance renders use. `compiling` and

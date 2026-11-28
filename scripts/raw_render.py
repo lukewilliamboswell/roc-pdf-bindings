@@ -9,7 +9,8 @@ omitted limit is passed as 0, the module default. A resource is a file, or
 `zeros:N` for N zero bytes written straight into module memory.
 
 Writes the PDF to <output> and exits 0, or writes the diagnostics JSON to
-<output> and exits 3. A WebAssembly trap exits 4; a usage error exits 2.
+<output> and exits 3. A memory-cap trap exits 4 and any other trap 5, told
+apart by rp_last_trap; a usage error exits 2.
 """
 
 import ctypes
@@ -20,7 +21,9 @@ from pathlib import Path
 
 import wasmtime
 
-ABI_VERSION = 2
+ABI_VERSION = 3
+# rp_last_trap values, by name.
+TRAPS = ["none", "memory_cap", "out_of_memory", "roc_crashed", "protocol", "host_invariant", "unclassified"]
 # The order of the limit arguments of rp_render, after json_ptr and json_len.
 LIMITS = ["max_json_bytes", "max_json_depth", "max_json_nodes", "max_resource_count", "max_resource_bytes", "max_memory_bytes"]
 
@@ -98,8 +101,10 @@ def main(argv: list[str]) -> int:
         request = Path(request_path).read_bytes()
         status = call("rp_render", put(request), len(request), *(limits[name] for name in LIMITS))
     except wasmtime.Trap as trap:
-        print(f"python: trap: {trap.message}", file=sys.stderr)
-        return 4
+        kind = call("rp_last_trap")
+        name = TRAPS[kind] if kind < len(TRAPS) else str(kind)
+        print(f"python: trap: {name} ({trap.message.splitlines()[0]})", file=sys.stderr)
+        return 4 if kind == 1 else 5
     rendered = time.perf_counter()
     ptr = call("rp_result_ptr")
     length = call("rp_result_len")

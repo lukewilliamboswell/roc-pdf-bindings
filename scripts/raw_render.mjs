@@ -9,11 +9,14 @@
 // or `zeros:N` for N zero bytes written straight into module memory.
 //
 // Writes the PDF to <output> and exits 0, or writes the diagnostics JSON to
-// <output> and exits 3. A WebAssembly trap exits 4; a usage error exits 2.
+// <output> and exits 3. A memory-cap trap exits 4 and any other trap 5, told
+// apart by rp_last_trap; a usage error exits 2.
 
 import { readFileSync, writeFileSync } from "node:fs";
 
-const ABI_VERSION = 2;
+const ABI_VERSION = 3;
+// rp_last_trap values, by name.
+const TRAPS = ["none", "memory_cap", "out_of_memory", "roc_crashed", "protocol", "host_invariant", "unclassified"];
 // The order of the limit arguments of rp_render, after json_ptr and json_len.
 const LIMITS = ["max_json_bytes", "max_json_depth", "max_json_nodes", "max_resource_count", "max_resource_bytes", "max_memory_bytes"];
 
@@ -85,9 +88,11 @@ try {
   const json = readFileSync(requestPath);
   status = exports.rp_render(put(json), json.length, ...LIMITS.map((name) => limits[name]));
 } catch (error) {
-  if (error instanceof WebAssembly.RuntimeError) {
-    console.error(`node: trap: ${error.message}`);
-    process.exit(4);
+  // An exhausted engine stack is a RangeError in V8, not a RuntimeError.
+  if (error instanceof WebAssembly.RuntimeError || error instanceof RangeError) {
+    const kind = exports.rp_last_trap() >>> 0;
+    console.error(`node: trap: ${TRAPS[kind] ?? kind} (${error.message})`);
+    process.exit(kind === 1 ? 4 : 5);
   }
   throw error;
 }

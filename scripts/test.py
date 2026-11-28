@@ -14,18 +14,26 @@ Suites:
 - node:   render the corpus, the rejection cases and the limit cases
           (corpus/limits.json) through the raw module ABI from Node
           (scripts/raw_render.mjs), and run JSONTestSuite through the module's
-          JSON parser (scripts/json_conformance.mjs).
+          JSON parser (scripts/json_conformance.mjs), then the raw ABI test
+          (scripts/raw_abi.mjs): protocol violations, trap kinds, and
+          1,000 renders of one instance.
 - python: the same corpus, rejection and limit cases from Python with
           wasmtime (scripts/raw_render.py), using this interpreter, validating
-          every diagnostics response against the generated JSON Schema.
+          every diagnostics response against the generated JSON Schema, then
+          the raw ABI test (scripts/raw_abi.py).
 - schema: validates the generated JSON Schema with the off-the-shelf
           `jsonschema` package, then checks that it accepts every corpus
           request and agrees with the decoder on the rejection cases (see
           SCHEMA_VERDICTS).
+- host:   the raw ABI test from Node and Python on the safety-checked
+          build (`--debug-dir`, default build/debug/, written by
+          `scripts/build.py --debug-host`), whose rp_reset traps on a live
+          allocation, and on its probe app (a Roc crash, dbg, expect).
 
 The node and python suites test `--module` (default dist/roc_pdf.wasm),
-which scripts/build.py produces; they never build it. The python and schema
-suites need `wasmtime` and `jsonschema` (pins.json) in this interpreter.
+which scripts/build.py produces; no suite builds a module. The python,
+schema and host suites need `wasmtime` and `jsonschema` (pins.json) in this
+interpreter.
 """
 
 from __future__ import annotations
@@ -42,7 +50,9 @@ from pathlib import Path
 import regenerate
 from toolchain import PINS, ROOT, Failure, check_roc_clean, log, main_guard, roc, run, sha256_file, tool
 
-SUITES = ["roc", "native", "node", "python", "schema"]
+SUITES = ["roc", "native", "node", "python", "schema", "host"]
+# Renders of one instance in the raw ABI reuse test.
+ABI_RENDERS = 1000
 CORPUS = ROOT / "corpus"
 # nst/JSONTestSuite's parsing cases, vendored at the commit in pins.json.
 JSON_TEST_SUITE = ROOT / "third_party" / "JSONTestSuite" / "test_parsing"
@@ -72,7 +82,7 @@ SCHEMA_VERDICTS = {
 
 # `roc test` on an app also runs the expects of every module it imports.
 ROC_TESTS = ["glue/BindingsGlue.roc", "shim/app/main.roc"]
-ROC_CHECKS = ["shim/app/main.roc", "native/main.roc", "shim/platform/main.roc", "shim/platform/schema-root.roc"]
+ROC_CHECKS = ["shim/app/main.roc", "shim/probe/main.roc", "native/main.roc", "shim/platform/main.roc", "shim/platform/schema-root.roc"]
 
 
 def corpus_entries() -> list[Path]:
@@ -116,8 +126,9 @@ def suite_native(update: bool) -> None:
                 log(f"native {entry.name}: {pdf.stat().st_size} bytes, sha256 {digest}")
 
 
-# Exit codes of the raw harnesses.
-PDF, DIAGNOSTICS, TRAP = 0, 3, 4
+# Exit codes of the raw harnesses: a PDF, diagnostics, a memory-cap trap, any
+# other trap.
+PDF, DIAGNOSTICS, CAP_TRAP, OTHER_TRAP = 0, 3, 4, 5
 
 
 def raw_render(
@@ -129,12 +140,12 @@ def raw_render(
     limits: dict[str, int] | None = None,
 ) -> int:
     """Render through a raw harness. A resource value is a file path or
-    `zeros:N`. Returns PDF, DIAGNOSTICS or TRAP."""
+    `zeros:N`. Returns PDF, DIAGNOSTICS, CAP_TRAP or OTHER_TRAP."""
     limit_args = [arg for name, value in (limits or {}).items() for arg in ("--limit", f"{name}={value}")]
     args = command + [str(module), str(request), str(output)] + limit_args + [f"{name}={source}" for name, source in resources.items()]
     result = subprocess.run(args, cwd=ROOT, text=True, capture_output=True)
     sys.stderr.write(result.stderr)
-    if result.returncode not in (PDF, DIAGNOSTICS, TRAP):
+    if result.returncode not in (PDF, DIAGNOSTICS, CAP_TRAP, OTHER_TRAP):
         raise Failure(f"{' '.join(command)} failed on {request.name} with exit code {result.returncode}")
     return result.returncode
 
@@ -164,8 +175,8 @@ def suite_limits(name: str, command: list[str], module: Path, out_dir: Path, res
         status = raw_render(command, module, request, output, resources, case.get("limits"))
         expected = case["expect"]
         if expected == "trap":
-            if status != TRAP:
-                raise Failure(f"{name} limit '{case['name']}': exit {status}, expected a trap")
+            if status != CAP_TRAP:
+                raise Failure(f"{name} limit '{case['name']}': exit {status}, expected a memory-cap trap")
         elif expected == "skeleton":
             if status != PDF or sha256_file(output) != expected_hash(CORPUS / "skeleton"):
                 raise Failure(f"{name} limit '{case['name']}': exit {status}, expected the skeleton PDF")
@@ -303,6 +314,22 @@ def suite_runtime(name: str, command: list[str], module: Path, responses=None) -
         suite_limits(name, command, module, out_dir, responses)
 
 
+def suite_abi(name: str, command: list[str], module: Path, renders: int, probe: Path | None = None) -> None:
+    """The raw ABI test (scripts/raw_abi.*): render, diagnostics, every
+    protocol violation and trap kind, and `renders` renders of one instance
+    with nothing live after each rp_reset and linear memory settled."""
+    for path in [module] + ([probe] if probe else []):
+        if not path.exists():
+            raise Failure(f"{path} does not exist; run scripts/build.py" + (" --debug-host" if probe else "") + " first")
+    args = command + ["--module", str(module), "--skeleton", str(CORPUS / "skeleton"), "--renders", str(renders)]
+    if probe:
+        args += ["--probe", str(probe)]
+    summary = json.loads([line for line in run(args, capture=True).stdout.splitlines() if line.startswith("{")][-1])
+    if summary["renders"] != renders or summary["live_after_every_reset"] != 0:
+        raise Failure(f"{name} abi: reuse summary {summary}")
+    log(f"{name} abi {module.relative_to(ROOT) if module.is_relative_to(ROOT) else module}: {json.dumps(summary)}")
+
+
 def version_tuple(text: str) -> tuple[int, ...]:
     return tuple(int(part) for part in re.findall(r"\d+", text)[:3])
 
@@ -324,6 +351,8 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--suite", action="append", choices=SUITES, help="run only this suite (repeatable)")
     parser.add_argument("--module", type=Path, default=ROOT / "dist" / "roc_pdf.wasm", help="module for the node and python suites")
+    parser.add_argument("--debug-dir", type=Path, default=ROOT / "build" / "debug", help="host suite: where build.py --debug-host wrote its modules")
+    parser.add_argument("--renders", type=int, default=ABI_RENDERS, help="renders of one instance in the reuse test")
     parser.add_argument("--update-hashes", action="store_true", help="native suite: rewrite corpus/*/expected.sha256")
     args = parser.parse_args(argv)
     suites = args.suite or SUITES
@@ -339,11 +368,19 @@ def main(argv: list[str]) -> int:
             node = tool("NODE", "node")
             suite_runtime("node", [node, "scripts/raw_render.mjs"], module)
             run([node, "scripts/json_conformance.mjs", str(module), str(JSON_TEST_SUITE), str(CORPUS / "json_conformance.json")])
+            suite_abi("node", [node, "scripts/raw_abi.mjs"], module, args.renders)
         elif suite == "python":
             check_package("wasmtime")
             check_package("jsonschema")
             _, responses = schema_validators()
             suite_runtime("python", [sys.executable, "scripts/raw_render.py"], module, responses)
+            suite_abi("python", [sys.executable, "scripts/raw_abi.py"], module, args.renders)
+        elif suite == "host":
+            check_package("wasmtime")
+            debug_module = args.debug_dir.resolve() / "roc_pdf.wasm"
+            probe = args.debug_dir.resolve() / "probe.wasm"
+            suite_abi("node", [tool("NODE", "node"), "scripts/raw_abi.mjs"], debug_module, args.renders, probe)
+            suite_abi("python", [sys.executable, "scripts/raw_abi.py"], debug_module, args.renders, probe)
         elif suite == "schema":
             suite_schema()
     log(f"passed: {', '.join(suites)}")

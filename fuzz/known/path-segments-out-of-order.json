@@ -1,0 +1,10 @@
+{
+  "name": "path-segments-out-of-order",
+  "target": "render",
+  "seed": null,
+  "iteration": null,
+  "outcome": "internal pipeline.scenes.scene.invalid_path_order",
+  "request_base64": "eyJzY2hlbWEiOjEsIm9wdGlvbnMiOnt9LCJkb2N1bWVudCI6eyJsYW5ndWFnZSI6ImVuIiwidGl0bGUiOiJUIiwiY29udGVudHMiOlt7InR5cGUiOiJmaWd1cmUiLCJhbHQiOiJhIiwiY2FwdGlvbiI6Im5vX2NhcHRpb24iLCJkcmF3aW5nIjp7ImNvbW1hbmRzIjpbeyJ0eXBlIjoicGF0aCIsInBhdGgiOlt7Im1vdmVfdG8iOnsieCI6eyJwb2ludHMiOjF9LCJ5Ijp7InBvaW50cyI6MX19fSx7ImxpbmVfdG8iOnsieCI6eyJwb2ludHMiOjV9LCJ5Ijp7InBvaW50cyI6NX19fSwiY2xvc2UiLHsibGluZV90byI6eyJ4Ijp7InBvaW50cyI6OH0sInkiOnsicG9pbnRzIjoxfX19XSwic3R5bGUiOnsiZmlsbCI6eyJ0eXBlIjoic3JnYjgiLCJyZWQiOjAsImdyZWVuIjowLCJibHVlIjowfX19XX19XX19",
+  "resources": {},
+  "limits": {}
+}

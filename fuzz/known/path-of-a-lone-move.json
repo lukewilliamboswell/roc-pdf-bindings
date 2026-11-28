@@ -1,0 +1,10 @@
+{
+  "name": "path-of-a-lone-move",
+  "target": "render",
+  "seed": null,
+  "iteration": null,
+  "outcome": "internal pipeline.scenes.scene.no_path_paint",
+  "request_base64": "eyJzY2hlbWEiOjEsIm9wdGlvbnMiOnt9LCJkb2N1bWVudCI6eyJsYW5ndWFnZSI6ImVuIiwidGl0bGUiOiJUIiwiY29udGVudHMiOlt7InR5cGUiOiJmaWd1cmUiLCJhbHQiOiJhIiwiY2FwdGlvbiI6Im5vX2NhcHRpb24iLCJkcmF3aW5nIjp7ImNvbW1hbmRzIjpbeyJ0eXBlIjoicGF0aCIsInBhdGgiOlt7Im1vdmVfdG8iOnsieCI6eyJwb2ludHMiOjF9LCJ5Ijp7InBvaW50cyI6MX19fV0sInN0eWxlIjp7ImZpbGwiOnsidHlwZSI6InNyZ2I4IiwicmVkIjowLCJncmVlbiI6MCwiYmx1ZSI6MH19fV19fV19fQ==",
+  "resources": {},
+  "limits": {}
+}

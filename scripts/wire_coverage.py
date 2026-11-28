@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Mapping coverage: every tag of every wire union, and every optional
-field, reachable from the request appears in at least one corpus document,
-acceptance case or rejection case.
+"""Mapping and limit coverage: every tag of every wire union, and every
+optional field, reachable from the request appears in at least one corpus
+document, acceptance case or rejection case; and every rp_render limit has a
+case in corpus/limits.json that exhausts its default and one that overrides
+it.
 
-    python3 scripts/coverage.py            # report and fail on any gap
-    python3 scripts/coverage.py --list     # print every item and where it is first seen
+    python3 scripts/wire_coverage.py            # report and fail on any gap
+    python3 scripts/wire_coverage.py --list     # print every item and where it is first seen
 
 The items come from the generated JSON Schema (schema/roc-pdf.schema.json),
 never from a hand-maintained list, so a new tag or optional field in
@@ -184,6 +186,29 @@ def error_kinds(schema: dict) -> dict[str, str | None]:
     return kinds
 
 
+def limit_gaps() -> list[str]:
+    """Each rp_render limit (the order of its arguments in the raw harness)
+    needs a case in corpus/limits.json that exhausts its default and one that
+    sets it: an exhausting case expects that limit's `limit_exceeded` (a
+    memory-cap trap for max_memory_bytes) without overriding it."""
+    from raw_render import LIMITS
+
+    cases = json.loads((CORPUS / "limits.json").read_text(encoding="utf-8"))
+    gaps = []
+    for limit in LIMITS:
+        exhausts = [
+            case for case in cases
+            if limit not in case.get("limits", {})
+            and (case["expect"] == "trap" if limit == "max_memory_bytes" else isinstance(case["expect"], dict) and case["expect"].get("feature") == f"wire.{limit}")
+        ]
+        overrides = [case for case in cases if limit in case.get("limits", {})]
+        if not exhausts:
+            gaps.append(f"limit {limit}: no case exhausts its default")
+        if not overrides:
+            gaps.append(f"limit {limit}: no case overrides it")
+    return gaps
+
+
 def check(list_all: bool = False) -> None:
     schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
     walker = Walker(schema)
@@ -194,10 +219,10 @@ def check(list_all: bool = False) -> None:
     if list_all:
         for item, source in sorted(items.items()):
             print(f"{item}: {source or 'NOT COVERED'}")
-    missing = sorted(item for item, source in items.items() if source is None)
+    missing = sorted(item for item, source in items.items() if source is None) + limit_gaps()
     if missing:
         raise Failure(f"{len(missing)} of {len(items)} wire items appear in no corpus document or case:\n  " + "\n  ".join(missing))
-    log(f"coverage: all {len(items)} union tags, enum values and optional fields of {len(walker.reachable)} request types, and every error kind, appear in the corpus")
+    log(f"coverage: all {len(items)} union tags, enum values and optional fields of {len(walker.reachable)} request types, and every error kind, appear in the corpus; every limit has an exhausting case and an override")
 
 
 def main(argv: list[str]) -> int:

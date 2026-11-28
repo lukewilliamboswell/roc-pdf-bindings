@@ -1,0 +1,2162 @@
+{
+ "schema": 1,
+ "options": {
+  "profile": "archive_with_files",
+  "compression": "fastest",
+  "page_size": "letter",
+  "wtpdf": "no_wtpdf_declaration",
+  "max_pages": 1024,
+  "budgets": {
+   "max_content_items": 16384,
+   "max_container_depth": 16,
+   "max_inline_depth": 8,
+   "max_list_depth": 4,
+   "max_semantic_depth": 48,
+   "max_text_units": 1000000,
+   "max_source_script_runs": 2048,
+   "max_table_grid_work": 1000000,
+   "max_paint_items": 1000000,
+   "max_drawing_group_depth": 8,
+   "max_objects": 65536,
+   "max_content_bytes": 16000000,
+   "max_payload_bytes": 16000000,
+   "max_destinations": 2048,
+   "max_annotations": 4096,
+   "max_outline_entries": 4096,
+   "max_page_label_ranges": 1024,
+   "max_link_quads": 100000,
+   "max_uri_bytes": 2048,
+   "max_destination_name_bytes": 128,
+   "max_bibliography_target_bytes": 64,
+   "max_table_key_bytes": 64,
+   "max_outline_title_bytes": 1024,
+   "max_outline_depth": 32,
+   "max_page_label_prefix_bytes": 64,
+   "max_reference_page_label_bytes": 128,
+   "max_flow_reference_passes": 8,
+   "max_flow_reference_state_units": 500000,
+   "max_flow_reference_layout_work": 4000000,
+   "max_contents_scan_blocks": 32768,
+   "max_contents_entries": 4096,
+   "max_contents_requests": 16,
+   "max_contents_title_overrides": 64,
+   "max_font_glyphs": 10000,
+   "max_font_mapping_scalars": 1000000,
+   "max_font_mappings": 10000,
+   "max_font_to_unicode_bytes": 1000000,
+   "max_index_entries": 256,
+   "max_index_locations": 2048,
+   "max_index_targets_per_term": 16,
+   "max_index_term_bytes": 256
+  },
+  "metadata_budgets": {
+   "max_language_bytes": 64,
+   "max_title_bytes": 2048,
+   "max_xmp_bytes": 16384
+  },
+  "attachment_budgets": {
+   "max_files": 128,
+   "max_description_bytes": 1024,
+   "max_media_type_bytes": 127,
+   "max_file_bytes": 4194304,
+   "max_total_bytes": 8388608
+  },
+  "form_budgets": {
+   "max_field_id_bytes": 64,
+   "max_field_label_bytes": 256,
+   "max_fields": 128
+  },
+  "image_budgets": {
+   "max_resources": 2048,
+   "max_encoded_bytes": 67108864,
+   "max_decoded_bytes": 67108864,
+   "max_width": 16384,
+   "max_height": 16384,
+   "max_markers": 4096,
+   "max_identity_hash_bytes": 335544320,
+   "max_identity_comparison_bytes": 1073741824
+  },
+  "source_budgets": {
+   "max_input_bytes": 1000000,
+   "max_output_bytes": 1000000,
+   "max_lines": 1000000,
+   "max_foregrounds": 100000
+  },
+  "artifact_text_budgets": {
+   "max_furniture_items": 4096,
+   "max_furniture_pieces": 1000000,
+   "max_drawing_labels": 100000,
+   "max_page_label_bytes": 4096,
+   "max_source_inputs": 1000000,
+   "max_source_hash_probes": 4000000,
+   "max_source_table_slots": 2097152,
+   "max_source_script_runs": 2048,
+   "max_text_units": 1000000,
+   "max_attached_sources": 1000000,
+   "max_attached_source_units": 16000000
+  },
+  "fonts": [
+   {
+    "type": "built_in",
+    "name": "regular",
+    "limits": {
+     "max_bytes": 2000000,
+     "max_cmap_mappings": 1200000,
+     "max_glyphs": 65535,
+     "max_tables": 128
+    }
+   },
+   {
+    "type": "file",
+    "name": "public-regular",
+    "bytes": "PublicSans-Regular.ttf",
+    "provision": "built_in",
+    "scripts": [
+     "Latn"
+    ],
+    "limits": {
+     "max_bytes": 2000000,
+     "max_cmap_mappings": 1200000,
+     "max_glyphs": 65535,
+     "max_tables": 128
+    }
+   },
+   {
+    "type": "file",
+    "name": "public-bold",
+    "bytes": "PublicSans-Bold.ttf",
+    "provision": "built_in",
+    "scripts": [
+     "Latn"
+    ]
+   },
+   {
+    "type": "file",
+    "name": "public-italic",
+    "bytes": "PublicSans-Italic.ttf",
+    "provision": "built_in",
+    "scripts": [
+     "Latn"
+    ]
+   }
+  ],
+  "theme": {
+   "face": "public-regular",
+   "family": {
+    "registered": {
+     "regular": "public-regular",
+     "bold": "public-bold",
+     "italic": "public-italic"
+    }
+   },
+   "font_selection": "style_faces",
+   "international_text": "ordinary_text",
+   "latin_shaping": "nominal_glyphs",
+   "body": {
+    "size": {
+     "points": 10
+    },
+    "leading": {
+     "points": 14
+    },
+    "color": {
+     "type": "srgb8",
+     "red": 33,
+     "green": 41,
+     "blue": 52
+    },
+    "face": "theme_face"
+   },
+   "title": {
+    "size": {
+     "points": 22
+    },
+    "leading": {
+     "points": 28
+    },
+    "color": {
+     "type": "srgb8",
+     "red": 24,
+     "green": 52,
+     "blue": 84
+    },
+    "face": {
+     "face": "public-bold"
+    }
+   },
+   "headings": {
+    "all": {
+     "color": {
+      "type": "srgb8",
+      "red": 24,
+      "green": 52,
+      "blue": 84
+     }
+    },
+    "h1": {
+     "size": {
+      "points": 16
+     },
+     "leading": {
+      "points": 20
+     }
+    },
+    "h2": {
+     "size": {
+      "points": 14
+     },
+     "leading": {
+      "points": 18
+     }
+    },
+    "h3": {
+     "size": {
+      "points": 13
+     },
+     "leading": {
+      "points": 17
+     }
+    },
+    "h4": {
+     "size": {
+      "points": 12
+     },
+     "leading": {
+      "points": 16
+     }
+    },
+    "h5": {
+     "size": {
+      "points": 11
+     },
+     "leading": {
+      "points": 15
+     }
+    },
+    "h6": {
+     "size": {
+      "millipoints": 10500
+     },
+     "leading": {
+      "points": 14
+     }
+    }
+   },
+   "inline": {
+    "code": {
+     "color": {
+      "themed": {
+       "type": "srgb8",
+       "red": 158,
+       "green": 62,
+       "blue": 20
+      }
+     },
+     "font": {
+      "face": "regular"
+     },
+     "scale": {
+      "percent": 90
+     }
+    },
+    "emphasis": {
+     "color": "inherited",
+     "font": "inherited",
+     "scale": "inherited"
+    },
+    "strong": {
+     "font": {
+      "family": {
+       "registered": {
+        "regular": "public-regular",
+        "bold": "public-bold",
+        "italic": "public-italic"
+       }
+      }
+     }
+    },
+    "quote": {
+     "font": {
+      "family": {
+       "built_in": "sans"
+      }
+     }
+    },
+    "strong_emphasis": {
+     "font": "inherited"
+    }
+   },
+   "link": {
+    "color": {
+     "themed": {
+      "type": "srgb8",
+      "red": 0,
+      "green": 105,
+      "blue": 112
+     }
+    },
+    "underline": {
+     "underline": {
+      "offset": {
+       "millipoints": 1500
+      },
+      "thickness": {
+       "millipoints": 500
+      }
+     }
+    }
+   },
+   "page_margin": {
+    "top": {
+     "points": 54
+    },
+    "bottom": {
+     "points": 54
+    },
+    "left": {
+     "points": 60
+    },
+    "right": {
+     "points": 60
+    }
+   },
+   "paragraph_spacing": {
+    "points": 6
+   },
+   "bullet_indent": {
+    "points": 14
+   },
+   "source_code": {
+    "face": "regular"
+   },
+   "furniture": "body_style",
+   "table": {
+    "body_fills": {
+     "even": {
+      "fill": {
+       "type": "srgb8",
+       "red": 238,
+       "green": 240,
+       "blue": 248
+      }
+     },
+     "odd": "no_fill"
+    },
+    "body_rule": "no_rule",
+    "cell_padding": {
+     "points": 4
+    },
+    "column_rule": {
+     "rule": {
+      "color": {
+       "type": "srgb8",
+       "red": 220,
+       "green": 226,
+       "blue": 233
+      },
+      "width": {
+       "millipoints": 500
+      }
+     }
+    },
+    "footer_fill": {
+     "fill": {
+      "type": "srgb8",
+      "red": 226,
+      "green": 238,
+      "blue": 242
+     }
+    },
+    "frame": {
+     "rule": {
+      "color": {
+       "type": "srgb8",
+       "red": 24,
+       "green": 52,
+       "blue": 84
+      },
+      "width": {
+       "points": 1
+      }
+     }
+    },
+    "header_color": "inherited",
+    "header_fill": {
+     "fill": {
+      "type": "srgb8",
+      "red": 232,
+      "green": 245,
+      "blue": 246
+     }
+    },
+    "row_gap": {
+     "points": 2
+    },
+    "row_header_color": {
+     "themed": {
+      "type": "srgb8",
+      "red": 24,
+      "green": 52,
+      "blue": 84
+     }
+    },
+    "rule": {
+     "rule": {
+      "color": {
+       "type": "srgb8",
+       "red": 24,
+       "green": 52,
+       "blue": 84
+      },
+      "width": {
+       "millipoints": 750
+      }
+     }
+    }
+   }
+  }
+ },
+ "document": {
+  "title": "Wire coverage",
+  "language": "en-AU",
+  "created": "2026-09-14T00:00:00Z",
+  "modified": "2026-09-15T08:30:00Z",
+  "outline": [
+   {
+    "depth": 0,
+    "destination": "intro",
+    "open": true,
+    "title": "Introduction"
+   },
+   {
+    "depth": 1,
+    "destination": "details",
+    "open": false,
+    "title": "Details"
+   }
+  ],
+  "page_labels": [
+   {
+    "prefix": "",
+    "start_number": 1,
+    "start_page": 0,
+    "style": "roman_lower"
+   },
+   {
+    "prefix": "",
+    "start_number": 1,
+    "start_page": 1,
+    "style": "decimal_arabic"
+   },
+   {
+    "prefix": "A-",
+    "start_number": 1,
+    "start_page": 2,
+    "style": "letters_upper"
+   },
+   {
+    "prefix": "",
+    "start_number": 1,
+    "start_page": 3,
+    "style": "letters_lower"
+   },
+   {
+    "prefix": "",
+    "start_number": 4,
+    "start_page": 4,
+    "style": "roman_upper"
+   },
+   {
+    "prefix": "End",
+    "start_number": 1,
+    "start_page": 5,
+    "style": "no_number"
+   }
+  ],
+  "associated_files": [
+   {
+    "bytes": "notes.txt",
+    "filename": "notes.txt",
+    "media_type": "text/plain",
+    "modified": "2026-09-14T00:00:00Z",
+    "description": "Plain-text notes.",
+    "relationship": "supplement",
+    "necessity": "supplemental"
+   },
+   {
+    "bytes": "source.csv",
+    "filename": "source.csv",
+    "media_type": "text/csv",
+    "modified": "2026-09-14T00:00:00Z",
+    "description": "The figures as CSV.",
+    "relationship": "source",
+    "necessity": "required_to_understand"
+   },
+   {
+    "bytes": "summary.html",
+    "filename": "summary.html",
+    "media_type": "text/html",
+    "modified": "2026-09-14T00:00:00Z",
+    "description": "The summary as HTML.",
+    "relationship": "alternative",
+    "necessity": "supplemental"
+   }
+  ],
+  "templates": {
+   "first": {
+    "header": {
+     "height": {
+      "points": 20
+     },
+     "slot_inset": {
+      "points": 4
+     },
+     "backdrop": {
+      "commands": [
+       {
+        "type": "rectangle",
+        "bounds": {
+         "x": {
+          "points": 0
+         },
+         "y": {
+          "points": 0
+         },
+         "width": {
+          "points": 492
+         },
+         "height": {
+          "points": 20
+         }
+        },
+        "color": {
+         "type": "srgb8",
+         "red": 238,
+         "green": 240,
+         "blue": 248
+        }
+       }
+      ]
+     },
+     "center": [
+      {
+       "type": "furniture_text",
+       "inlines": [
+        {
+         "type": "text",
+         "text": "Wire coverage"
+        }
+       ]
+      }
+     ]
+    },
+    "footer": {
+     "height": {
+      "points": 16
+     },
+     "start": [
+      {
+       "type": "furniture_text",
+       "inlines": [
+        {
+         "type": "page_label"
+        }
+       ]
+      }
+     ],
+     "end": [
+      {
+       "type": "furniture_text",
+       "inlines": [
+        {
+         "type": "reserved_width",
+         "width": {
+          "points": 90
+         },
+         "align": "end",
+         "inlines": [
+          {
+           "type": "text",
+           "text": "Page "
+          },
+          {
+           "type": "page_number",
+           "style": "upper_roman"
+          },
+          {
+           "type": "text",
+           "text": " of "
+          },
+          {
+           "type": "total_pages",
+           "style": "lower_roman"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "gap": {
+     "points": 8
+    },
+    "lead": {
+     "height": {
+      "points": 40
+     },
+     "contents": [
+      {
+       "type": "paragraph",
+       "text": "Every wire type, tag and optional field, rendered."
+      }
+     ]
+    }
+   },
+   "continuation": {
+    "header": {
+     "height": {
+      "points": 14
+     },
+     "start": [
+      {
+       "type": "furniture_text",
+       "inlines": [
+        {
+         "type": "text",
+         "text": "Wire coverage"
+        }
+       ]
+      }
+     ]
+    },
+    "footer": {
+     "height": {
+      "points": 16
+     },
+     "start": [
+      {
+       "type": "furniture_text",
+       "inlines": [
+        {
+         "type": "page_label"
+        }
+       ]
+      }
+     ],
+     "end": [
+      {
+       "type": "furniture_text",
+       "inlines": [
+        {
+         "type": "reserved_width",
+         "width": {
+          "points": 90
+         },
+         "align": "end",
+         "inlines": [
+          {
+           "type": "text",
+           "text": "Page "
+          },
+          {
+           "type": "page_number",
+           "style": "upper_roman"
+          },
+          {
+           "type": "text",
+           "text": " of "
+          },
+          {
+           "type": "total_pages",
+           "style": "lower_roman"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "gap": {
+     "points": 6
+    }
+   }
+  },
+  "contents": [
+   {
+    "type": "title",
+    "text": "Wire coverage"
+   },
+   {
+    "type": "destination_heading",
+    "level": 1,
+    "name": "intro",
+    "text": "Introduction"
+   },
+   {
+    "type": "rich_paragraph",
+    "inlines": [
+     {
+      "type": "text",
+      "text": "This document cites "
+     },
+     {
+      "type": "citation",
+      "target": "ref-a",
+      "text": "[1]"
+     },
+     {
+      "type": "text",
+      "text": ", expands "
+     },
+     {
+      "type": "expansion",
+      "text": "PDF",
+      "expanded": "Portable Document Format"
+     },
+     {
+      "type": "text",
+      "text": "."
+     },
+     {
+      "type": "line_break"
+     },
+     {
+      "type": "inline_link",
+      "uri": "https://example.com/",
+      "inlines": [
+       {
+        "type": "text",
+        "text": "An external link"
+       }
+      ]
+     },
+     {
+      "type": "text",
+      "text": " and "
+     },
+     {
+      "type": "inline_internal_link",
+      "destination": "details",
+      "inlines": [
+       {
+        "type": "text",
+        "text": "an internal one"
+       }
+      ]
+     },
+     {
+      "type": "text",
+      "text": ". Details are on page "
+     },
+     {
+      "type": "flow_page_reference",
+      "destination": "details",
+      "numbering": "physical"
+     },
+     {
+      "type": "text",
+      "text": ", labelled "
+     },
+     {
+      "type": "flow_page_reference",
+      "destination": "details"
+     },
+     {
+      "type": "text",
+      "text": "."
+     }
+    ]
+   },
+   {
+    "type": "destination_heading",
+    "level": 2,
+    "name": "background",
+    "text": "Background"
+   },
+   {
+    "type": "rich_paragraph",
+    "inlines": [
+     {
+      "type": "text",
+      "text": "Styles: "
+     },
+     {
+      "type": "emphasis",
+      "inlines": [
+       {
+        "type": "text",
+        "text": "emphasis"
+       }
+      ]
+     },
+     {
+      "type": "text",
+      "text": ", "
+     },
+     {
+      "type": "strong",
+      "inlines": [
+       {
+        "type": "text",
+        "text": "strong"
+       }
+      ]
+     },
+     {
+      "type": "text",
+      "text": ", "
+     },
+     {
+      "type": "code",
+      "text": "code"
+     },
+     {
+      "type": "text",
+      "text": " and "
+     },
+     {
+      "type": "quote",
+      "inlines": [
+       {
+        "type": "text",
+        "text": "a quotation"
+       }
+      ]
+     },
+     {
+      "type": "text",
+      "text": "."
+     }
+    ]
+   },
+   {
+    "type": "bullets",
+    "items": [
+     "First bullet",
+     "Second bullet"
+    ]
+   },
+   {
+    "type": "bullet_list",
+    "items": [
+     {
+      "contents": [
+       {
+        "type": "paragraph",
+        "text": "A list item."
+       }
+      ]
+     },
+     {
+      "contents": [
+       {
+        "type": "paragraph",
+        "text": "A list item with a nested list."
+       },
+       {
+        "type": "bullet_list",
+        "items": [
+         {
+          "contents": [
+           {
+            "type": "paragraph",
+            "text": "Nested."
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "numbered_list",
+    "start": 3,
+    "style": "lower_alpha",
+    "items": [
+     {
+      "contents": [
+       {
+        "type": "paragraph",
+        "text": "Third, lettered."
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "numbered_list",
+    "style": "upper_alpha",
+    "items": [
+     {
+      "contents": [
+       {
+        "type": "paragraph",
+        "text": "A, lettered."
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "numbered_list",
+    "style": "lower_roman",
+    "items": [
+     {
+      "contents": [
+       {
+        "type": "paragraph",
+        "text": "One, in roman."
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "numbered_list",
+    "style": "upper_roman",
+    "items": [
+     {
+      "contents": [
+       {
+        "type": "paragraph",
+        "text": "One, in capital roman."
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "numbered_list",
+    "items": [
+     {
+      "contents": [
+       {
+        "type": "paragraph",
+        "text": "Numbered by default."
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "page_break"
+   },
+   {
+    "type": "callout",
+    "name": "Note",
+    "fragmentation": "lines",
+    "padding": {
+     "points": 8
+    },
+    "panel": {
+     "border": {
+      "border": {
+       "color": {
+        "type": "srgb8",
+        "red": 24,
+        "green": 52,
+        "blue": 84
+       },
+       "width": {
+        "points": 1
+       }
+      }
+     },
+     "fill": {
+      "fill": {
+       "type": "srgb8",
+       "red": 238,
+       "green": 240,
+       "blue": 248
+      }
+     }
+    },
+    "contents": [
+     {
+      "type": "paragraph",
+      "text": "A callout with a border and a fill."
+     }
+    ]
+   },
+   {
+    "type": "callout",
+    "name": "Plain",
+    "fragmentation": "unsplittable",
+    "panel": {
+     "border": "no_border",
+     "fill": {
+      "fill": {
+       "type": "srgb8",
+       "red": 254,
+       "green": 243,
+       "blue": 226
+      }
+     }
+    },
+    "contents": [
+     {
+      "type": "paragraph",
+      "text": "A callout with a fill and no border."
+     }
+    ]
+   },
+   {
+    "type": "keep_together",
+    "contents": [
+     {
+      "type": "paragraph",
+      "text": "Kept together."
+     },
+     {
+      "type": "paragraph",
+      "text": "With this."
+     }
+    ]
+   },
+   {
+    "type": "keep_with_next",
+    "keep": "preferred",
+    "contents": [
+     {
+      "type": "heading",
+      "level": 2,
+      "text": "Kept with the next block"
+     }
+    ]
+   },
+   {
+    "type": "paragraph",
+    "text": "The next block."
+   },
+   {
+    "type": "keep_with_next",
+    "keep": "required",
+    "contents": [
+     {
+      "type": "heading",
+      "level": 3,
+      "text": "Required keep"
+     }
+    ]
+   },
+   {
+    "type": "paragraph",
+    "text": "After a required keep."
+   },
+   {
+    "type": "spacer",
+    "amount": {
+     "points": 12
+    }
+   },
+   {
+    "type": "decoration",
+    "layer": "behind",
+    "drawing": {
+     "commands": [
+      {
+       "type": "rectangle",
+       "bounds": {
+        "x": {
+         "points": 0
+        },
+        "y": {
+         "points": 0
+        },
+        "width": {
+         "points": 492
+        },
+        "height": {
+         "points": 2
+        }
+       },
+       "color": {
+        "type": "srgb8",
+        "red": 220,
+        "green": 226,
+        "blue": 233
+       }
+      }
+     ]
+    }
+   },
+   {
+    "type": "paragraph",
+    "text": "After a decoration painted behind the flow."
+   },
+   {
+    "type": "part",
+    "contents": [
+     {
+      "type": "heading",
+      "level": 1,
+      "text": "A part"
+     },
+     {
+      "type": "section",
+      "contents": [
+       {
+        "type": "heading",
+        "level": 2,
+        "text": "A section"
+       },
+       {
+        "type": "division",
+        "contents": [
+         {
+          "type": "heading",
+          "level": 3,
+          "text": "A division"
+         },
+         {
+          "type": "paragraph",
+          "text": "Inside a division."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "heading",
+    "level": 4,
+    "text": "Level four"
+   },
+   {
+    "type": "heading",
+    "level": 5,
+    "text": "Level five"
+   },
+   {
+    "type": "heading",
+    "level": 6,
+    "text": "Level six"
+   },
+   {
+    "type": "scoped",
+    "scope": {
+     "text": {
+      "themed": {
+       "type": "srgb8",
+       "red": 60,
+       "green": 60,
+       "blue": 60
+      }
+     },
+     "code": {
+      "themed": {
+       "type": "srgb8",
+       "red": 158,
+       "green": 62,
+       "blue": 20
+      }
+     },
+     "emphasis": {
+      "themed": {
+       "type": "srgb8",
+       "red": 0,
+       "green": 105,
+       "blue": 112
+      }
+     },
+     "link": "inherited",
+     "quote": {
+      "themed": {
+       "type": "srgb8",
+       "red": 24,
+       "green": 52,
+       "blue": 84
+      }
+     },
+     "strong": {
+      "themed": {
+       "type": "srgb8",
+       "red": 24,
+       "green": 52,
+       "blue": 84
+      }
+     }
+    },
+    "contents": [
+     {
+      "type": "rich_paragraph",
+      "inlines": [
+       {
+        "type": "text",
+        "text": "Scoped "
+       },
+       {
+        "type": "strong",
+        "inlines": [
+         {
+          "type": "text",
+          "text": "strong"
+         }
+        ]
+       },
+       {
+        "type": "text",
+        "text": ", "
+       },
+       {
+        "type": "emphasis",
+        "inlines": [
+         {
+          "type": "text",
+          "text": "emphasis"
+         }
+        ]
+       },
+       {
+        "type": "text",
+        "text": ", "
+       },
+       {
+        "type": "code",
+        "text": "code"
+       },
+       {
+        "type": "text",
+        "text": ", "
+       },
+       {
+        "type": "quote",
+        "inlines": [
+         {
+          "type": "text",
+          "text": "quote"
+         }
+        ]
+       },
+       {
+        "type": "text",
+        "text": " and "
+       },
+       {
+        "type": "inline_link",
+        "uri": "https://example.com/scoped",
+        "inlines": [
+         {
+          "type": "text",
+          "text": "a link"
+         }
+        ]
+       },
+       {
+        "type": "text",
+        "text": "."
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "page_break"
+   },
+   {
+    "type": "source_block",
+    "text": "let total =\n\tsum(items)",
+    "background": {
+     "type": "srgb8",
+     "red": 246,
+     "green": 248,
+     "blue": 250
+    },
+    "color": {
+     "type": "srgb8",
+     "red": 51,
+     "green": 65,
+     "blue": 85
+    },
+    "face": {
+     "face": "regular"
+    },
+    "foregrounds": [
+     {
+      "color": {
+       "type": "srgb8",
+       "red": 158,
+       "green": 62,
+       "blue": 20
+      },
+      "start": 0,
+      "end": 3
+     }
+    ],
+    "fragmentation": "lines",
+    "leading": {
+     "points": 13
+    },
+    "padding": {
+     "points": 6
+    },
+    "size": {
+     "points": 9
+    },
+    "tabs": {
+     "expand_to": 4
+    },
+    "wrap": "wrap"
+   },
+   {
+    "type": "source_block",
+    "text": "no_tabs_here()",
+    "face": "theme_code",
+    "tabs": "reject_tabs",
+    "wrap": "reject_long_token",
+    "fragmentation": "unsplittable"
+   },
+   {
+    "type": "source_block",
+    "text": "built_in()",
+    "face": {
+     "built_in": {
+      "family": "mono",
+      "style": "bold"
+     }
+    }
+   },
+   {
+    "type": "source_block",
+    "text": "serif_italic()",
+    "face": {
+     "built_in": {
+      "family": "serif",
+      "style": "italic"
+     }
+    }
+   },
+   {
+    "type": "table",
+    "caption": {
+     "caption": "Keep rows"
+    },
+    "row_split": "keep_rows",
+    "columns": [
+     {
+      "width": {
+       "share": 2
+      },
+      "align": "start"
+     },
+     {
+      "width": {
+       "fixed": {
+        "points": 80
+       }
+      },
+      "align": "center"
+     },
+     {
+      "width": "content",
+      "align": "end"
+     }
+    ],
+    "header_rows": [
+     {
+      "cells": [
+       {
+        "type": "header",
+        "scope": "both",
+        "inlines": []
+       },
+       {
+        "type": "header",
+        "scope": "column",
+        "layout": {
+         "key": "q1"
+        },
+        "inlines": [
+         {
+          "type": "text",
+          "text": "Q1"
+         }
+        ]
+       },
+       {
+        "type": "header",
+        "scope": "column",
+        "layout": {
+         "key": "q2",
+         "align": {
+          "aligned": "end"
+         }
+        },
+        "inlines": [
+         {
+          "type": "text",
+          "text": "Q2"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "body_rows": [
+     {
+      "cells": [
+       {
+        "type": "header",
+        "scope": "row",
+        "layout": {
+         "key": "north",
+         "fill": {
+          "type": "srgb8",
+          "red": 238,
+          "green": 240,
+          "blue": 248
+         }
+        },
+        "inlines": [
+         {
+          "type": "text",
+          "text": "North"
+         }
+        ]
+       },
+       {
+        "type": "data",
+        "layout": {
+         "headers": [
+          "q1",
+          "north"
+         ],
+         "align": "first_column"
+        },
+        "inlines": [
+         {
+          "type": "text",
+          "text": "12"
+         }
+        ]
+       },
+       {
+        "type": "data",
+        "layout": {
+         "row_span": 2,
+         "fill": {
+          "type": "srgb8",
+          "red": 238,
+          "green": 240,
+          "blue": 248
+         }
+        },
+        "inlines": [
+         {
+          "type": "text",
+          "text": "31"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "type": "header",
+        "scope": "row",
+        "inlines": [
+         {
+          "type": "text",
+          "text": "South"
+         }
+        ]
+       },
+       {
+        "type": "data",
+        "inlines": [
+         {
+          "type": "text",
+          "text": "9"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "footer_rows": [
+     {
+      "cells": [
+       {
+        "type": "header",
+        "scope": "row",
+        "layout": {
+         "column_span": 2
+        },
+        "inlines": [
+         {
+          "type": "text",
+          "text": "Total"
+         }
+        ]
+       },
+       {
+        "type": "data",
+        "inlines": [
+         {
+          "type": "strong",
+          "inlines": [
+           {
+            "type": "text",
+            "text": "52"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "table",
+    "caption": {
+     "caption": "Split rows"
+    },
+    "row_split": "split_rows",
+    "columns": [
+     {
+      "width": {
+       "share": 2
+      },
+      "align": "start"
+     },
+     {
+      "width": {
+       "fixed": {
+        "points": 80
+       }
+      },
+      "align": "center"
+     },
+     {
+      "width": "content",
+      "align": "end"
+     }
+    ],
+    "header_rows": [
+     {
+      "cells": [
+       {
+        "type": "header",
+        "scope": "both",
+        "inlines": []
+       },
+       {
+        "type": "header",
+        "scope": "column",
+        "layout": {
+         "key": "q1"
+        },
+        "inlines": [
+         {
+          "type": "text",
+          "text": "Q1"
+         }
+        ]
+       },
+       {
+        "type": "header",
+        "scope": "column",
+        "layout": {
+         "key": "q2",
+         "align": {
+          "aligned": "end"
+         }
+        },
+        "inlines": [
+         {
+          "type": "text",
+          "text": "Q2"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "body_rows": [
+     {
+      "cells": [
+       {
+        "type": "header",
+        "scope": "row",
+        "layout": {
+         "key": "north",
+         "fill": {
+          "type": "srgb8",
+          "red": 238,
+          "green": 240,
+          "blue": 248
+         }
+        },
+        "inlines": [
+         {
+          "type": "text",
+          "text": "North"
+         }
+        ]
+       },
+       {
+        "type": "data",
+        "layout": {
+         "headers": [
+          "q1",
+          "north"
+         ],
+         "align": "first_column"
+        },
+        "inlines": [
+         {
+          "type": "text",
+          "text": "12"
+         }
+        ]
+       },
+       {
+        "type": "data",
+        "layout": {
+         "fill": {
+          "type": "srgb8",
+          "red": 238,
+          "green": 240,
+          "blue": 248
+         }
+        },
+        "inlines": [
+         {
+          "type": "text",
+          "text": "31"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "type": "header",
+        "scope": "row",
+        "inlines": [
+         {
+          "type": "text",
+          "text": "South"
+         }
+        ]
+       },
+       {
+        "type": "data",
+        "inlines": [
+         {
+          "type": "text",
+          "text": "9"
+         }
+        ]
+       },
+       {
+        "type": "data",
+        "inlines": [
+         {
+          "type": "text",
+          "text": "31"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "footer_rows": [
+     {
+      "cells": [
+       {
+        "type": "header",
+        "scope": "row",
+        "layout": {
+         "column_span": 2
+        },
+        "inlines": [
+         {
+          "type": "text",
+          "text": "Total"
+         }
+        ]
+       },
+       {
+        "type": "data",
+        "inlines": [
+         {
+          "type": "strong",
+          "inlines": [
+           {
+            "type": "text",
+            "text": "52"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "table",
+    "caption": {
+     "caption": "Split spans"
+    },
+    "row_split": "split_spans",
+    "columns": [
+     {
+      "width": {
+       "share": 2
+      },
+      "align": "start"
+     },
+     {
+      "width": {
+       "fixed": {
+        "points": 80
+       }
+      },
+      "align": "center"
+     },
+     {
+      "width": "content",
+      "align": "end"
+     }
+    ],
+    "header_rows": [
+     {
+      "cells": [
+       {
+        "type": "header",
+        "scope": "both",
+        "inlines": []
+       },
+       {
+        "type": "header",
+        "scope": "column",
+        "layout": {
+         "key": "q1"
+        },
+        "inlines": [
+         {
+          "type": "text",
+          "text": "Q1"
+         }
+        ]
+       },
+       {
+        "type": "header",
+        "scope": "column",
+        "layout": {
+         "key": "q2",
+         "align": {
+          "aligned": "end"
+         }
+        },
+        "inlines": [
+         {
+          "type": "text",
+          "text": "Q2"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "body_rows": [
+     {
+      "cells": [
+       {
+        "type": "header",
+        "scope": "row",
+        "layout": {
+         "key": "north",
+         "fill": {
+          "type": "srgb8",
+          "red": 238,
+          "green": 240,
+          "blue": 248
+         }
+        },
+        "inlines": [
+         {
+          "type": "text",
+          "text": "North"
+         }
+        ]
+       },
+       {
+        "type": "data",
+        "layout": {
+         "headers": [
+          "q1",
+          "north"
+         ],
+         "align": "first_column"
+        },
+        "inlines": [
+         {
+          "type": "text",
+          "text": "12"
+         }
+        ]
+       },
+       {
+        "type": "data",
+        "layout": {
+         "row_span": 2,
+         "fill": {
+          "type": "srgb8",
+          "red": 238,
+          "green": 240,
+          "blue": 248
+         }
+        },
+        "inlines": [
+         {
+          "type": "text",
+          "text": "31"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "cells": [
+       {
+        "type": "header",
+        "scope": "row",
+        "inlines": [
+         {
+          "type": "text",
+          "text": "South"
+         }
+        ]
+       },
+       {
+        "type": "data",
+        "inlines": [
+         {
+          "type": "text",
+          "text": "9"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "footer_rows": [
+     {
+      "cells": [
+       {
+        "type": "header",
+        "scope": "row",
+        "layout": {
+         "column_span": 2
+        },
+        "inlines": [
+         {
+          "type": "text",
+          "text": "Total"
+         }
+        ]
+       },
+       {
+        "type": "data",
+        "inlines": [
+         {
+          "type": "strong",
+          "inlines": [
+           {
+            "type": "text",
+            "text": "52"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "page_break"
+   },
+   {
+    "type": "destination_paragraph",
+    "name": "details",
+    "text": "The details paragraph is a destination."
+   },
+   {
+    "type": "internal_link",
+    "destination": "intro",
+    "text": "Back to the introduction"
+   },
+   {
+    "type": "link",
+    "text": "The roc-pdf repository",
+    "uri": "https://github.com/lukewilliamboswell/roc-pdf"
+   },
+   {
+    "type": "contents_entry",
+    "title": [
+     {
+      "type": "text",
+      "text": "Introduction"
+     }
+    ],
+    "reference": {
+     "destination": "intro",
+     "width": {
+      "points": 30
+     },
+     "align": "end",
+     "numbering": "page_label"
+    },
+    "gap": {
+     "points": 6
+    },
+    "indent": {
+     "points": 12
+    },
+    "leader": "dots"
+   },
+   {
+    "type": "contents_entry",
+    "title": [
+     {
+      "type": "text",
+      "text": "Details"
+     }
+    ],
+    "reference": {
+     "destination": "details",
+     "width": {
+      "points": 30
+     },
+     "numbering": "physical"
+    }
+   },
+   {
+    "type": "page_break"
+   },
+   {
+    "type": "generated_contents",
+    "depth": 2,
+    "gap": {
+     "points": 4
+    },
+    "indent_step": {
+     "points": 10
+    },
+    "leader": "no_leader",
+    "numbering": "physical",
+    "overrides": [
+     {
+      "target": "intro",
+      "title": "Intro"
+     }
+    ],
+    "page_width": {
+     "points": 30
+    },
+    "scope": "whole_document"
+   },
+   {
+    "type": "generated_contents",
+    "scope": {
+     "under": "intro"
+    },
+    "leader": "dots",
+    "numbering": "page_label"
+   },
+   {
+    "type": "index",
+    "entries": [
+     {
+      "term": "coverage",
+      "destinations": [
+       "intro",
+       "details"
+      ]
+     }
+    ],
+    "numbering": "page_label",
+    "page_width": {
+     "points": 40
+    }
+   },
+   {
+    "type": "index",
+    "entries": [
+     {
+      "term": "details",
+      "destinations": [
+       "details"
+      ]
+     }
+    ],
+    "numbering": "physical"
+   },
+   {
+    "type": "bibliography",
+    "entries": [
+     {
+      "target": "ref-a",
+      "text": "Reference A. A cited work."
+     }
+    ]
+   },
+   {
+    "type": "rich_paragraph",
+    "inlines": [
+     {
+      "type": "text",
+      "text": "See "
+     },
+     {
+      "type": "page_reference",
+      "destination": "intro",
+      "width": {
+       "points": 24
+      }
+     },
+     {
+      "type": "text",
+      "text": " and "
+     },
+     {
+      "type": "page_reference",
+      "destination": "details",
+      "width": {
+       "points": 24
+      },
+      "align": "start",
+      "numbering": "physical"
+     },
+     {
+      "type": "text",
+      "text": "."
+     }
+    ]
+   },
+   {
+    "type": "page_break"
+   },
+   {
+    "type": "page_scope",
+    "running_label": "Appendix",
+    "page_templates": {
+     "opening": {
+      "header": {
+       "height": {
+        "points": 14
+       },
+       "start": [
+        {
+         "type": "furniture_text",
+         "inlines": [
+          {
+           "type": "running_label"
+          }
+         ]
+        }
+       ]
+      },
+      "gap": {
+       "points": 4
+      }
+     },
+     "continuation": {
+      "header": {
+       "height": {
+        "points": 14
+       },
+       "end": [
+        {
+         "type": "furniture_text",
+         "inlines": [
+          {
+           "type": "running_label"
+          }
+         ]
+        }
+       ]
+      },
+      "footer": {
+       "height": {
+        "points": 16
+       },
+       "start": [
+        {
+         "type": "furniture_text",
+         "inlines": [
+          {
+           "type": "page_label"
+          }
+         ]
+        }
+       ],
+       "end": [
+        {
+         "type": "furniture_text",
+         "inlines": [
+          {
+           "type": "reserved_width",
+           "width": {
+            "points": 90
+           },
+           "align": "end",
+           "inlines": [
+            {
+             "type": "text",
+             "text": "Page "
+            },
+            {
+             "type": "page_number",
+             "style": "upper_roman"
+            },
+            {
+             "type": "text",
+             "text": " of "
+            },
+            {
+             "type": "total_pages",
+             "style": "lower_roman"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     }
+    },
+    "contents": [
+     {
+      "type": "heading",
+      "level": 1,
+      "text": "Appendix"
+     },
+     {
+      "type": "paragraph",
+      "text": "A page scope with its own templates and running label."
+     }
+    ]
+   },
+   {
+    "type": "page_scope",
+    "contents": [
+     {
+      "type": "paragraph",
+      "text": "A page scope with no templates."
+     }
+    ]
+   }
+  ]
+ }
+}

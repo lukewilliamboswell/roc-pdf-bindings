@@ -1,0 +1,12 @@
+{
+  "name": "empty-link",
+  "target": "render",
+  "seed": 2,
+  "iteration": 2952,
+  "outcome": "internal pipeline.semantics.source.empty_source",
+  "request_base64": "eyJzY2hlbWEiOiAxLCAib3B0aW9ucyI6IHt9LCAiZG9jdW1lbnQiOiB7Imxhbmd1YWdlIjogImVuIiwgInRpdGxlIjogIlQiLCAiY29udGVudHMiOiBbeyJ0eXBlIjogImxpbmsiLCAidGV4dCI6ICIiLCAidXJpIjogIiJ9XX19",
+  "resources": {},
+  "limits": {
+    "max_json_depth": 256
+  }
+}

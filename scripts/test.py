@@ -24,15 +24,22 @@ Suites:
           `jsonschema` package, then checks that it accepts every corpus
           request and agrees with the decoder on the rejection cases (see
           SCHEMA_VERDICTS).
+- coverage: every tag of every wire union, and every optional field, in
+          the generated JSON Schema appears in a corpus document, acceptance
+          case or rejection case, and each limit has an exhausting case and an
+          override in corpus/limits.json (scripts/wire_coverage.py).
+- fuzz:   the short deterministic run of both fuzz targets through the raw
+          module from Python (fuzz/fuzz.py), after rendering every corpus
+          document on one instance with nothing live after each reset.
 - host:   the raw ABI test from Node and Python on the safety-checked
           build (`--debug-dir`, default build/debug/, written by
           `scripts/build.py --debug-host`), whose rp_reset traps on a live
           allocation, and on its probe app (a Roc crash, dbg, expect).
 
-The node and python suites test `--module` (default dist/roc_pdf.wasm),
-which scripts/build.py produces; no suite builds a module. The python,
-schema and host suites need `wasmtime` and `jsonschema` (pins.json) in this
-interpreter.
+The node, python and fuzz suites test `--module` (default
+dist/roc_pdf.wasm), which scripts/build.py produces; no suite builds a
+module. The python, schema, fuzz and host suites need `wasmtime` and
+`jsonschema` (pins.json) in this interpreter.
 """
 
 from __future__ import annotations
@@ -46,10 +53,11 @@ import sys
 import tempfile
 from pathlib import Path
 
+import wire_coverage
 import regenerate
 from toolchain import PINS, ROOT, Failure, check_roc_clean, log, main_guard, roc, run, sha256_file, tool
 
-SUITES = ["roc", "native", "node", "python", "schema", "host"]
+SUITES = ["roc", "native", "node", "python", "schema", "coverage", "fuzz", "host"]
 # Renders of one instance in the raw ABI reuse test.
 ABI_RENDERS = 1000
 CORPUS = ROOT / "corpus"
@@ -111,6 +119,19 @@ def expected_hash(entry: Path) -> str:
     return (entry / "expected.sha256").read_text(encoding="utf-8").split()[0]
 
 
+def entry_resources(entry: Path) -> dict[str, str]:
+    """A corpus entry's resource table: every file in its resources/, by name."""
+    resources_dir = entry / "resources"
+    return {path.name: str(path) for path in sorted(resources_dir.iterdir())} if resources_dir.is_dir() else {}
+
+
+def entry_limits(entry: Path) -> dict[str, int]:
+    """The rp_render limits a corpus entry renders under: its limits.json, or
+    every default."""
+    path = entry / "limits.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+
 def suite_roc() -> None:
     roc_path = roc()
     for module in ROC_TESTS:
@@ -170,7 +191,10 @@ def raw_render(
 
 def limit_request(spec: dict) -> bytes:
     """The request JSON of a limit case: the skeleton, optionally followed by
-    whitespace, or a minimal document whose title is a generated value."""
+    whitespace; a corpus entry's request; or a minimal document whose title
+    is a generated value."""
+    if spec["base"] == "corpus":
+        return (CORPUS / spec["entry"] / "request.json").read_bytes()
     if spec["base"] == "skeleton":
         return (CORPUS / "skeleton" / "request.json").read_bytes() + b" " * spec.get("trailing_spaces", 0)
     title = spec["title"]
@@ -195,9 +219,10 @@ def suite_limits(name: str, command: list[str], module: Path, out_dir: Path, res
         if expected == "trap":
             if status != CAP_TRAP:
                 raise Failure(f"{name} limit '{case['name']}': exit {status}, expected a memory-cap trap")
-        elif expected == "skeleton":
-            if status != PDF or sha256_file(output) != expected_hash(CORPUS / "skeleton"):
-                raise Failure(f"{name} limit '{case['name']}': exit {status}, expected the skeleton PDF")
+        elif expected == "skeleton" or (isinstance(expected, dict) and "pdf" in expected):
+            entry = CORPUS / (expected["pdf"] if isinstance(expected, dict) else "skeleton")
+            if status != PDF or sha256_file(output) != expected_hash(entry):
+                raise Failure(f"{name} limit '{case['name']}': exit {status}, expected the {entry.name} PDF")
         else:
             if status != DIAGNOSTICS:
                 raise Failure(f"{name} limit '{case['name']}': exit {status}, expected diagnostics")
@@ -217,13 +242,12 @@ def suite_limits(name: str, command: list[str], module: Path, out_dir: Path, res
 
 
 def schema_validators():
-    """The request validator (the schema root) and the response validator."""
-    from jsonschema import Draft202012Validator
+    """The request validator (the schema root) and the response validator,
+    from scripts/wire_schema.py."""
+    import wire_schema
 
-    schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
-    Draft202012Validator.check_schema(schema)
-    response_schema = dict(schema, **{"$ref": "#/$defs/Response"})
-    return Draft202012Validator(schema), Draft202012Validator(response_schema)
+    schema = wire_schema.load()
+    return wire_schema.request_validator(schema), wire_schema.response_validator(schema)
 
 
 def schema_errors(validator, document) -> list[str]:
@@ -301,10 +325,8 @@ def suite_runtime(name: str, command: list[str], module: Path, responses=None) -
     with tempfile.TemporaryDirectory(prefix=f"roc-pdf-{name}-") as temp:
         out_dir = Path(temp)
         for entry in corpus_entries():
-            resources_dir = entry / "resources"
-            resources = {path.name: str(path) for path in sorted(resources_dir.iterdir())} if resources_dir.is_dir() else {}
             output = out_dir / f"{entry.name}.pdf"
-            status = raw_render(command, module, entry / "request.json", output, resources)
+            status = raw_render(command, module, entry / "request.json", output, entry_resources(entry), entry_limits(entry))
             if status != PDF:
                 raise Failure(f"{name} {entry.name}: rejected: {output.read_text(encoding='utf-8')}")
             digest = sha256_file(output)
@@ -420,6 +442,14 @@ def main(argv: list[str]) -> int:
             suite_abi("python", [sys.executable, "scripts/raw_abi.py"], debug_module, args.renders, probe)
         elif suite == "schema":
             suite_schema()
+        elif suite == "coverage":
+            wire_coverage.check()
+        elif suite == "fuzz":
+            check_package("wasmtime")
+            check_package("jsonschema")
+            if not module.exists():
+                raise Failure(f"{module} does not exist; run scripts/build.py first")
+            run([sys.executable, "fuzz/fuzz.py", "--ci", "--module", str(module)])
     log(f"passed: {', '.join(suites)}")
     return 0
 

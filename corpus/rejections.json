@@ -231,5 +231,208 @@
     "error": "invalid_document",
     "feature": "layout.template_region_empty",
     "path": "/document/templates/first/header"
+  },
+  {
+    "name": "duplicate font name",
+    "request": "{\"schema\":1,\"options\":{\"fonts\":[{\"type\":\"built_in\",\"name\":\"a\"},{\"type\":\"built_in\",\"name\":\"a\"}]},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"paragraph\",\"text\":\"P\"}]}}",
+    "error": "invalid_request",
+    "feature": "wire.duplicate_font_name",
+    "path": "/options/fonts/1/name"
+  },
+  {
+    "name": "font policy without fonts",
+    "request": "{\"schema\":1,\"options\":{\"theme\":{\"font_selection\":{\"policy\":[\"a\"]}}},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"paragraph\",\"text\":\"P\"}]}}",
+    "error": "invalid_request",
+    "feature": "wire.font_policy",
+    "path": "/options/theme/font_selection"
+  },
+  {
+    "name": "a font resource that is not a font",
+    "request": "{\"schema\":1,\"options\":{\"fonts\":[{\"type\":\"file\",\"name\":\"f\",\"bytes\":\"font.bin\",\"provision\":\"advanced_runs_required\",\"scripts\":[\"Latn\"]}]},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"paragraph\",\"text\":\"P\"}]}}",
+    "error": "invalid_resource",
+    "feature": "font.invalid_resource",
+    "path": "/options/fonts/0",
+    "resources": {
+      "font.bin": "bm90IGEgZm9udA=="
+    }
+  },
+  {
+    "name": "a font over its validation limits",
+    "request": "{\"schema\":1,\"options\":{\"fonts\":[{\"type\":\"file\",\"name\":\"han\",\"bytes\":\"han.ttf\",\"provision\":\"packaged_coverage_only\",\"scripts\":[\"Hani\"],\"limits\":{\"max_bytes\":1024,\"max_cmap_mappings\":1200000,\"max_glyphs\":65535,\"max_tables\":128}}]},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"paragraph\",\"text\":\"P\"}]}}",
+    "error": "invalid_resource",
+    "feature": "font.invalid_resource",
+    "path": "/options/fonts/0",
+    "resources": {
+      "han.ttf": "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AZNGAQ/8wx4iCQkGAQ4pDwERAtZCqEHHGB5HGhwbSjUVKVgeExY5O/7LQRUNTnVRNhEQJQsPRXk3JmVsMA0ybGEjCDIRMTk7HTkcPDs0AsALHEUaDxpIAAAAAAwAlgADAAEECQAAAJwAAAADAAEECQABABoAnAADAAEECQACAA4AtgADAAEECQADADAAxAADAAEECQAEACoA9AADAAEECQAFAGoBHgADAAEECQAGACgBiAADAAEECQANASIBsAADAAEECQAOADQC0gADAAEECQAQABoAnAADAAEECQARAA4AtgADAAEECQEBAAwDBgAoAGMAKQAgADIAMAAxADQALQAyADAAMgAxACAAQQBkAG8AYgBlACAAKABoAHQAdABwADoALwAvAHcAdwB3AC4AYQBkAG8AYgBlAC4AYwBvAG0ALwApACwAIAB3AGkAdABoACAAUgBlAHMAZQByAHYAZQBkACAARgBvAG4AdAAgAE4AYQBtAGUAIAAnAFMAbwB1AHIAYwBlACcALgBSAGUAYwBlAGkAdgBpAG4AZwAgAEgAYQBuAFIAZQBnAHUAbABhAHIAUgBlAGMAZQBpAHYAaQBuAGcASABhAG4ALQBSAGUAZwB1AGwAYQByAC0AMQAuADAAUgBlAGMAZQBpAHYAaQBuAGcAIABIAGEAbgAgAFIAZQBnAHUAbABhAHIAVgBlAHIAcwBpAG8AbgAgADIALgAwADAANAAtAEgAMgA7AGgAbwB0AGMAbwBuAHYAIAAxAC4AMAAuADEAMQA4ADsAbQBhAGsAZQBvAHQAZgBlAHgAZQAgADIALgA1AC4ANgA1ADYAMAAzAFIAZQBjAGUAaQB2AGkAbgBnAEgAYQBuAC0AUgBlAGcAdQBsAGEAcgBUAGgAaQBzACAARgBvAG4AdAAgAFMAbwBmAHQAdwBhAHIAZQAgAGkAcwAgAGwAaQBjAGUAbgBzAGUAZAAgAHUAbgBkAGUAcgAgAHQAaABlACAAUwBJAEwAIABPAHAAZQBuACAARgBvAG4AdAAgAEwAaQBjAGUAbgBzAGUALAAgAFYAZQByAHMAaQBvAG4AIAAxAC4AMQAuACAAVABoAGkAcwAgAGwAaQBjAGUAbgBzAGUAIABpAHMAIABhAHYAYQBpAGwAYQBiAGwAZQAgAHcAaQB0AGgAIABhACAARgBBAFEAIABhAHQAOgAgAGgAdAB0AHAAcwA6AC8ALwBzAGMAcgBpAHAAdABzAC4AcwBpAGwALgBvAHIAZwAvAE8ARgBMAGgAdAB0AHAAOgAvAC8AcwBjAHIAaQBwAHQAcwAuAHMAaQBsAC4AbwByAGcALwBPAEYATABXAGUAaQBnAGgAdAADAAAAAAAA/4MAMgAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAf//AA8AAQAAAAoAHAAeAAFERkxUAAgABAAAAAD//wAAAAAAAAABAAAACgA+AEAABkRGTFQAJmN5cmwAMGdyZWsAMGhhbmkAMGthbmEAMGxhdG4AMAAEAAAAAP//AAAAAAAAAAAAAAAAAAEAAQAIAAEAAAAUAAEAAAAcAAJ3Z2h0AQEAAAACAAMAAAACAAIBkAAAArwAAAAAAAEQAAH0/gwAAAPoAAAAAAPoAAAAAQAAAAAAAAAAAAAAAAABA+gAAANwAIMAbQAfACcAKAApAAA="
+    }
+  },
+  {
+    "name": "an empty font policy",
+    "request": "{\"schema\":1,\"options\":{\"fonts\":[{\"type\":\"built_in\",\"name\":\"a\"}],\"theme\":{\"font_selection\":{\"policy\":[]}}},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"paragraph\",\"text\":\"P\"}]}}",
+    "error": "invalid_resource",
+    "feature": "font.invalid_policy",
+    "path": "/options/theme/font_selection"
+  },
+  {
+    "name": "a font policy naming one face twice",
+    "request": "{\"schema\":1,\"options\":{\"fonts\":[{\"type\":\"built_in\",\"name\":\"a\"}],\"theme\":{\"font_selection\":{\"policy\":[\"a\",\"a\"]}}},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"paragraph\",\"text\":\"P\"}]}}",
+    "error": "invalid_resource",
+    "feature": "font.invalid_policy",
+    "path": "/options/theme/font_selection"
+  },
+  {
+    "name": "unknown face in a registered family",
+    "request": "{\"schema\":1,\"options\":{\"fonts\":[{\"type\":\"built_in\",\"name\":\"a\"}],\"theme\":{\"family\":{\"registered\":{\"regular\":\"a\",\"bold_italic\":\"missing\"}}}},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"paragraph\",\"text\":\"P\"}]}}",
+    "error": "invalid_request",
+    "feature": "wire.unknown_face",
+    "path": "/options/theme/family/registered/bold_italic"
+  },
+  {
+    "name": "an unknown enum value",
+    "request": "{\"schema\":1,\"options\":{\"profile\":\"nonsense\"},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"paragraph\",\"text\":\"P\"}]}}",
+    "error": "invalid_request",
+    "feature": "wire.unknown_tag",
+    "path": "/options/profile"
+  },
+  {
+    "name": "a keyed tag with a payload written as a string",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"table\",\"caption\":\"caption\",\"columns\":[],\"body_rows\":[]}]}}",
+    "error": "invalid_request",
+    "feature": "wire.wrong_type",
+    "path": "/document/contents/0/caption"
+  },
+  {
+    "name": "a payload-free keyed tag written as an object",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"table\",\"caption\":{\"no_caption\":1},\"columns\":[],\"body_rows\":[]}]}}",
+    "error": "invalid_request",
+    "feature": "wire.wrong_type",
+    "path": "/document/contents/0/caption"
+  },
+  {
+    "name": "an integer written with a fraction",
+    "request": "{\"schema\":1,\"options\":{\"max_pages\":1.0},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"paragraph\",\"text\":\"P\"}]}}",
+    "error": "invalid_request",
+    "feature": "wire.wrong_type",
+    "path": "/options/max_pages",
+    "schema": "accepts"
+  },
+  {
+    "name": "a negative unsigned integer",
+    "request": "{\"schema\":1,\"options\":{\"max_pages\":-1},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"paragraph\",\"text\":\"P\"}]}}",
+    "error": "invalid_request",
+    "feature": "wire.number_out_of_range",
+    "path": "/options/max_pages"
+  },
+  {
+    "name": "an I32 one past its maximum",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"spacer\",\"amount\":{\"points\":2147483648}}]}}",
+    "error": "invalid_request",
+    "feature": "wire.number_out_of_range",
+    "path": "/document/contents/0/amount/points"
+  },
+  {
+    "name": "a string where a boolean belongs",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"T\",\"outline\":[{\"depth\":0,\"destination\":\"d\",\"open\":\"yes\",\"title\":\"t\"}],\"contents\":[]}}",
+    "error": "invalid_request",
+    "feature": "wire.wrong_type",
+    "path": "/document/outline/0/open"
+  },
+  {
+    "name": "a tagged union whose type is not a string",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":1}]}}",
+    "error": "invalid_request",
+    "feature": "wire.wrong_type",
+    "path": "/document/contents/0/type"
+  },
+  {
+    "name": "a missing font resource",
+    "request": "{\"schema\":1,\"options\":{\"fonts\":[{\"type\":\"file\",\"name\":\"f\",\"bytes\":\"absent.ttf\",\"provision\":\"built_in\",\"scripts\":[\"Latn\"]}]},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"paragraph\",\"text\":\"P\"}]}}",
+    "error": "invalid_resource",
+    "feature": "wire.missing_resource",
+    "path": "/options/fonts/0/bytes"
+  },
+  {
+    "name": "a missing associated file",
+    "request": "{\"schema\":1,\"options\":{\"profile\":\"archive_with_files\"},\"document\":{\"language\":\"en\",\"title\":\"T\",\"associated_files\":[{\"bytes\":\"absent.xml\",\"filename\":\"a.xml\",\"media_type\":\"application/xml\",\"modified\":\"2026-09-14T00:00:00Z\",\"description\":\"d\",\"relationship\":\"data\",\"necessity\":\"supplemental\"}],\"contents\":[]}}",
+    "error": "invalid_resource",
+    "feature": "wire.missing_resource",
+    "path": "/document/associated_files/0/bytes"
+  },
+  {
+    "name": "a missing alpha plane",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"figure\",\"alt\":\"a\",\"caption\":\"no_caption\",\"drawing\":{\"commands\":[{\"type\":\"image\",\"image\":{\"type\":\"rgb8\",\"pixels\":\"p.rgb\",\"row_stride\":3,\"alpha\":{\"bytes\":\"absent.alpha\",\"row_stride\":1},\"dimensions\":{\"width\":1,\"height\":1}},\"placement\":{\"x\":{\"points\":0},\"y\":{\"points\":0},\"width\":{\"points\":10},\"height\":{\"points\":10}}}]}}]}}",
+    "error": "invalid_resource",
+    "feature": "wire.missing_resource",
+    "path": "/document/contents/0/drawing/commands/0/image/alpha/bytes",
+    "resources": {
+      "p.rgb": "yB4o"
+    }
+  },
+  {
+    "name": "a gray8 paint color",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"figure\",\"alt\":\"a\",\"caption\":\"no_caption\",\"drawing\":{\"commands\":[{\"type\":\"rectangle\",\"bounds\":{\"x\":{\"points\":0},\"y\":{\"points\":0},\"width\":{\"points\":10},\"height\":{\"points\":10}},\"color\":{\"type\":\"gray8\",\"level\":128}}]}}]}}",
+    "error": "unsupported_feature",
+    "feature": "color.unsupported"
+  },
+  {
+    "name": "a gray16 paint color",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"figure\",\"alt\":\"a\",\"caption\":\"no_caption\",\"drawing\":{\"commands\":[{\"type\":\"rectangle\",\"bounds\":{\"x\":{\"points\":0},\"y\":{\"points\":0},\"width\":{\"points\":10},\"height\":{\"points\":10}},\"color\":{\"type\":\"gray16\",\"level\":32768}}]}}]}}",
+    "error": "unsupported_feature",
+    "feature": "color.unsupported"
+  },
+  {
+    "name": "thai_latin without a font policy",
+    "request": "{\"schema\":1,\"options\":{\"theme\":{\"international_text\":{\"thai_latin\":{\"revision\":\"r1\",\"words\":[\"กรุณา\"]}}}},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"paragraph\",\"text\":\"P\"}]}}",
+    "error": "unsupported_feature",
+    "feature": "text.international_policy"
+  },
+  {
+    "name": "hindi_latin without a font policy",
+    "request": "{\"schema\":1,\"options\":{\"theme\":{\"international_text\":\"hindi_latin\"}},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"paragraph\",\"text\":\"P\"}]}}",
+    "error": "unsupported_feature",
+    "feature": "text.international_policy"
+  },
+  {
+    "name": "hebrew_latin without a font policy",
+    "request": "{\"schema\":1,\"options\":{\"theme\":{\"international_text\":\"hebrew_latin\"}},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"paragraph\",\"text\":\"P\"}]}}",
+    "error": "unsupported_feature",
+    "feature": "text.international_policy"
+  },
+  {
+    "name": "accessible_form without fields",
+    "request": "{\"schema\":1,\"options\":{\"profile\":\"accessible_form\"},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"paragraph\",\"text\":\"P\"}]}}",
+    "error": "invalid_document",
+    "feature": "form.fields_required"
+  },
+  {
+    "name": "a path that draws before it moves",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"figure\",\"alt\":\"a\",\"caption\":\"no_caption\",\"drawing\":{\"commands\":[{\"type\":\"path\",\"path\":[{\"line_to\":{\"x\":{\"points\":5},\"y\":{\"points\":5}}}],\"style\":{\"stroke\":{\"color\":{\"type\":\"srgb8\",\"red\":0,\"green\":0,\"blue\":0},\"width\":{\"points\":1}}}}]}}]}}",
+    "error": "invalid_document",
+    "feature": "document.figure_drawing",
+    "path": "/document/contents/0"
+  },
+  {
+    "name": "a path that draws after it closes is internal (roc-pdf#124)",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"figure\",\"alt\":\"a\",\"caption\":\"no_caption\",\"drawing\":{\"commands\":[{\"type\":\"path\",\"path\":[{\"move_to\":{\"x\":{\"points\":1},\"y\":{\"points\":1}}},{\"line_to\":{\"x\":{\"points\":5},\"y\":{\"points\":5}}},\"close\",{\"line_to\":{\"x\":{\"points\":8},\"y\":{\"points\":1}}}],\"style\":{\"fill\":{\"type\":\"srgb8\",\"red\":0,\"green\":0,\"blue\":0}}}]}}]}}",
+    "error": "internal",
+    "feature": "pipeline.scenes.scene.invalid_path_order"
+  },
+  {
+    "name": "a path that only moves is internal",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"figure\",\"alt\":\"a\",\"caption\":\"no_caption\",\"drawing\":{\"commands\":[{\"type\":\"path\",\"path\":[{\"move_to\":{\"x\":{\"points\":1},\"y\":{\"points\":1}}}],\"style\":{\"fill\":{\"type\":\"srgb8\",\"red\":0,\"green\":0,\"blue\":0}}}]}}]}}",
+    "error": "internal",
+    "feature": "pipeline.scenes.scene.no_path_paint"
+  },
+  {
+    "name": "a package diagnostic in the theme has no path",
+    "request": "{\"schema\":1,\"options\":{\"theme\":{\"inline\":{\"code\":{\"scale\":{\"percent\":0}}}}},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"paragraph\",\"text\":\"P\"}]}}",
+    "error": "invalid_document",
+    "feature": "text.inline_scale"
+  },
+  {
+    "name": "a package diagnostic in an anchored figure's drawing has no path",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"anchored_figure\",\"alt\":\"a\",\"anchor\":[{\"type\":\"text\",\"text\":\"x\"}],\"caption\":\"c\",\"drawing\":{\"commands\":[{\"type\":\"path\",\"path\":[{\"rectangle\":{\"x\":{\"points\":0},\"y\":{\"points\":0},\"width\":{\"points\":10},\"height\":{\"points\":10}}}],\"style\":{\"stroke\":{\"color\":{\"type\":\"srgb8\",\"red\":0,\"green\":0,\"blue\":0},\"width\":{\"points\":2}}}}]}}]}}",
+    "error": "invalid_document",
+    "feature": "document.figure_drawing"
   }
 ]

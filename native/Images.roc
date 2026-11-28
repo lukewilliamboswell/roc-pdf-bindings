@@ -43,7 +43,7 @@ Images :: [].{
 			}),
 			Pdf.figure({
 				drawing: Scene.Drawing.empty
-					.rectangle({ bounds: Layout.rect({ x: 0, y: 0, width: 120, height: 120 }), color: Color.gray8(230) })
+					.rectangle({ bounds: Layout.rect({ x: 0, y: 0, width: 120, height: 120 }), color: Color.srgb8({ red: 230, green: 230, blue: 230 }) })
 					.image({
 						image: Image.Source.gray8({ pixels: ramp_pixels, row_stride: 4, alpha: PackedAlpha({ bytes: ramp_alpha, row_stride: 4 }), dimensions: { width: 4, height: 4 } }),
 						placement: Layout.rect({ x: 12, y: 12, width: 96, height: 96 }),
@@ -57,6 +57,11 @@ Images :: [].{
 				{ alt: "Receive an order, then dispatch it.", caption: "Figure 3. Order flow", drawing: flow },
 			),
 			Pdf.decoration({ above: 6, below: 4, drawing: rule, layer: Front }),
+			Pdf.figure({
+				drawing: Scene.Drawing.empty.image({ image: Image.Source.jpeg_srgb(photo, ApplyBeforePlacement), placement: Layout.rect({ x: 0, y: 0, width: 160, height: 86 }) }),
+				alt: "The drying yard again, smaller.",
+				caption: Pdf.caption("Figure 4. The same photograph, its orientation applied before placement"),
+			}),
 			Pdf.paragraph("The rule above is a decoration."),
 		],
 		page_templates: Templates({
@@ -70,7 +75,7 @@ ink : Color.SourceValue
 ink = Color.srgb16({ red: 6168, green: 13364, blue: 21588 })
 
 mark : Scene.Drawing
-mark = Scene.Drawing.empty.rectangle({ bounds: Layout.rect({ x: 0, y: 0, width: 16, height: 16 }), color: Color.gray16(20000) })
+mark = Scene.Drawing.empty.rectangle({ bounds: Layout.rect({ x: 0, y: 0, width: 16, height: 16 }), color: Color.srgb16({ red: 20000, green: 20000, blue: 20000 }) })
 
 rule : Scene.Drawing
 rule = Scene.Drawing.empty.rectangle({ bounds: Layout.rect({ x: 0, y: 0, width: 483, height: 1 }), color: ink })
@@ -90,12 +95,12 @@ flow = {
 		.close()
 		.finish()
 	Scene.Drawing.empty
-		.group({ drawing: box, offset: Layout.point({ x: 0, y: 0 }) })
-		.group({ drawing: box, offset: Layout.point({ x: 140, y: 0 }) })
+		.group({ drawing: box, offset: Layout.point({ x: 1, y: 1 }) })
+		.group({ drawing: box, offset: Layout.point({ x: 141, y: 1 }) })
 		.path({ path: arrow, style: { fill: AuthorSolidFill(ink) } })
 		.text({ origin: Layout.point({ x: 45, y: 11 }), size: 9, text: "Receive", align: Center })
 		.text_in({ role: Strong, label: { origin: Layout.point({ x: 185, y: 11 }), size: 9, text: "Dispatch", align: Center, color: ink } })
 		.text_in({ role: Emphasis, label: { origin: Layout.point({ x: 0, y: 36 }), size: 7, text: "in stock" } })
 		.text_in({ role: Code, label: { origin: Layout.point({ x: 230, y: 36 }), size: 7, text: "R-1042", align: End } })
-		.text_in({ role: Quote, label: { origin: Layout.point({ x: 115, y: 36 }), size: 7, text: "same day", align: Start, color: Color.gray8(80) } })
+		.text_in({ role: Quote, label: { origin: Layout.point({ x: 115, y: 36 }), size: 7, text: "same day", align: Start, color: Color.srgb8({ red: 80, green: 80, blue: 80 }) } })
 }

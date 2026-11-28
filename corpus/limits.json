@@ -34,6 +34,17 @@
     "expect": { "error": "limit_exceeded", "feature": "wire.max_json_depth", "path": "/document/contents/0" }
   },
   {
+    "name": "max_json_depth: the default rejects corpus/deep-nesting, nested to the ceiling",
+    "request": { "base": "corpus", "entry": "deep-nesting" },
+    "expect": { "error": "limit_exceeded", "feature": "wire.max_json_depth" }
+  },
+  {
+    "name": "max_json_depth: the ceiling renders it",
+    "request": { "base": "corpus", "entry": "deep-nesting" },
+    "limits": { "max_json_depth": 256 },
+    "expect": { "pdf": "deep-nesting" }
+  },
+  {
     "name": "max_json_items: the default rejects an array of 1,000,001 items",
     "request": { "base": "title", "title": { "zeros": 1000001 } },
     "expect": { "error": "limit_exceeded", "feature": "wire.max_json_items", "path": "/document/title/1000000" }

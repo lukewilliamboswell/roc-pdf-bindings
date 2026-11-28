@@ -1,0 +1,52 @@
+{
+  "internal": {
+    "pipeline.scenes.scene.invalid_path_order": {
+      "reproducer": "fuzz/known/path-segments-out-of-order.json",
+      "note": "roc-pdf#124: drawing path segments out of order are an internal error, not an authoring diagnostic"
+    },
+    "pipeline.scenes.scene.no_path_paint": {
+      "reproducer": "fuzz/known/path-of-a-lone-move.json",
+      "note": "roc-pdf: a path of one move_to is an internal error, not an authoring diagnostic"
+    },
+    "pipeline.columns.position": {
+      "reproducer": "fuzz/known/zero-leading-in-columns.json",
+      "note": "roc-pdf: a body leading of 0 inside multi_column is an internal error"
+    },
+    "pipeline.furniture.arithmetic_overflow": {
+      "reproducer": "fuzz/known/min-leading-furniture-overflow.json",
+      "note": "roc-pdf: an extreme negative body leading overflows furniture arithmetic as an internal error"
+    },
+    "pipeline.furniture.shape.analysis_mismatch": {
+      "reproducer": "fuzz/known/zero-reserved-width-furniture.json",
+      "note": "roc-pdf: a reserved_width of 0 in furniture is an internal error"
+    },
+    "pipeline.lines.invalid_geometry": {
+      "reproducer": "fuzz/known/zero-bullet-indent.json",
+      "note": "roc-pdf: Theme.bullet_indent 0 is an internal error even with no list"
+    },
+    "pipeline.lines.line_layout.unbreakable": {
+      "reproducer": "fuzz/known/unbreakable-figure-caption.json",
+      "note": "roc-pdf: an unbreakable figure caption is an internal error, where body text gets layout.unbreakable_token"
+    },
+    "pipeline.lines.tables.arithmetic_overflow": {
+      "reproducer": "fuzz/known/negative-fixed-column.json",
+      "note": "roc-pdf: a negative Fixed column width overflows table arithmetic as an internal error"
+    },
+    "pipeline.pages.page_layout.invalid_block": {
+      "reproducer": "fuzz/known/zero-heading-leading.json",
+      "note": "roc-pdf: a heading leading of 0 is an internal error"
+    },
+    "pipeline.scenes.scene.non_positive_rect": {
+      "reproducer": "fuzz/known/zero-height-path-rectangle.json",
+      "note": "roc-pdf: a zero-height path rectangle in an anchored figure is an internal error"
+    },
+    "pipeline.semantics.source.empty_source": {
+      "reproducer": "fuzz/known/empty-link.json",
+      "note": "roc-pdf: Pdf.link with empty text is an internal error"
+    }
+  },
+  "traps": {
+    "fuzz/known/template-gap-overflow-crash.json": "roc-pdf: a continuation template gap near the I64 range with a header and footer overflows and crashes (trap kind 3) instead of reporting a diagnostic",
+    "fuzz/known/underline-thickness-overflow-crash.json": "roc-pdf: a link underline thickness near the I64 range crashes (trap kind 3), even with no link in the document, instead of reporting a diagnostic"
+  }
+}

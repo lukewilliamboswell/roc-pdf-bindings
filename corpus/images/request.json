@@ -1,0 +1,108 @@
+{
+  "schema": 1,
+  "options": { "profile": "standard", "page_size": "a4_landscape", "compression": "smallest" },
+  "document": {
+    "title": "Image sources",
+    "language": "en-AU",
+    "contents": [
+      { "type": "title", "text": "Image sources" },
+      { "type": "paragraph", "text": "A photograph, a packed RGB raster and a gray raster, each raster with an alpha plane, and a vector drawing." },
+      {
+        "type": "figure",
+        "drawing": { "commands": [
+          { "type": "image", "image": { "type": "jpeg_srgb", "bytes": "drying-yard.jpg", "orientation": "require_display_ready" },
+            "placement": { "x": { "points": 0 }, "y": { "points": 0 }, "width": { "points": 483 }, "height": { "points": 260 } } }
+        ] },
+        "alt": "Stacked Tasmanian oak boards air-drying under cover at the Moonah yard.",
+        "caption": { "caption": "Figure 1. Air drying at the Moonah yard" }
+      },
+      {
+        "type": "figure",
+        "drawing": { "commands": [
+          { "type": "image", "image": { "type": "rgb8", "pixels": "heat-map.rgb", "row_stride": 24, "alpha": { "bytes": "heat-map.alpha", "row_stride": 8 }, "dimensions": { "width": 8, "height": 4 } },
+            "placement": { "x": { "points": 0 }, "y": { "points": 0 }, "width": { "points": 900 }, "height": { "points": 450 } } }
+        ] },
+        "fit": { "scale_to_fit": { "minimum_percent": 65 } },
+        "alt": "Zone A reaches 16 and 18 bins in the fourth and fifth hours. Zones B to D stay below 16 bins throughout.",
+        "caption": { "caption": "Figure 2. Hourly receiving load by zone" }
+      },
+      {
+        "type": "figure",
+        "drawing": { "commands": [
+          { "type": "rectangle", "bounds": { "x": { "points": 0 }, "y": { "points": 0 }, "width": { "points": 120 }, "height": { "points": 120 } }, "color": { "type": "srgb8", "red": 230, "green": 230, "blue": 230 } },
+          { "type": "image", "image": { "type": "gray8", "pixels": "ramp.gray", "row_stride": 4, "alpha": { "bytes": "ramp.alpha", "row_stride": 4 }, "dimensions": { "width": 4, "height": 4 } },
+            "placement": { "x": { "points": 12 }, "y": { "points": 12 }, "width": { "points": 96 }, "height": { "points": 96 } } }
+        ] },
+        "fit": "exact",
+        "alt": "A four by four gray ramp, lighter towards the top right, fading at its edges.",
+        "caption": "no_caption"
+      },
+      {
+        "type": "anchored_figure",
+        "anchor": [{ "type": "text", "text": "The order flow:" }],
+        "alt": "Receive an order, then dispatch it.",
+        "caption": "Figure 3. Order flow",
+        "drawing": { "commands": [
+          { "type": "group", "offset": { "x": { "points": 1 }, "y": { "points": 1 } }, "drawing": { "commands": [
+            { "type": "path", "path": [{ "rectangle": { "x": { "points": 0 }, "y": { "points": 0 }, "width": { "points": 90 }, "height": { "points": 30 } } }],
+              "style": { "fill": { "type": "srgb8", "red": 235, "green": 241, "blue": 248 }, "stroke": { "color": { "type": "srgb16", "red": 6168, "green": 13364, "blue": 21588 }, "width": { "points": 1 } } } }
+          ] } },
+          { "type": "group", "offset": { "x": { "points": 141 }, "y": { "points": 1 } }, "drawing": { "commands": [
+            { "type": "path", "path": [{ "rectangle": { "x": { "points": 0 }, "y": { "points": 0 }, "width": { "points": 90 }, "height": { "points": 30 } } }],
+              "style": { "fill": { "type": "srgb8", "red": 235, "green": 241, "blue": 248 }, "stroke": { "color": { "type": "srgb16", "red": 6168, "green": 13364, "blue": 21588 }, "width": { "points": 1 } } } }
+          ] } },
+          { "type": "path", "path": [
+            { "move_to": { "x": { "points": 92 }, "y": { "points": 15 } } },
+            { "line_to": { "x": { "points": 120 }, "y": { "points": 15 } } },
+            { "cubic_to": { "control_1": { "x": { "points": 126 }, "y": { "points": 15 } }, "control_2": { "x": { "points": 128 }, "y": { "points": 20 } }, "end": { "x": { "points": 134 }, "y": { "points": 22 } } } },
+            { "line_to": { "x": { "points": 134 }, "y": { "points": 8 } } },
+            "close"
+          ], "style": { "fill": { "type": "srgb16", "red": 6168, "green": 13364, "blue": 21588 } } },
+          { "type": "text", "label": { "origin": { "x": { "points": 45 }, "y": { "points": 11 } }, "size": { "points": 9 }, "text": "Receive", "align": "center" } },
+          { "type": "text", "role": "strong", "label": { "origin": { "x": { "points": 185 }, "y": { "points": 11 } }, "size": { "points": 9 }, "text": "Dispatch", "align": "center", "color": { "type": "srgb16", "red": 6168, "green": 13364, "blue": 21588 } } },
+          { "type": "text", "role": "emphasis", "label": { "origin": { "x": { "points": 0 }, "y": { "points": 36 } }, "size": { "points": 7 }, "text": "in stock" } },
+          { "type": "text", "role": "code", "label": { "origin": { "x": { "points": 230 }, "y": { "points": 36 } }, "size": { "points": 7 }, "text": "R-1042", "align": "end" } },
+          { "type": "text", "role": "quote", "label": { "origin": { "x": { "points": 115 }, "y": { "points": 36 } }, "size": { "points": 7 }, "text": "same day", "align": "start", "color": { "type": "srgb8", "red": 80, "green": 80, "blue": 80 } } }
+        ] }
+      },
+      {
+        "type": "decoration",
+        "above": { "points": 6 },
+        "below": { "points": 4 },
+        "layer": "front",
+        "drawing": { "commands": [
+          { "type": "rectangle", "bounds": { "x": { "points": 0 }, "y": { "points": 0 }, "width": { "points": 483 }, "height": { "points": 1 } }, "color": { "type": "srgb16", "red": 6168, "green": 13364, "blue": 21588 } }
+        ] }
+      },
+      {
+        "type": "figure",
+        "drawing": { "commands": [
+          { "type": "image", "image": { "type": "jpeg_srgb", "bytes": "drying-yard.jpg", "orientation": "apply_before_placement" },
+            "placement": { "x": { "points": 0 }, "y": { "points": 0 }, "width": { "points": 160 }, "height": { "points": 86 } } }
+        ] },
+        "alt": "The drying yard again, smaller.",
+        "caption": { "caption": "Figure 4. The same photograph, its orientation applied before placement" }
+      },
+      { "type": "paragraph", "text": "The rule above is a decoration." }
+    ],
+    "templates": {
+      "first": {
+        "header": {
+          "height": { "points": 16 },
+          "start": [{ "type": "furniture_image", "drawing": { "commands": [
+            { "type": "rectangle", "bounds": { "x": { "points": 0 }, "y": { "points": 0 }, "width": { "points": 16 }, "height": { "points": 16 } }, "color": { "type": "srgb16", "red": 20000, "green": 20000, "blue": 20000 } }
+          ] } }],
+          "end": [{ "type": "furniture_text", "inlines": [{ "type": "text", "text": "Image sources" }] }]
+        }
+      },
+      "continuation": {
+        "header": {
+          "height": { "points": 16 },
+          "start": [{ "type": "furniture_image", "drawing": { "commands": [
+            { "type": "rectangle", "bounds": { "x": { "points": 0 }, "y": { "points": 0 }, "width": { "points": 16 }, "height": { "points": 16 } }, "color": { "type": "srgb16", "red": 20000, "green": 20000, "blue": 20000 } }
+          ] } }]
+        }
+      }
+    }
+  }
+}

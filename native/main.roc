@@ -12,8 +12,12 @@ import pdf.Pdf
 import arabic_invoice.Invoice as ArabicInvoice
 import invoice_with_data.Invoice as DataInvoice
 import pilot_findings.Pilot
+import CoverageBlocks
+import CoverageFlow
+import DeepNesting
 import FontFamilies
 import FurnitureTypography
+import Images
 import Skeleton
 
 ## Writes the native rendering of each reference document, built directly
@@ -42,6 +46,13 @@ main! = |args| {
 	write!(output_dir, "furniture-typography", FurnitureTypography.document, FurnitureTypography.options)?
 	write!(output_dir, "invoice-with-data", DataInvoice.document, { profile: AccessibleArchiveWithFiles })?
 	write!(output_dir, "pilot-findings", Pilot.document(1), Pilot.options)?
+	write!(output_dir, "images", Images.document, Images.options)?
+	blocks = CoverageBlocks.options({}).map_err(|error| OptionsFailed(error))?
+	write!(output_dir, "coverage-blocks", CoverageBlocks.document(blocks.built_in), blocks.options)?
+	flow_options = CoverageFlow.options({}).map_err(|error| OptionsFailed(error))?
+	write!(output_dir, "coverage-flow", CoverageFlow.document, flow_options)?
+	write!(output_dir, "deep-nesting", DeepNesting.document, DeepNesting.options)?
+	write!(output_dir, "options-archive", Skeleton.document, { profile: Archive, page_size: LetterLandscape })?
 	Ok({})
 }
 

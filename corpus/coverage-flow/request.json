@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "options": {
+    "profile": "accessible_archive",
+    "wtpdf": "declare_accessibility",
+    "compression": "balanced",
+    "page_size": "a4",
+    "fonts": [
+      {
+        "type": "built_in",
+        "name": "inter"
+      },
+      {
+        "type": "file",
+        "name": "han",
+        "bytes": "ReceivingHan-Regular.ttf",
+        "provision": "packaged_coverage_only",
+        "scripts": [
+          "Hani"
+        ]
+      },
+      {
+        "type": "file",
+        "name": "han-advanced",
+        "bytes": "ReceivingHan-Regular.ttf",
+        "provision": "advanced_runs_required",
+        "scripts": [
+          "Hani"
+        ]
+      }
+    ],
+    "theme": {
+      "family": "from_options",
+      "font_selection": {
+        "policy": [
+          "inter",
+          "han"
+        ]
+      },
+      "link": {
+        "underline": "no_underline",
+        "color": "inherited"
+      },
+      "source_code": {
+        "built_in": {
+          "family": "serif",
+          "style": "bold_italic"
+        }
+      }
+    }
+  },
+  "document": {
+    "title": "Flow coverage",
+    "language": "en-AU",
+    "contents": [
+      {
+        "type": "title",
+        "text": "Flow coverage"
+      },
+      {
+        "type": "rich_paragraph",
+        "inlines": [
+          {
+            "type": "text",
+            "text": "Ordinary flow carries footnotes"
+          },
+          {
+            "type": "footnote_marker",
+            "id": "fn-1",
+            "text": "1"
+          },
+          {
+            "type": "text",
+            "text": " and links without an underline: "
+          },
+          {
+            "type": "inline_link",
+            "uri": "https://example.com/",
+            "inlines": [
+              {
+                "type": "text",
+                "text": "example.com"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": "."
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "text": "A closing paragraph."
+      },
+      {
+        "type": "footnote_definition",
+        "id": "fn-1",
+        "label": "1",
+        "body": "A footnote in ordinary single-column flow."
+      }
+    ]
+  }
+}

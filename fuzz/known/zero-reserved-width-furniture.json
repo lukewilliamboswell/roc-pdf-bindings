@@ -1,0 +1,10 @@
+{
+  "name": "zero-reserved-width-furniture",
+  "target": "render",
+  "seed": 2,
+  "iteration": 2335,
+  "outcome": "internal pipeline.furniture.shape.analysis_mismatch",
+  "request_base64": "eyJzY2hlbWEiOiAxLCAib3B0aW9ucyI6IHsidGhlbWUiOiB7ImZ1cm5pdHVyZSI6IHsib3duIjogeyJzaXplIjogeyJwb2ludHMiOiA4fSwgImxlYWRpbmciOiB7InBvaW50cyI6IDEwfX19fX0sICJkb2N1bWVudCI6IHsidGl0bGUiOiAiSW5kZXBlbmRlbnQgZnVybml0dXJlIHR5cG9ncmFwaHkiLCAibGFuZ3VhZ2UiOiAiZW4iLCAiY29udGVudHMiOiBbeyJ0eXBlIjogInBhcmFncmFwaCIsICJ0ZXh0IjogIkJvZHkgdGV4dCB1c2VzIGVsZXZlbiBwb2ludHMgd2l0aCBmaWZ0ZWVuLXBvaW50IGxlYWRpbmcuIn1dLCAidGVtcGxhdGVzIjogeyJmaXJzdCI6IHsiZm9vdGVyIjogeyJoZWlnaHQiOiB7InBvaW50cyI6IDEwfSwgImVuZCI6IFt7InR5cGUiOiAiZnVybml0dXJlX3RleHQiLCAiaW5saW5lcyI6IFt7InR5cGUiOiAicmVzZXJ2ZWRfd2lkdGgiLCAid2lkdGgiOiB7Im1pbGxpcG9pbnRzIjogMH0sICJhbGlnbiI6ICJjZW50ZXIiLCAiaW5saW5lcyI6IFt7InR5cGUiOiAidGV4dCIsICJ0ZXh0IjogImXMgSJ9XX1dfV19fSwgImNvbnRpbnVhdGlvbiI6IHt9fX19",
+  "resources": {},
+  "limits": {}
+}

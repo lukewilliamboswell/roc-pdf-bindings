@@ -1,0 +1,10 @@
+{
+  "name": "zero-height-path-rectangle",
+  "target": "render",
+  "seed": 2,
+  "iteration": 1379,
+  "outcome": "internal pipeline.scenes.scene.non_positive_rect",
+  "request_base64": "eyJzY2hlbWEiOiAxLCAib3B0aW9ucyI6IHt9LCAiZG9jdW1lbnQiOiB7InRpdGxlIjogIkltYWdlIHNvdXJjZXMiLCAibGFuZ3VhZ2UiOiAiZW4tQVUiLCAiY29udGVudHMiOiBbeyJ0eXBlIjogImFuY2hvcmVkX2ZpZ3VyZSIsICJhbmNob3IiOiBbeyJ0eXBlIjogInRleHQiLCAidGV4dCI6ICJUaGUgb3JkZXIgZmxvdzoifV0sICJhbHQiOiAiUmVjZWl2ZSBhbiBvcmRlciwgdGhlbiBkaXNwYXRjaCBpdC4iLCAiY2FwdGlvbiI6ICJGaWd1cmUgMy4gT3JkZXIgZmxvdyIsICJkcmF3aW5nIjogeyJjb21tYW5kcyI6IFt7InR5cGUiOiAiZ3JvdXAiLCAib2Zmc2V0IjogeyJ4IjogeyJtaWxsaXBvaW50cyI6IDB9LCAieSI6IHsicG9pbnRzIjogMX19LCAiZHJhd2luZyI6IHsiY29tbWFuZHMiOiBbeyJ0eXBlIjogInBhdGgiLCAicGF0aCI6IFt7InJlY3RhbmdsZSI6IHsieCI6IHsibWlsbGlwb2ludHMiOiAwfSwgInkiOiB7Im1pbGxpcG9pbnRzIjogMH0sICJ3aWR0aCI6IHsicG9pbnRzIjogOTB9LCAiaGVpZ2h0IjogeyJtaWxsaXBvaW50cyI6IDB9fX1dLCAic3R5bGUiOiB7ImZpbGwiOiB7InR5cGUiOiAic3JnYjgiLCAicmVkIjogMCwgImdyZWVuIjogMCwgImJsdWUiOiAwfX19XX19XX19XX19",
+  "resources": {},
+  "limits": {}
+}

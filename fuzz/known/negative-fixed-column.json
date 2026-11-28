@@ -1,0 +1,10 @@
+{
+  "name": "negative-fixed-column",
+  "target": "render",
+  "seed": 2,
+  "iteration": 1589,
+  "outcome": "internal pipeline.lines.tables.arithmetic_overflow",
+  "request_base64": "eyJzY2hlbWEiOiAxLCAib3B0aW9ucyI6IHt9LCAiZG9jdW1lbnQiOiB7Imxhbmd1YWdlIjogImVuIiwgInRpdGxlIjogInQiLCAiY29udGVudHMiOiBbeyJ0eXBlIjogInRhYmxlIiwgImNhcHRpb24iOiAibm9fY2FwdGlvbiIsICJjb2x1bW5zIjogW3sid2lkdGgiOiB7ImZpeGVkIjogeyJwb2ludHMiOiAtMTM1NDc0NDgxNX19LCAiYWxpZ24iOiAiY2VudGVyIn1dLCAiYm9keV9yb3dzIjogW3siY2VsbHMiOiBbeyJ0eXBlIjogImRhdGEiLCAiaW5saW5lcyI6IFtdfV19XSwgImhlYWRlcl9yb3dzIjogW3siY2VsbHMiOiBbeyJ0eXBlIjogImhlYWRlciIsICJzY29wZSI6ICJib3RoIiwgImlubGluZXMiOiBbeyJ0eXBlIjogInRleHQiLCAidGV4dCI6ICJoIn1dfV19XX1dfX0=",
+  "resources": {},
+  "limits": {}
+}

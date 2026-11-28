@@ -14,10 +14,16 @@ Suites:
 - node:   render the corpus and the rejection cases through the raw module
           ABI from Node (scripts/raw_render.mjs).
 - python: the same from Python with wasmtime (scripts/raw_render.py), using
-          this interpreter.
+          this interpreter, and validates every rejection response against
+          the generated JSON Schema.
+- schema: validates the generated JSON Schema with the off-the-shelf
+          `jsonschema` package, then checks that it accepts every corpus
+          request and agrees with the decoder on the rejection cases (see
+          SCHEMA_VERDICTS).
 
 The node and python suites test `--module` (default dist/roc_pdf.wasm),
-which scripts/build.py produces; they never build it.
+which scripts/build.py produces; they never build it. The python and schema
+suites need `wasmtime` and `jsonschema` (pins.json) in this interpreter.
 """
 
 from __future__ import annotations
@@ -34,8 +40,32 @@ from pathlib import Path
 import regenerate
 from toolchain import PINS, ROOT, Failure, check_roc_clean, log, main_guard, roc, run, sha256_file, tool
 
-SUITES = ["roc", "native", "node", "python"]
+SUITES = ["roc", "native", "node", "python", "schema"]
 CORPUS = ROOT / "corpus"
+SCHEMA = ROOT / "schema" / "roc-pdf.schema.json"
+
+# What the JSON Schema says about a rejection case, by the decoder's
+# `wire.*` feature: "rejects" (the schema expresses the rule), "accepts" (the
+# rule needs the module: resources, package diagnostics), or "unchecked" (the
+# input is not JSON a validator can see, or the verdict depends on more than
+# the rule). A feature outside `wire.*` is a package diagnostic: "accepts". A
+# case can override its feature's verdict with a "schema" key. A new `wire.*`
+# feature must be added here.
+SCHEMA_VERDICTS = {
+    "wire.unknown_field": "rejects",
+    "wire.wrong_type": "rejects",
+    "wire.missing_field": "rejects",
+    "wire.unknown_tag": "rejects",
+    "wire.number_out_of_range": "rejects",
+    "wire.unreferenced_resource": "accepts",
+    "wire.missing_resource": "accepts",
+    # The module accepts one schema version; the schema types `schema` as U32.
+    "wire.unsupported_schema": "unchecked",
+    "wire.invalid_json": "unchecked",
+    "wire.json_limit": "unchecked",
+    # Python's json module keeps the last duplicate silently.
+    "wire.duplicate_key": "unchecked",
+}
 
 # `roc test` on an app also runs the expects of every module it imports.
 ROC_TESTS = ["glue/BindingsGlue.roc", "shim/app/main.roc"]
@@ -92,7 +122,80 @@ def raw_render(command: list[str], module: Path, request: Path, output: Path, re
     return result.returncode
 
 
-def suite_runtime(name: str, command: list[str], module: Path) -> None:
+def schema_validators():
+    """The request validator (the schema root) and the response validator."""
+    from jsonschema import Draft202012Validator
+
+    schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(schema)
+    response_schema = dict(schema, **{"$ref": "#/$defs/Response"})
+    return Draft202012Validator(schema), Draft202012Validator(response_schema)
+
+
+def schema_errors(validator, document) -> list[str]:
+    return [f"{'/' + '/'.join(map(str, error.absolute_path))}: {error.message}" for error in validator.iter_errors(document)]
+
+
+def with_unknown_key(document):
+    """Yields (JSON Pointer, copy of `document` with one extra key in the object at that pointer)."""
+    pointers = []
+
+    def walk(node, pointer):
+        if isinstance(node, dict):
+            pointers.append(pointer)
+            for key, child in node.items():
+                walk(child, f"{pointer}/{key}")
+        elif isinstance(node, list):
+            for index, child in enumerate(node):
+                walk(child, f"{pointer}/{index}")
+
+    walk(document, "")
+    for pointer in pointers:
+        mutated = json.loads(json.dumps(document))
+        target = mutated
+        for part in pointer.split("/")[1:]:
+            target = target[int(part)] if isinstance(target, list) else target[part]
+        target["__unknown__"] = 1
+        yield pointer, mutated
+
+
+def suite_schema() -> None:
+    check_package("jsonschema")
+    requests, _ = schema_validators()
+    for entry in corpus_entries():
+        errors = schema_errors(requests, json.loads((entry / "request.json").read_text(encoding="utf-8")))
+        if errors:
+            raise Failure(f"schema rejects corpus request {entry.name}: {errors[0]}")
+        # Every object is closed: an extra key anywhere must be rejected.
+        objects = 0
+        for pointer, mutated in with_unknown_key(json.loads((entry / "request.json").read_text(encoding="utf-8"))):
+            if not schema_errors(requests, mutated):
+                raise Failure(f"schema accepts corpus request {entry.name} with an unknown key at {pointer or '/'}")
+            objects += 1
+        log(f"schema {entry.name}: valid; an unknown key is rejected in each of its {objects} objects")
+
+    for case in json.loads((CORPUS / "rejections.json").read_text(encoding="utf-8")):
+        feature = case["feature"]
+        if "schema" in case:
+            verdict = case["schema"]
+        elif feature.startswith("wire."):
+            if feature not in SCHEMA_VERDICTS:
+                raise Failure(f"rejection '{case['name']}': add {feature} to SCHEMA_VERDICTS in scripts/test.py")
+            verdict = SCHEMA_VERDICTS[feature]
+        else:
+            verdict = "accepts"
+        if verdict == "unchecked":
+            log(f"schema rejection '{case['name']}': {feature} is not checked by the schema")
+            continue
+        errors = schema_errors(requests, json.loads(case["request"]))
+        if verdict == "rejects" and not errors:
+            raise Failure(f"schema accepts rejection '{case['name']}' ({feature})")
+        if verdict == "accepts" and errors:
+            raise Failure(f"schema rejects '{case['name']}', which only the module rejects ({feature}): {errors[0]}")
+        log(f"schema rejection '{case['name']}': {verdict}" + (f" ({errors[0]})" if errors else ""))
+
+
+def suite_runtime(name: str, command: list[str], module: Path, responses=None) -> None:
     if not module.exists():
         raise Failure(f"{module} does not exist; run scripts/build.py first")
     with tempfile.TemporaryDirectory(prefix=f"roc-pdf-{name}-") as temp:
@@ -121,6 +224,10 @@ def suite_runtime(name: str, command: list[str], module: Path) -> None:
             if raw_render(command, module, request, output, resources) != 3:
                 raise Failure(f"{name} rejection '{case['name']}': rendered a PDF")
             response = json.loads(output.read_text(encoding="utf-8"))
+            if responses is not None:
+                errors = schema_errors(responses, response)
+                if errors:
+                    raise Failure(f"{name} rejection '{case['name']}': the response does not match the schema: {errors[0]}")
             first = response["diagnostics"][0]
             actual = (response["error"], first.get("feature"), first.get("path"))
             expected = (case["error"], case["feature"], case.get("path"))
@@ -129,17 +236,21 @@ def suite_runtime(name: str, command: list[str], module: Path) -> None:
             log(f"{name} rejection '{case['name']}': {case['feature']}")
 
 
-def check_wasmtime() -> None:
+def version_tuple(text: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in re.findall(r"\d+", text)[:3])
+
+
+def check_package(name: str) -> None:
+    """Fails unless the Python package `name` is installed in the range pins.json gives."""
+    from importlib.metadata import PackageNotFoundError, version
+
     try:
-        import wasmtime  # noqa: F401
-        from importlib.metadata import version
-    except ImportError as error:
-        raise Failure(f"the python suite needs wasmtime ({PINS['wasmtime']}) in {sys.executable}: {error}")
-    installed = version("wasmtime")
-    major = int(installed.split(".")[0])
-    bounds = dict(re.findall(r"(>=|<)(\d+)", PINS["wasmtime"]))
-    if not (int(bounds[">="]) <= major < int(bounds["<"])):
-        raise Failure(f"wasmtime {installed} is outside the pinned range {PINS['wasmtime']}")
+        installed = version(name)
+    except PackageNotFoundError as error:
+        raise Failure(f"this suite needs {name} ({PINS[name]}) in {sys.executable}: {error}")
+    bounds = dict(re.findall(r"(>=|<)([\d.]+)", PINS[name]))
+    if not (version_tuple(bounds[">="]) <= version_tuple(installed) < version_tuple(bounds["<"])):
+        raise Failure(f"{name} {installed} is outside the pinned range {PINS[name]}")
 
 
 def main(argv: list[str]) -> int:
@@ -160,8 +271,12 @@ def main(argv: list[str]) -> int:
         elif suite == "node":
             suite_runtime("node", [tool("NODE", "node"), "scripts/raw_render.mjs"], module)
         elif suite == "python":
-            check_wasmtime()
-            suite_runtime("python", [sys.executable, "scripts/raw_render.py"], module)
+            check_package("wasmtime")
+            check_package("jsonschema")
+            _, responses = schema_validators()
+            suite_runtime("python", [sys.executable, "scripts/raw_render.py"], module, responses)
+        elif suite == "schema":
+            suite_schema()
     log(f"passed: {', '.join(suites)}")
     return 0
 

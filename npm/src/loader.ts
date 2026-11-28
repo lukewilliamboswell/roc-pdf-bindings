@@ -62,35 +62,59 @@ export function versions(): Versions {
   return { rocPdf: METADATA.rocPdf, roc: METADATA.roc, wasmSha256: METADATA.wasmSha256, abi: ABI_VERSION, schema: SCHEMA_VERSION };
 }
 
+// The compiled module, and the instance renders use. `compiling` and
+// `instantiating` are the pending steps that will replace them.
 let compiled: WebAssembly.Module | undefined;
 let compiling: Promise<WebAssembly.Module> | undefined;
 let current: ModuleExports | undefined;
+let instantiating: Promise<void> | undefined;
 let instancesCreated = 0;
 
 /**
- * Loads and compiles the module. Without a source it loads the
+ * Loads, compiles and instantiates the module. Without a source it loads the
  * `roc_pdf.wasm` shipped beside this file, once; with one it compiles that
- * source and uses it for every later render. `renderSync` needs a resolved
- * `init`; `render` calls it itself.
+ * source and uses it for every later render. It resolves when an instance is
+ * ready, so `renderSync` can run; `render` calls it itself.
  */
-export function init(source?: InitSource): Promise<void> {
-  if (source === undefined && compiled !== undefined) return Promise.resolve();
-  if (source !== undefined || compiling === undefined) {
+export async function init(source?: InitSource): Promise<void> {
+  if (source !== undefined || (compiled === undefined && compiling === undefined)) {
     compiling = compile(source ?? new URL("./roc_pdf.wasm", import.meta.url));
   }
-  const attempt = compiling;
-  return attempt.then(
-    (module) => {
-      if (compiling === attempt && compiled !== module) {
+  // A later init with a source supersedes this one's compilation.
+  while (compiling !== undefined) {
+    const attempt = compiling;
+    let module: WebAssembly.Module;
+    try {
+      module = await attempt;
+    } catch (error) {
+      if (compiling === attempt) compiling = undefined;
+      throw error;
+    }
+    if (compiling === attempt) {
+      compiling = undefined;
+      if (compiled !== module) {
         compiled = module;
         current = undefined;
       }
-    },
-    (error: unknown) => {
-      if (compiling === attempt) compiling = undefined;
-      throw error;
-    },
-  );
+    }
+  }
+  while (current === undefined) {
+    if (compiled === undefined) throw new Error("roc-pdf: the module is not loaded");
+    await (instantiating ?? instantiate(compiled));
+  }
+}
+
+/** Instantiates `module` asynchronously and makes it current, unless something replaced it meanwhile. */
+function instantiate(module: WebAssembly.Module): Promise<void> {
+  const attempt = WebAssembly.instantiate(module, {}).then((instance) => {
+    if (compiled === module && current === undefined) current = checked(instance);
+  });
+  instantiating = attempt;
+  const settled = (): void => {
+    if (instantiating === attempt) instantiating = undefined;
+  };
+  attempt.then(settled, settled);
+  return attempt;
 }
 
 async function compile(source: InitSource): Promise<WebAssembly.Module> {
@@ -135,36 +159,49 @@ function checked(instance: WebAssembly.Instance): ModuleExports {
   return exports;
 }
 
-/** The current instance, instantiated synchronously if there is none. */
+/**
+ * The current instance. With none (after a render dropped it, before its
+ * replacement is ready) it instantiates synchronously, which browsers refuse
+ * on the main thread for a module this size.
+ */
 export function instanceSync(): ModuleExports {
   if (current !== undefined) return current;
   if (compiled === undefined) throw new Error("roc-pdf: renderSync needs the module loaded; await init() first");
-  current = checked(new WebAssembly.Instance(compiled, {}));
+  let instance: WebAssembly.Instance;
+  try {
+    instance = new WebAssembly.Instance(compiled, {});
+  } catch (cause) {
+    throw new Error(
+      "roc-pdf: this thread cannot instantiate the module synchronously, as browsers' main threads cannot; " +
+        "the last render replaced the instance, so await init() before the next renderSync, or render in a Worker",
+      { cause },
+    );
+  }
+  current = checked(instance);
   return current;
 }
 
 /** The current instance, loading the module and instantiating it if needed. */
 export async function instanceAsync(): Promise<ModuleExports> {
-  await init();
-  while (current === undefined) {
-    const module = compiled;
-    if (module === undefined) throw new Error("roc-pdf: the module is not loaded");
-    const instance = await WebAssembly.instantiate(module, {});
-    // Another call may have instantiated, or init replaced the module,
-    // while this one waited.
-    if (current === undefined && compiled === module) current = checked(instance);
+  // A render that ran while this one waited may have dropped the instance.
+  for (;;) {
+    await init();
+    if (current !== undefined) return current;
   }
-  return current;
 }
 
 /**
  * Called after every render with the instance it used. The instance is
  * dropped if it trapped (`trapped`) or its memory has grown past
- * `MEMORY_THRESHOLD_BYTES`; the next render creates a new one.
+ * `MEMORY_THRESHOLD_BYTES`, and a replacement is instantiated in the
+ * background for the next render.
  */
 export function release(exports: ModuleExports, trapped: boolean): void {
   if (current !== exports) return;
-  if (trapped || exports.memory.buffer.byteLength > MEMORY_THRESHOLD_BYTES) current = undefined;
+  if (trapped || exports.memory.buffer.byteLength > MEMORY_THRESHOLD_BYTES) {
+    current = undefined;
+    if (compiled !== undefined && instantiating === undefined) instantiate(compiled);
+  }
 }
 
 /** For this package's tests only: instance counts and the current instance's memory. */

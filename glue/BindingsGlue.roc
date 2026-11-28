@@ -864,7 +864,8 @@ emit_wire_decode = |model| {
 #   camelCase after the tag (`ts_constructors`). It takes the payload's
 #   fields as one object, or, for a single required field whose JSON value is
 #   never an object, that value alone. Where a payload field is a list of
-#   `Inline`, it also takes a string, which becomes one `text` inline.
+#   `Inline`, it also takes a string, alone or as an item of the list, which
+#   becomes one `text` inline.
 # - Encoder: `encodeRequest` writes a `Request` as JSON text, walking the
 #   value by wire type. It checks only what JSON text cannot carry exactly:
 #   an integer must be a safe integer or a `bigint` (in a 64-bit field) within
@@ -1380,12 +1381,13 @@ emit_types_ts = |model| {
 			[]
 		} else {
 			[
-				"/** Inline content in a constructor argument: a string is one `${ts_inline_text}` inline. */",
-				"export type InlineContent = string | readonly ${ts_inline_union}[];",
+				"/** Inline content in a constructor argument: a string, alone or in the list, is one `${ts_inline_text}` inline. */",
+				"export type InlineContent = string | readonly (${ts_inline_union} | string)[];",
 				"",
-				"/** A string as one `${ts_inline_text}` inline; a list as it is. */",
+				"/** Inline content as a list of inlines, each string a `${ts_inline_text}` inline. */",
 				"export function toInlines(content: InlineContent): readonly ${ts_inline_union}[] {",
-				"  return typeof content === \"string\" ? [${text_ctor}(content)] : content;",
+				"  if (typeof content === \"string\") return [${text_ctor}(content)];",
+				"  return content.map((item) => (typeof item === \"string\" ? ${text_ctor}(item) : item));",
 				"}",
 				"",
 			]
@@ -1904,3 +1906,260 @@ expect {
 }
 
 expect emit_schema({ decls: [] }) == Err("the type table has no Wire.Request, the root of the request schema")
+
+# TypeScript emitter.
+
+## A required field.
+fx_req : Str, Ty -> Field
+fx_req = |name, ty| { name, optional: False, ty }
+
+## A tagged union of the given tags, each a `Fields` record named after its tag.
+fx_tagged : Str, List({ fields : List(Field), name : Str }) -> Decl
+fx_tagged = |name, tags| Union({ encoding: Tagged, name, tags: tags.map(|tag| { json: snake_case(tag.name), name: tag.name, payload: Fields({ fields: tag.fields, name: tag.name }) }) })
+
+## The `Inline` union with a `Text(InlineText)` tag, as Wire.roc has it.
+fx_inline : List(Tag) -> Decl
+fx_inline = |others| {
+	text = { json: "text", name: "Text", payload: RecordRef({ fields: [fx_req("text", scalar_ty(Str))], name: "InlineText" }) }
+	Union({ encoding: Tagged, name: "Inline", tags: others.append(text) })
+}
+
+inline_list : Ty
+inline_list = { leaf: Named("Inline"), lists: 1 }
+
+ctor_names : Try(List(TsCtor), Str) -> Try(List(Str), Str)
+ctor_names = |ctors| match ctors {
+	Ok(list) => Ok(list.map(|ctor| "${ctor.union}.${ctor.tag.name}=${ctor.name}"))
+	Err(problem) => Err(problem)
+}
+
+expect lower_first("PageBreak") == "pageBreak"
+expect lower_first("A4") == "a4"
+expect lower_first("") == ""
+
+expect ts_ty({ leaf: Int(U64), lists: 0 }, "") == "number | bigint"
+expect ts_ty({ leaf: Int(U8), lists: 2 }, "") == "readonly (readonly number[])[]"
+expect ts_ty({ leaf: Int(I64), lists: 1 }, "") == "readonly (number | bigint)[]"
+expect ts_ty(inline_list, "InlineContent") == "InlineContent"
+expect ts_ty(inline_list, "") == "readonly Inline[]"
+expect ts_ty({ leaf: Named("Inline"), lists: 2 }, "InlineContent") == "readonly (readonly Inline[])[]"
+expect ts_field({ name: "level", optional: True, ty: scalar_ty(Dec) }, "") == "level?: number"
+
+# One type per wire type: records, enums, keyed and tagged unions.
+expect {
+	model = build_model(table([fx_record("Wire.Column", [fx_field("width", 1), fx_field("note", 2)]), RocU32, fx_optional(3), RocStr]))
+	match model {
+		Ok({ decls: [decl] }) => ts_decl_type(decl) == Ok(["export interface Column {", "  note?: string;", "  width: number;", "}"])
+		_ => False
+	}
+}
+
+expect {
+	model = build_model(table([fx_union("Wire.Align", [fx_tag("Start", []), fx_tag("End", [])])]))
+	match model {
+		Ok({ decls: [decl] }) => ts_decl_type(decl) == Ok(["export type Align = \"end\" | \"start\";"])
+		_ => False
+	}
+}
+
+expect {
+	model = build_model(table([fx_union("Wire.Width", [fx_tag("Share", [1]), fx_tag("Content", []), fx_tag("Exact", [2])]), RocU16, RocI64]))
+	match model {
+		Ok({ decls: [decl] }) => ts_decl_type(decl) == Ok(["export type Width =", "  | \"content\"", "  | { exact: number | bigint }", "  | { share: number };"])
+		_ => False
+	}
+}
+
+expect {
+	rows = table([fx_union("Wire.Block", [fx_tag("Title", [1]), fx_tag("PageBreak", []), fx_tag("Table", [3])]), fx_anon([fx_field("text", 2)]), RocStr, fx_record("Wire.Table", [fx_field("caption", 2)])])
+	match build_model(rows) {
+		Ok({ decls: [decl, _] }) =>
+			ts_decl_type(decl)
+			== Ok(
+				[
+					"export type Block =",
+					"  | { type: \"page_break\" }",
+					"  | ({ type: \"table\" } & Table)",
+					"  | { type: \"title\"; text: string };",
+				],
+			)
+		_ => False
+	}
+}
+
+# Constructor names: camelCase tags, qualified only where a tag name is
+# shared and the union is not primary.
+expect {
+	decls = [
+		fx_tagged("DrawingCommand", [{ name: "Text", fields: [fx_req("label", scalar_ty(Str))] }]),
+		fx_tagged("Image", [{ name: "Gray8", fields: [] }, { name: "Jpeg", fields: [] }]),
+		fx_inline([]),
+		fx_tagged("Shade", [{ name: "Gray8", fields: [] }]),
+	]
+	ctor_names(ts_constructors(decls)) == Ok(["DrawingCommand.Text=drawingCommandText", "Image.Gray8=imageGray8", "Image.Jpeg=jpeg", "Inline.Text=text", "Shade.Gray8=shadeGray8"])
+}
+
+expect ts_constructors([fx_tagged("Thing", [{ name: "Default", fields: [] }])]) == Err("Wire.Thing.Default: its TypeScript constructor would be named default, which is reserved; rename the tag")
+
+expect {
+	decls = [fx_tagged("Block", [{ name: "Code", fields: [] }]), fx_tagged("Inline", [{ name: "Code", fields: [] }])]
+	ts_constructors(decls) == Err("Wire.Inline.Code: its TypeScript constructor code is also the constructor of Wire.Block.Code; rename one of the tags")
+}
+
+# A string stands for inline content only through Inline's text tag.
+expect {
+	decls = [fx_inline([])]
+	match ts_constructors(decls) {
+		Ok(ctors) => ts_inline_text_ctor(decls, ctors) == Ok("text")
+		Err(_) => False
+	}
+}
+
+expect ts_inline_text_ctor([], []) == Ok("")
+
+expect {
+	decls = [fx_tagged("Inline", [{ name: "Text", fields: [fx_req("value", scalar_ty(Str))] }])]
+	match ts_constructors(decls) {
+		Ok(ctors) => ts_inline_text_ctor(decls, ctors).is_err()
+		Err(_) => False
+	}
+}
+
+# Constructor bodies.
+ctor_of : Str, Tag -> TsCtor
+ctor_of = |union, tag| { name: lower_first(tag.name), tag, union }
+
+expect {
+	tag = { json: "heading", name: "Heading", payload: Fields({ fields: [fx_req("level", scalar_ty(Int(U8))), fx_req("text", scalar_ty(Str))], name: "Heading" }) }
+	ts_constructor(ctor_of("Block", tag), [], "InlineContent")
+	== [
+		"/** The `heading` variant of {@link Block}. */",
+		"export function heading(a: { level: number; text: string }): Block {",
+		"  return { ...a, type: \"heading\" };",
+		"}",
+		"",
+	]
+}
+
+expect {
+	tag = { json: "title", name: "Title", payload: Fields({ fields: [fx_req("text", scalar_ty(Str))], name: "Title" }) }
+	ts_constructor(ctor_of("Block", tag), [], "InlineContent")
+	== [
+		"/** The `title` variant of {@link Block}. */",
+		"export function title(args: { text: string } | string): Block {",
+		"  const a = (__isNamed(args) ? args : { text: args }) as { text: string };",
+		"  return { ...a, type: \"title\" };",
+		"}",
+		"",
+	]
+}
+
+expect {
+	tag = { json: "strong", name: "Strong", payload: Fields({ fields: [fx_req("inlines", inline_list)], name: "Strong" }) }
+	ts_constructor(ctor_of("Inline", tag), [], "InlineContent")
+	== [
+		"/** The `strong` variant of {@link Inline}. */",
+		"export function strong(args: { inlines: InlineContent } | InlineContent): Inline {",
+		"  const a = (__isNamed(args) ? args : { inlines: args }) as { inlines: InlineContent };",
+		"  return { ...a, type: \"strong\", inlines: toInlines(a.inlines) };",
+		"}",
+		"",
+	]
+}
+
+expect {
+	# A nominal record payload keeps its name unless a field expands; an
+	# optional inline field expands only when present.
+	link = { json: "link", name: "Link", payload: RecordRef({ fields: [{ name: "inlines", optional: True, ty: inline_list }, fx_req("uri", scalar_ty(Str))], name: "InlineLink" }) }
+	table_tag = { json: "table", name: "Table", payload: RecordRef({ fields: [fx_req("caption", scalar_ty(Str)), fx_req("rows", { leaf: Int(U8), lists: 1 })], name: "Table" }) }
+	ts_constructor(ctor_of("Inline", link), [], "InlineContent")
+	== [
+		"/** The `link` variant of {@link Inline}. */",
+		"export function link(a: { inlines?: InlineContent; uri: string }): Inline {",
+		"  return { ...a, type: \"link\", inlines: a.inlines === undefined ? undefined : toInlines(a.inlines) };",
+		"}",
+		"",
+	]
+	and ts_constructor(ctor_of("Block", table_tag), [], "InlineContent").contains("export function table(a: Table): Block {")
+}
+
+expect {
+	# No shorthand for a single field whose value may be an object: a record,
+	# or a keyed union; an enum value is a string, so it may stand alone.
+	style = Union({ encoding: Enum, name: "NumberStyle", tags: [{ json: "decimal", name: "Decimal", payload: NoPayload }] })
+	length = Union({ encoding: Keyed, name: "Length", tags: [{ json: "points", name: "Points", payload: Value(scalar_ty(Int(I32))) }] })
+	spacer = { json: "spacer", name: "Spacer", payload: Fields({ fields: [fx_req("amount", scalar_ty(Named("Length")))], name: "Spacer" }) }
+	page_number = { json: "page_number", name: "PageNumber", payload: Fields({ fields: [fx_req("style", scalar_ty(Named("NumberStyle")))], name: "PageNumber" }) }
+	ts_constructor(ctor_of("Block", spacer), [style, length], "").contains("export function spacer(a: { amount: Length }): Block {")
+	and ts_constructor(ctor_of("Inline", page_number), [style, length], "").contains("export function pageNumber(args: { style: NumberStyle } | NumberStyle): Inline {")
+}
+
+expect {
+	tag = { json: "page_break", name: "PageBreak", payload: NoPayload }
+	ts_constructor(ctor_of("Block", tag), [], "") == ["/** The `page_break` variant of {@link Block}. */", "export function pageBreak(): Block {", "  return { type: \"page_break\" };", "}", ""]
+}
+
+# Encoders.
+expect ts_encoder({ leaf: Int(U16), lists: 0 }) == "__u16"
+expect ts_encoder({ leaf: Named("Row"), lists: 2 }) == "(v: unknown, p: string) => __list(v, p, (v: unknown, p: string) => __list(v, p, __enc_Row))"
+
+expect {
+	model = build_model(table([fx_union("Wire.Width", [fx_tag("Share", [1]), fx_tag("Content", [])]), RocU16]))
+	match model {
+		Ok({ decls: [decl] }) =>
+			ts_decl_encoder(decl)
+			== [
+				"function __enc_Width(v: unknown, p: string): string {",
+				"  return __record(v, p, __fields_Width);",
+				"}",
+				"",
+				"const __fields_Width: __Fields = {",
+				"  \"share\": __u16,",
+				"};",
+				"",
+			]
+		_ => False
+	}
+}
+
+expect {
+	rows = table([fx_union("Wire.Block", [fx_tag("Title", [1]), fx_tag("PageBreak", [])]), fx_anon([fx_field("text", 2)]), RocStr])
+	match build_model(rows) {
+		Ok({ decls: [decl] }) =>
+			ts_decl_encoder(decl)
+			== [
+				"function __enc_Block(v: unknown, p: string): string {",
+				"  return __tagged(v, p, __tags_Block);",
+				"}",
+				"",
+				"const __tags_Block: __Tags = {",
+				"  \"page_break\": {},",
+				"  \"title\": { \"text\": __any },",
+				"};",
+				"",
+			]
+		_ => False
+	}
+}
+
+expect ts_int_encoders.contains("  return __int(v, p, \"U64\", 0n, 18446744073709551615n, true);")
+expect ts_int_encoders.contains("  return __int(v, p, \"I8\", -128n, 127n, false);")
+
+# The whole file.
+expect emit_types_ts({ decls: [] }) == Err("the type table has no Wire.Request, which encodeRequest writes")
+
+expect {
+	match build_model(table([fx_record("Wire.Request", [fx_field("schema", 1)]), RocU32])) {
+		Ok(model) =>
+			match emit_types_ts(model) {
+				Ok(ts) =>
+					ts.starts_with("// GENERATED by glue/BindingsGlue.roc from shim/platform/Wire.roc.\n// Do not edit; run scripts/regenerate.py.\n")
+					and ts.contains("export interface Request {\n  schema: number;\n}\n")
+					and ts.contains("const __fields_Request: __Fields = {\n  \"schema\": __u32,\n};\n")
+					and ts.contains("export function encodeRequest(request: Request): string {\n  return __enc_Request(request, \"\");\n}\n")
+					and !ts.contains("InlineContent")
+				Err(_) => False
+			}
+		Err(_) => False
+	}
+}

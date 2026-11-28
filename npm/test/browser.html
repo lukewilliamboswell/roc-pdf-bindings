@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>roc-pdf npm tests</title>
+</head>
+<body>
+<pre id="log"></pre>
+<script type="module">
+  // Served by test/browser.mjs from the repository root. The package loads
+  // the module the way a browser user's does, from beside dist/loader.js.
+  import * as roc from "/npm/dist/index.js";
+  import { testing } from "/npm/dist/loader.js";
+  import { runSuite } from "/npm/test/suite.mjs";
+
+  const output = document.getElementById("log");
+  const log = (line) => {
+    console.log(line);
+    output.textContent += `${line}\n`;
+  };
+  const read = async (path) => {
+    const response = await fetch(`/${path}`);
+    if (!response.ok) throw new Error(`GET /${path}: ${response.status}`);
+    return new Uint8Array(await response.arrayBuffer());
+  };
+  const hex = async (bytes) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), (b) => b.toString(16).padStart(2, "0")).join("");
+
+  // The README's Worker: renderSync in a module Worker, twice around a
+  // memory-cap trap, which the Worker recovers from synchronously.
+  async function workerTest() {
+    const request = JSON.parse(new TextDecoder().decode(await read("corpus/skeleton/request.json")));
+    const expected = new TextDecoder().decode(await read("corpus/skeleton/expected.sha256")).trim().split(/\s+/)[0];
+    const worker = new Worker("/npm/test/worker.mjs", { type: "module" });
+    const ask = (message) =>
+      new Promise((resolve, reject) => {
+        worker.onmessage = (event) => resolve(event.data);
+        worker.onerror = (event) => reject(new Error(event.message));
+        worker.postMessage(message);
+      });
+    try {
+      const first = await ask(request);
+      if (first.error || (await hex(first.pdf)) !== expected) throw new Error(`first render: ${first.error ?? "wrong bytes"}`);
+      const trapped = await ask({ document: request.document, options: { ...request.options, max_memory_bytes: 262144 } });
+      if (!/^PdfLimitError/.test(trapped.error ?? "")) throw new Error(`expected a PdfLimitError, got ${trapped.error ?? "a PDF"}`);
+      const again = await ask(request);
+      if (again.error || (await hex(again.pdf)) !== expected) throw new Error(`render after the trap: ${again.error ?? "wrong bytes"}`);
+    } finally {
+      worker.terminate();
+    }
+  }
+
+  try {
+    const manifest = await (await fetch("/__manifest.json")).json();
+    const result = await runSuite(roc, {
+      read,
+      manifest,
+      testing,
+      wasmUrl: new URL("/npm/dist/roc_pdf.wasm", location.href),
+      syncInstantiation: false,
+      log,
+    });
+    try {
+      await workerTest();
+      result.passed += 1;
+      log("ok   renderSync in a module Worker, recovering from a trap synchronously");
+    } catch (error) {
+      result.failed += 1;
+      log(`FAIL renderSync in a module Worker: ${error?.stack ?? error}`);
+    }
+    window.__result = result;
+  } catch (error) {
+    log(`FAIL the suite did not run: ${error?.stack ?? error}`);
+    window.__result = { passed: 0, failed: 1 };
+  }
+</script>
+</body>
+</html>

@@ -760,12 +760,13 @@ export type WtpdfDeclaration = "declare_accessibility" | "no_wtpdf_declaration";
 
 // Constructors
 
-/** Inline content in a constructor argument: a string is one `text` inline. */
-export type InlineContent = string | readonly Inline[];
+/** Inline content in a constructor argument: a string, alone or in the list, is one `text` inline. */
+export type InlineContent = string | readonly (Inline | string)[];
 
-/** A string as one `text` inline; a list as it is. */
+/** Inline content as a list of inlines, each string a `text` inline. */
 export function toInlines(content: InlineContent): readonly Inline[] {
-  return typeof content === "string" ? [text(content)] : content;
+  if (typeof content === "string") return [text(content)];
+  return content.map((item) => (typeof item === "string" ? text(item) : item));
 }
 
 /** The `anchored_figure` variant of {@link Block}. */

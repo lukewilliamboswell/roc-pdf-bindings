@@ -104,7 +104,7 @@ Counts, by row: 77 covered, 4 deferred, 18 excluded.
 | `Scene.Drawing.command_count`, `commands` | excluded | Inspection of a drawing, not authoring |
 | `Image.Source.jpeg_srgb`, `gray8`, `rgb8`, `AlphaPlane`, `Dimensions`, `OrientationPolicy` | covered | `ImageSource`, `PackedImage`, `JpegImage`, `AlphaPlane`, `Dimensions`, `OrientationPolicy` |
 | `Image.Source.inspect`, `SourceView` | excluded | Inspection, not authoring |
-| `Color.srgb8`, `srgb16`, `gray8`, `gray16`, `SourceValue` | covered | `Color`. roc-pdf 0.5.0 paints no gray source color: a `gray8` or `gray16` paint is `color.unsupported` (`unsupported_feature`) |
+| `Color.srgb8`, `srgb16`, `gray8`, `gray16`, `SourceValue` | covered | `Color`. roc-pdf 0.5.0 paints no gray source color: a `gray8` or `gray16` paint is `color.unsupported` (`unsupported_feature`) ([roc-pdf#128](https://github.com/lukewilliamboswell/roc-pdf/issues/128)) |
 | ICC profiles | excluded | The facade takes no caller ICC profile; output uses the packaged sRGB profile |
 | `Layout.Unit.points`, `millipoints`, `Layout.Point`, `Size`, `Rect`, `Layout.rect` | covered | `Length`, `Point`, `Size`, `Rect` |
 

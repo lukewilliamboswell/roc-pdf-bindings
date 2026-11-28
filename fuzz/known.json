@@ -2,38 +2,38 @@
   "internal": {
     "pipeline.semantics.source.empty_source": {
       "reproducer": "fuzz/known/empty-title-block.json",
-      "note": "roc-pdf 0.6.0: a title block with empty text is an internal error, where an empty link now gets semantics.link_text_empty; a bibliography entry with empty target and text is the same"
+      "note": "roc-pdf#131: a title block with empty text is an internal error, where an empty link now gets semantics.link_text_empty; a bibliography entry with empty target and text is the same"
     },
     "pipeline.columns.position": {
       "reproducer": "fuzz/known/small-title-leading-in-columns.json",
-      "note": "roc-pdf 0.6.0: a title leading of 1 point inside multi_column is an internal error, where a zero leading now gets layout.theme_text_leading; a body size of 100 points in columns is the same"
+      "note": "roc-pdf#132: a title leading of 1 point inside multi_column is an internal error, where a zero leading now gets layout.theme_text_leading; a body size of 100 points in columns is the same"
     },
     "pipeline.lines.invalid_geometry": {
       "reproducer": "fuzz/known/wide-bullet-indent.json",
-      "note": "roc-pdf 0.6.0: Theme.bullet_indent of 1000 points, wider than the page, is an internal error even with no list, where 0 now gets layout.theme_bullet_indent"
+      "note": "roc-pdf#132: Theme.bullet_indent of 1000 points, wider than the page, is an internal error even with no list, where 0 now gets layout.theme_bullet_indent"
     },
     "pipeline.pages.page_layout.invalid_block": {
       "reproducer": "fuzz/known/large-heading-size.json",
-      "note": "roc-pdf 0.6.0: a heading size of 100 points is an internal error"
+      "note": "roc-pdf#132: a heading size of 100 points is an internal error"
     },
     "pipeline.semantics.invalid_list": {
       "reproducer": "fuzz/known/empty-bullets-before-bullets.json",
-      "note": "roc-pdf 0.6.0: an empty bullets list followed by another bullets list is an internal error"
+      "note": "roc-pdf#131: an empty bullets list followed by another bullets list is an internal error"
     },
     "pipeline.pages.invalid_block": {
       "reproducer": "fuzz/known/huge-negative-frame-rule.json",
-      "note": "roc-pdf 0.6.0: a table frame rule width of -2147483648 points is an internal error at an empty source block, even with no table"
+      "note": "roc-pdf#133: a table frame rule width of -2147483648 points is an internal error at an empty source block, even with no table"
     },
     "pipeline.pages.page_layout.arithmetic_overflow": {
       "reproducer": "fuzz/known/huge-source-leading.json",
-      "note": "roc-pdf 0.6.0: a two-line source block with leading near the I64 range overflows page layout as an internal error; one line gets source.oversize"
+      "note": "roc-pdf#133: a two-line source block with leading near the I64 range overflows page layout as an internal error; one line gets source.oversize"
     },
     "pipeline.lines.tables.arithmetic_overflow": {
       "reproducer": "fuzz/known/huge-negative-cell-padding.json",
-      "note": "roc-pdf 0.6.0: a table cell_padding of -1887605317 points overflows table arithmetic as an internal error"
+      "note": "roc-pdf#133: a table cell_padding of -1887605317 points overflows table arithmetic as an internal error"
     }
   },
   "traps": {
-    "fuzz/known/arabic-latin-without-arabic-face-crash.json": "roc-pdf 0.6.0: international_text arabic_latin with a font policy of only Inter crashes (trap kind 3, \"normalized leaf path escaped\") on a document of one page_break, instead of reporting a policy diagnostic"
+    "fuzz/known/arabic-latin-without-arabic-face-crash.json": "roc-pdf#130: international_text arabic_latin with a font policy of only Inter crashes (trap kind 3, \"normalized leaf path escaped\") on a document of one page_break, instead of reporting a policy diagnostic"
   }
 }

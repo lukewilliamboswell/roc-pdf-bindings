@@ -1109,20 +1109,20 @@ record the minimized reproducer in `fuzz/known/` and `fuzz/known.json`
 (under `internal` by feature, or `traps`); otherwise fix the shim and turn
 the reproducer into a rejection or corpus case.
 
-`fuzz/known.json` lists the roc-pdf 0.6.0 defects the fuzzer meets, each
-with its reproducer, all confirmed by a native render. Eight authoring
-mistakes end in `internal` rather than an authoring diagnostic: an empty
-title block, a small title leading inside `multi_column`, a
-`bullet_indent` wider than the page, a 100-point heading size, an empty
-`bullets` list before another, and, with lengths far outside any page, a
-huge negative table frame rule or cell padding and a source block leading
-near the I64 range. `international_text: "arabic_latin"` with a font
-policy that holds no Arabic face crashes the render (trap kind 3). The CI
-run keeps generated lengths within a million points of zero
-(`CI_LENGTH_BOUND`), so that it meets only the in-range defects; a run
-without `--ci` does not. When a pin update
-fixes one, its reproducer's outcome changes and the run fails until the
-entry is removed.
+`fuzz/known.json` lists the roc-pdf 0.6.0 defects the fuzzer meets
+(roc-pdf#130 to #133), each with its reproducer, all confirmed by a
+native render. Eight authoring mistakes end in `internal` rather than an
+authoring diagnostic: an empty title block, a small title leading inside
+`multi_column`, a `bullet_indent` wider than the page, a 100-point
+heading size, an empty `bullets` list before another, and, with lengths
+far outside any page, a huge negative table frame rule or cell padding
+and a source block leading near the I64 range. `international_text:
+"arabic_latin"` with a font policy that holds no Arabic face crashes the
+render (trap kind 3). The CI run keeps generated lengths within a
+million points of zero (`CI_LENGTH_BOUND`), so that it meets only the
+in-range defects; a run without `--ci` does not. When a pin update fixes
+one, its reproducer's outcome changes and the run fails until the entry
+is removed.
 
 Roc code follows roc-pdf's rules: current syntax, uniquely owned
 accumulators (append byte by byte rather than `List.concat` into a growing

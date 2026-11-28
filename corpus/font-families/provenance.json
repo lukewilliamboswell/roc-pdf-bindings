@@ -1,0 +1,9 @@
+{
+  "source": "roc-pdf 0.5.0, examples/font-families",
+  "native": "native/FontFamilies.roc",
+  "copied_from": {
+    "path": "examples/font-families/main.roc",
+    "sha256": "0b0c743f8e4c2e292780e80758ba8151e73f70624d6b3d017bc446815c4e73b7"
+  },
+  "example_pdf_sha256": "99d5c3d69ff09aa979a703b8f2fe6e1d81f1e7866aff782f2db5d8f0896e2d00"
+}

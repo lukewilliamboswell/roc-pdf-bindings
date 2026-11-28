@@ -1,0 +1,18 @@
+{
+  "source": "roc-pdf 0.5.0, examples/invoice-with-data",
+  "native": "native/examples/invoice-with-data/Invoice.roc",
+  "copied_from": {
+    "path": "examples/invoice-with-data/Invoice.roc",
+    "sha256": "72cee39f6beea5430b0c9774ef541b2bda5576ca9e4450806161716be57b07ef"
+  },
+  "example_pdf_sha256": "9110dff172748932a69bf90ca84069d72882e7887127614927d48b92d995ba47",
+  "files": [
+    {
+      "path": "resources/invoice.xml",
+      "from": "examples/invoice-with-data/invoice.xml",
+      "bytes": 315,
+      "sha256": "f0d3b83aa774596d4587ac9e93bb444564e0ba73e7f5b78a5d9634dfd1b359e8",
+      "licence": "UPL-1.0"
+    }
+  ]
+}

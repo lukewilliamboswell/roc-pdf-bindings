@@ -1,0 +1,19 @@
+{
+  "source": "roc-pdf 0.5.0, examples/arabic-invoice",
+  "native": "native/examples/arabic-invoice/Invoice.roc",
+  "copied_from": {
+    "path": "examples/arabic-invoice/Invoice.roc",
+    "sha256": "0f45bf6fe9006de81d85d1d9713b48cdbbc40fea2ea97681504ce2c792ca1396"
+  },
+  "example_pdf_sha256": "957afbaf54566ef64957c8cbf946f34d46d57fe6dcb9e97305b64fb8c6799654",
+  "files": [
+    {
+      "path": "resources/IBMPlexSansArabic-Regular.ttf",
+      "from": "examples/arabic-invoice/fonts/IBMPlexSansArabic-Regular.ttf",
+      "bytes": 236708,
+      "sha256": "8e0f1046c736bf939d4939ee3ae0116acf61cbcd6592deae7656761627080981",
+      "licence": "OFL-1.1",
+      "licence_file": "OFL.txt"
+    }
+  ]
+}

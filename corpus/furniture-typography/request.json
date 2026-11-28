@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "options": {
+    "theme": {
+      "body": { "size": { "points": 11 }, "leading": { "points": 15 } },
+      "furniture": { "own": { "size": { "points": 8 }, "leading": { "points": 10 }, "color": { "type": "srgb8", "red": 80, "green": 80, "blue": 80 } } }
+    }
+  },
+  "document": {
+    "title": "Independent furniture typography",
+    "language": "en",
+    "contents": [
+      { "type": "paragraph", "text": "Body text uses eleven points with fifteen-point leading." },
+      { "type": "page_break" },
+      { "type": "paragraph", "text": "The running furniture repeats with its own typography." }
+    ],
+    "templates": {
+      "first": {
+        "header": { "height": { "points": 10 }, "start": [{ "type": "furniture_text", "inlines": [{ "type": "text", "text": "Operations manual" }] }] },
+        "footer": { "height": { "points": 10 }, "end": [{ "type": "furniture_text", "inlines": [{ "type": "reserved_width", "width": { "points": 70 }, "align": "end", "inlines": [
+          { "type": "text", "text": "Page " },
+          { "type": "page_number", "style": "decimal" },
+          { "type": "text", "text": " of " },
+          { "type": "total_pages", "style": "decimal" }
+        ] }] }] }
+      },
+      "continuation": {
+        "header": { "height": { "points": 10 }, "start": [{ "type": "furniture_text", "inlines": [{ "type": "text", "text": "Operations manual" }] }] },
+        "footer": { "height": { "points": 10 }, "end": [{ "type": "furniture_text", "inlines": [{ "type": "reserved_width", "width": { "points": 70 }, "align": "end", "inlines": [
+          { "type": "text", "text": "Page " },
+          { "type": "page_number", "style": "decimal" },
+          { "type": "text", "text": " of " },
+          { "type": "total_pages", "style": "decimal" }
+        ] }] }] }
+      }
+    }
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "options": {
+    "fonts": [
+      { "type": "built_in", "name": "inter" },
+      { "type": "file", "name": "plex-arabic", "bytes": "IBMPlexSansArabic-Regular.ttf", "provision": "built_in", "scripts": ["Arab"] }
+    ],
+    "theme": {
+      "international_text": "arabic_latin",
+      "font_selection": { "policy": ["inter", "plex-arabic"] },
+      "title": { "color": { "type": "srgb8", "red": 24, "green": 52, "blue": 84 }, "size": { "points": 26 }, "leading": { "points": 32 } },
+      "headings": { "all": { "color": { "type": "srgb8", "red": 24, "green": 52, "blue": 84 }, "size": { "points": 13 }, "leading": { "points": 18 } } },
+      "inline": { "strong": { "color": { "themed": { "type": "srgb8", "red": 24, "green": 52, "blue": 84 } } } },
+      "table": {
+        "header_color": { "themed": { "type": "srgb8", "red": 255, "green": 255, "blue": 255 } },
+        "header_fill": { "fill": { "type": "srgb8", "red": 24, "green": 52, "blue": 84 } },
+        "body_rule": { "rule": { "color": { "type": "srgb8", "red": 220, "green": 226, "blue": 233 }, "width": { "millipoints": 500 } } },
+        "cell_padding": { "points": 5 }
+      }
+    }
+  },
+  "document": {
+    "title": "Supplier invoice AE-118",
+    "language": "en-AU",
+    "contents": [
+      { "type": "title", "text": "Supplier invoice AE-118" },
+      { "type": "heading", "level": 1, "text": "Supplier" },
+      { "type": "rich_paragraph", "inlines": [
+        { "type": "in_language", "tag": "ar", "inlines": [{ "type": "text", "text": "شركة السلام" }] },
+        { "type": "text", "text": " AE-118" }
+      ] },
+      { "type": "heading", "level": 1, "text": "Items" },
+      {
+        "type": "table",
+        "caption": "no_caption",
+        "columns": [
+          { "width": { "share": 1 }, "align": "start" },
+          { "width": { "fixed": { "points": 95 } }, "align": "end" }
+        ],
+        "header_rows": [
+          { "cells": [
+            { "type": "header", "scope": "column", "inlines": [{ "type": "text", "text": "Description" }] },
+            { "type": "header", "scope": "column", "inlines": [{ "type": "text", "text": "Total due" }] }
+          ] }
+        ],
+        "body_rows": [
+          { "cells": [
+            { "type": "data", "inlines": [
+              { "type": "in_language", "tag": "ar", "inlines": [{ "type": "text", "text": "خدمات النقل" }] },
+              { "type": "text", "text": " TR-17" }
+            ] },
+            { "type": "data", "inlines": [{ "type": "text", "text": "AED 2,400.00" }] }
+          ] }
+        ]
+      },
+      { "type": "heading", "level": 1, "text": "Payment" },
+      { "type": "rich_paragraph", "inlines": [
+        { "type": "in_language", "tag": "ar", "inlines": [{ "type": "text", "text": "المبلغ المستحق" }] },
+        { "type": "text", "text": " AED 2,400.00" }
+      ] }
+    ]
+  }
+}

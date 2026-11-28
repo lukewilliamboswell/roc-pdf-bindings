@@ -1,0 +1,9 @@
+{
+  "source": "roc-pdf 0.5.0, examples/furniture-typography",
+  "native": "native/FurnitureTypography.roc",
+  "copied_from": {
+    "path": "examples/furniture-typography/main.roc",
+    "sha256": "03b6e9f50dd5086d53f34a6cd0ffcc1aa41855711364af17ad904d74f41ed819"
+  },
+  "example_pdf_sha256": "d8fbc048cad03bd30140db33bf95625fd1c40f14f6074ebd30a8ab2f0a98c74a"
+}

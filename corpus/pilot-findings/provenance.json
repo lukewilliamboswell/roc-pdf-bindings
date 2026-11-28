@@ -1,0 +1,9 @@
+{
+  "source": "roc-pdf 0.5.0, examples/pilot-findings",
+  "native": "native/examples/pilot-findings/Pilot.roc",
+  "copied_from": {
+    "path": "examples/pilot-findings/Pilot.roc",
+    "sha256": "5e743b35e6ba97ff3975f27843dffcddf4ebe3458e6fb8a2c08e985307bb4ba5"
+  },
+  "example_pdf_sha256": "4d3ad92ea5bb98cb31d2d7b04d50c525f9e6cc818e5f0b6fdf38a354616d907a"
+}

@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "options": {
+    "page_size": {
+      "custom": {
+        "width": {
+          "points": 456
+        },
+        "height": {
+          "points": 228
+        }
+      }
+    },
+    "theme": {
+      "body": {
+        "size": {
+          "points": 11
+        },
+        "leading": {
+          "points": 16
+        }
+      },
+      "page_margin": {
+        "left": {
+          "points": 24
+        },
+        "right": {
+          "points": 24
+        },
+        "top": {
+          "points": 24
+        },
+        "bottom": {
+          "points": 24
+        }
+      },
+      "title": {
+        "size": {
+          "points": 20
+        },
+        "leading": {
+          "points": 24
+        }
+      }
+    }
+  },
+  "document": {
+    "language": "en-AU",
+    "title": "Pilot findings",
+    "contents": [
+      {
+        "type": "multi_column",
+        "first": {
+          "points": 206
+        },
+        "gutter": {
+          "points": 16
+        },
+        "second": {
+          "points": 186
+        },
+        "contents": [
+          {
+            "type": "title",
+            "text": "Pilot findings"
+          },
+          {
+            "type": "paragraph",
+            "text": "The three-week trial tested whether a community shuttle could connect the railway station, the library and the clinic within a single afternoon loop. Drivers logged each boarding stop and departure time. The team used these counts to match service to demand while keeping individual journey information private. The library collected the largest share of afternoon boardings. The clinic accounted for most of the return journeys after four o'clock, particularly on the days when appointments finished close together. Drivers could complete the short route on time when the vehicle left the railway station at the published time. When the connection arrived late, a two-minute hold helped passengers transfer without making the next loop late. The long route served more neighbourhoods, but missed the connection on several afternoons. Most of the delay came from a junction near the station, where a right turn sometimes required two signal cycles. The next trial will keep the short route and test two departures per hour. Staff will measure transfer time, missed boardings and the fraction of loops that need the full hold. The council will compare those outcomes with the existing hourly service before selecting the timetable for summer."
+          }
+        ]
+      }
+    ]
+  }
+}

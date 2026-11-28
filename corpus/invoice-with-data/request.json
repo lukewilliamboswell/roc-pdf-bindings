@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "options": { "profile": "accessible_archive_with_files" },
+  "document": {
+    "language": "en-AU",
+    "title": "Tax invoice HF-2026-0417",
+    "contents": [
+      { "type": "title", "text": "Tax invoice HF-2026-0417" },
+      { "type": "paragraph", "text": "Harbour & Finch Pty Ltd · ABN 00 123 456 789" },
+      { "type": "paragraph", "text": "Bill to Northstar Cooperative Ltd. Issued 14 September 2026." },
+      {
+        "type": "table",
+        "caption": { "caption": "Items supplied under purchase order PO 88213" },
+        "columns": [
+          { "width": { "share": 1 }, "align": "start" },
+          { "width": { "fixed": { "points": 90 } }, "align": "end" },
+          { "width": { "fixed": { "points": 100 } }, "align": "end" }
+        ],
+        "header_rows": [
+          { "cells": [
+            { "type": "header", "scope": "column", "inlines": [{ "type": "text", "text": "Item" }] },
+            { "type": "header", "scope": "column", "inlines": [{ "type": "text", "text": "Quantity" }] },
+            { "type": "header", "scope": "column", "inlines": [{ "type": "text", "text": "Amount (AUD)" }] }
+          ] }
+        ],
+        "body_rows": [
+          { "cells": [
+            { "type": "header", "scope": "row", "inlines": [{ "type": "text", "text": "Standing desk frame" }] },
+            { "type": "data", "inlines": [{ "type": "text", "text": "4 × 689.00" }] },
+            { "type": "data", "inlines": [{ "type": "text", "text": "2,756.00" }] }
+          ] },
+          { "cells": [
+            { "type": "header", "scope": "row", "inlines": [{ "type": "text", "text": "Metropolitan delivery" }] },
+            { "type": "data", "inlines": [{ "type": "text", "text": "1 × 180.00" }] },
+            { "type": "data", "inlines": [{ "type": "text", "text": "180.00" }] }
+          ] }
+        ],
+        "footer_rows": [
+          { "cells": [
+            { "type": "header", "scope": "row", "layout": { "column_span": 2 }, "inlines": [{ "type": "text", "text": "Subtotal" }] },
+            { "type": "data", "inlines": [{ "type": "text", "text": "2,936.00" }] }
+          ] },
+          { "cells": [
+            { "type": "header", "scope": "row", "layout": { "column_span": 2 }, "inlines": [{ "type": "text", "text": "GST (10%)" }] },
+            { "type": "data", "inlines": [{ "type": "text", "text": "293.60" }] }
+          ] },
+          { "cells": [
+            { "type": "header", "scope": "row", "layout": { "column_span": 2 }, "inlines": [{ "type": "text", "text": "Total due (AUD)" }] },
+            { "type": "data", "inlines": [{ "type": "text", "text": "3,229.60" }] }
+          ] }
+        ]
+      },
+      { "type": "heading", "level": 1, "text": "Payment" },
+      { "type": "paragraph", "text": "Please pay by 14 October 2026. Bank transfer: BSB 000-000, account 1234 5678, reference HF-2026-0417." }
+    ],
+    "associated_files": [
+      {
+        "bytes": "invoice.xml",
+        "filename": "invoice.xml",
+        "media_type": "application/xml",
+        "modified": "2026-09-14T00:00:00Z",
+        "description": "Supplemental invoice numbers and item totals for importing into accounting software.",
+        "relationship": "data",
+        "necessity": "supplemental"
+      }
+    ]
+  }
+}

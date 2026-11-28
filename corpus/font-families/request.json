@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "options": {
+    "theme": {
+      "family": { "built_in": "sans" },
+      "latin_shaping": "inter_latin",
+      "inline": {
+        "code": { "font": { "family": { "built_in": "mono" } } },
+        "quote": { "font": { "family": { "built_in": "serif" } } }
+      }
+    }
+  },
+  "document": {
+    "title": "Built-in font families",
+    "language": "en-AU",
+    "contents": [
+      { "type": "title", "text": "Built-in font families" },
+      { "type": "paragraph", "text": "Inter body text supports the Command shortcut ⌘K." },
+      { "type": "heading", "level": 2, "text": "Inter Regular shaping specimen" },
+      { "type": "paragraph", "text": "AV" },
+      { "type": "paragraph", "text": "Proposed -> Decided" },
+      { "type": "paragraph", "text": "Proposed → Decided" },
+      { "type": "rich_paragraph", "inlines": [
+        { "type": "strong", "inlines": [{ "type": "text", "text": "Genuine bold. " }] },
+        { "type": "emphasis", "inlines": [{ "type": "text", "text": "Genuine italic. " }] },
+        { "type": "strong", "inlines": [{ "type": "emphasis", "inlines": [{ "type": "text", "text": "Genuine bold italic." }] }] }
+      ] },
+      { "type": "heading", "level": 2, "text": "Explicit serif quotation" },
+      { "type": "rich_paragraph", "inlines": [
+        { "type": "quote", "inlines": [
+          { "type": "text", "text": "Merriweather regular. " },
+          { "type": "strong", "inlines": [{ "type": "text", "text": "Serif bold. " }] },
+          { "type": "emphasis", "inlines": [{ "type": "text", "text": "Serif italic. " }] },
+          { "type": "emphasis", "inlines": [{ "type": "strong", "inlines": [{ "type": "text", "text": "Serif bold italic." }] }] }
+        ] }
+      ] },
+      { "type": "heading", "level": 2, "text": "Code uses its selected family" },
+      { "type": "rich_paragraph", "inlines": [
+        { "type": "code", "text": "Fira Code ⌘K" },
+        { "type": "text", "text": " and " },
+        { "type": "strong", "inlines": [{ "type": "code", "text": "genuine mono bold" }] }
+      ] },
+      { "type": "source_block", "face": { "built_in": { "family": "mono", "style": "regular" } }, "text": "shortcut = \"⌘K\"\nanswer = 42" },
+      { "type": "paragraph", "text": "Unavailable styles and characters reject before PDF bytes. Merriweather has no Command symbol; Fira Code has no genuine italic face." }
+    ]
+  }
+}

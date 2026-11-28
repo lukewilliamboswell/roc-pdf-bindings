@@ -1,8 +1,9 @@
 // The corpus entries the suite renders: every corpus/<name>/ with a
-// request.json, and the files of its resources/ directory. Read with
-// node:fs, which Node, Deno and Bun all provide.
+// request.json, the files of its resources/ directory, and the rp_render
+// limits of its optional limits.json. Read with node:fs, which Node, Deno
+// and Bun all provide.
 
-import { readdir, stat } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 
 export async function corpusManifest(rootUrl) {
   const corpusUrl = new URL("corpus/", rootUrl);
@@ -12,7 +13,9 @@ export async function corpusManifest(rootUrl) {
     if (!(await exists(new URL("request.json", entryUrl)))) continue;
     const resourcesUrl = new URL("resources/", entryUrl);
     const resources = (await exists(resourcesUrl)) ? (await readdir(resourcesUrl)).sort() : [];
-    corpus.push({ name, resources });
+    const limitsUrl = new URL("limits.json", entryUrl);
+    const limits = (await exists(limitsUrl)) ? JSON.parse(await readFile(limitsUrl, "utf8")) : {};
+    corpus.push({ name, resources, limits });
   }
   return { corpus };
 }

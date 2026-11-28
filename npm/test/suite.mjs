@@ -4,7 +4,7 @@
 //
 //   roc      the package (dist/index.js)
 //   env.read(path)   the bytes of a file, by path from the repository root
-//   env.manifest     { corpus: [{ name, resources: [file names] }] }
+//   env.manifest     { corpus: [{ name, resources: [file names], limits: { name: value } }] }
 //   env.testing      the loader's test hook (dist/loader.js `testing`)
 //   env.wasmUrl      a URL init() can load the module from
 //   env.log(line)    progress output
@@ -60,12 +60,12 @@ export async function runSuite(roc, env) {
     const requestText = await text(`corpus/${entry.name}/request.json`);
     const expected = (await text(`corpus/${entry.name}/expected.sha256`)).trim().split(/\s+/)[0];
     await test(`corpus ${entry.name}: renderJson matches native`, async () => {
-      equal(await sha256(await roc.renderJson(requestText, resources)), expected, "sha256");
+      equal(await sha256(await roc.renderJson(requestText, resources, entry.limits)), expected, "sha256");
     });
     await test(`corpus ${entry.name}: render of the parsed document matches native`, async () => {
       const request = JSON.parse(requestText);
       equal(request.schema, 1, "schema");
-      equal(await sha256(await roc.render(request.document, { ...request.options, resources })), expected, "sha256");
+      equal(await sha256(await roc.render(request.document, { ...request.options, ...entry.limits, resources })), expected, "sha256");
     });
   }
 
@@ -95,7 +95,7 @@ export async function runSuite(roc, env) {
   };
   for (const limit of await json("corpus/limits.json")) {
     await test(`limit '${limit.name}'`, async () => {
-      const request = limitRequest(limit.request, skeletonText);
+      const request = limit.request.base === "corpus" ? await text(`corpus/${limit.request.entry}/request.json`) : limitRequest(limit.request, skeletonText);
       const spec = limit.resources ?? { count: 0 };
       const resources = {};
       for (let index = 0; index < spec.count; index++) resources[`r${index}`] = zeroBytes(spec.bytes_each);
@@ -105,6 +105,9 @@ export async function runSuite(roc, env) {
         equal(error.trap, "memory_cap", "trap");
       } else if (limit.expect === "skeleton") {
         equal(await sha256(await rendering), skeletonHash, "sha256");
+      } else if ("pdf" in limit.expect) {
+        const expected = (await text(`corpus/${limit.expect.pdf}/expected.sha256`)).trim().split(/\s+/)[0];
+        equal(await sha256(await rendering), expected, "sha256");
       } else {
         const error = await rejects(rendering, errorClass(roc, limit.expect.error));
         equal(error.error ?? limit.expect.error, limit.expect.error, "error");
@@ -252,7 +255,8 @@ function errorClass(roc, error) {
   return roc.PdfDiagnosticsError;
 }
 
-/** The request of a corpus/limits.json case, as scripts/test.py builds it. */
+/** The request of a corpus/limits.json case, as scripts/test.py builds it
+ * (a `"base": "corpus"` request is the entry's request.json, read above). */
 function limitRequest(spec, skeletonText) {
   if (spec.base === "skeleton") {
     const body = new TextEncoder().encode(skeletonText);

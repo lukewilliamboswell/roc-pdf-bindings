@@ -792,8 +792,9 @@ unpacked).
   which renders the skeleton through `import "roc-pdf"`.
 - `npm/test/suite.mjs` on each runtime (`test/node.mjs` for Node, Deno and
   Bun; `test/browser.mjs` serves the repository and drives headless Chrome
-  through `test/browser.html`): every `corpus/*/` entry through
-  `renderJson` and through `render` of the parsed document, every
+  through `test/browser.html`): every `corpus/*/` entry, under its
+  `limits.json`, through `renderJson` and through `render` of the parsed
+  document, every
   acceptance, rejection and limit case mapped to its error class with its
   feature, path and offset, the skeleton built with the constructors,
   bigint and the wrapper's own validation, instance reuse over 25 renders
@@ -890,7 +891,7 @@ directory on `PYTHONPATH`; `conftest.py` refuses to run against
 `python/src`. The tests compile the module with their own cache in
 `build/python/wasmtime-cache`. They cover:
 
-- every `corpus/*/` entry, from its JSON and from the typed API
+- every `corpus/*/` entry, under its `limits.json`, from its JSON and from the typed API
   (`tests/typed.py` builds the generated values from the request by reading
   their annotations, and `to_json` must reproduce the request exactly), so a
   new corpus entry is tested without a test change;
@@ -1076,17 +1077,19 @@ record the minimized reproducer in `fuzz/known/` and `fuzz/known.json`
 the reproducer into a rejection or corpus case.
 
 `fuzz/known.json` lists the roc-pdf 0.5.0 defects the fuzzer meets, each
-with its reproducer, all confirmed by a native render. Eleven
+with its reproducer, all confirmed by a native render. Fourteen
 authoring mistakes end in `internal` rather than an authoring diagnostic:
 out-of-order path segments (roc-pdf#124), a path of one `move_to`, zero
 body or heading leading, an extreme negative body leading, a zero
-`bullet_indent`, a negative fixed column width, an unbreakable figure
-caption, a zero-height path rectangle, an empty `link`, and a combining
-sequence in a zero-width furniture `reserved_width`. Lengths near the I64
-range crash roc-pdf with an integer overflow (trap kind 3) in two places,
-a template `gap` and a link underline `thickness`; the CI run therefore
-keeps generated lengths within a million points of zero
-(`CI_LENGTH_BOUND`), and a run without `--ci` does not. When a pin update
+`bullet_indent`, a large negative paragraph spacing or page margin, a
+negative fixed column width, a packed image `row_stride` near the U64
+range, an unbreakable figure caption, a zero-height path rectangle, an
+empty `link`, and a combining sequence in a zero-width furniture
+`reserved_width`. Lengths near the I64 range crash roc-pdf with an
+integer overflow (trap kind 3) in three places: a template `gap`, a link
+underline `thickness` and a template backdrop rectangle's height. The CI
+run therefore keeps generated lengths within a million points of zero
+(`CI_LENGTH_BOUND`); a run without `--ci` does not. When a pin update
 fixes one, its reproducer's outcome changes and the run fails until the
 entry is removed.
 

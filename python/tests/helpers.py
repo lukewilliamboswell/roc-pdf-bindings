@@ -39,6 +39,14 @@ def corpus_resources(entry: Path) -> dict[str, bytes]:
     return {path.name: path.read_bytes() for path in sorted(directory.iterdir())} if directory.is_dir() else {}
 
 
+def corpus_limits(entry: Path) -> Any:
+    """The rp_render limits a corpus entry renders under: its limits.json,
+    or every default."""
+    path = entry / "limits.json"
+    limits: Any = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    return limits
+
+
 def load(name: str) -> Any:
     return json.loads((CORPUS / name).read_text(encoding="utf-8"))
 
@@ -52,6 +60,8 @@ def request_bytes(case: dict[str, Any]) -> bytes:
 
 def limit_request(spec: dict[str, Any]) -> bytes:
     """The request of a corpus/limits.json case, as scripts/test.py builds it."""
+    if spec["base"] == "corpus":
+        return (CORPUS / spec["entry"] / "request.json").read_bytes()
     if spec["base"] == "skeleton":
         return (CORPUS / "skeleton" / "request.json").read_bytes() + b" " * spec.get("trailing_spaces", 0)
     title = spec["title"]

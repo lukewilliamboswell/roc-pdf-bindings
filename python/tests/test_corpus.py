@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from helpers import CORPUS, SKELETON_HASH, corpus_entries, corpus_resources, expected_hash, limit_request, load, request_bytes, sha256
+from helpers import CORPUS, SKELETON_HASH, corpus_entries, corpus_limits, corpus_resources, expected_hash, limit_request, load, request_bytes, sha256
 from typed import build
 
 import roc_pdf as pdf
@@ -29,7 +29,7 @@ EXCEPTIONS: dict[str, type[pdf.PdfError]] = {
 
 @pytest.mark.parametrize("entry", ENTRIES, ids=[entry.name for entry in ENTRIES])
 def test_corpus_json(entry: Path) -> None:
-    data = pdf.render_json((entry / "request.json").read_bytes(), resources=corpus_resources(entry))
+    data = pdf.render_json((entry / "request.json").read_bytes(), resources=corpus_resources(entry), **corpus_limits(entry))
     assert sha256(data) == expected_hash(entry)
 
 
@@ -42,7 +42,7 @@ def test_corpus_typed(entry: Path) -> None:
     assert request.to_json() == original
     options = {field.name: getattr(request.options, field.name) for field in dataclasses.fields(pdf.Options) if getattr(request.options, field.name) is not None}
     assert json.loads(pdf.request_json(request.document, **options)) == original
-    assert sha256(pdf.render(request.document, resources=corpus_resources(entry), **options)) == expected_hash(entry)
+    assert sha256(pdf.render(request.document, resources=corpus_resources(entry), **options, **corpus_limits(entry))) == expected_hash(entry)
 
 
 ACCEPTANCES = load("acceptances.json")
@@ -84,8 +84,9 @@ def test_limit(case: dict[str, Any]) -> None:
     limits: pdf.Limits = case.get("limits", {})
     expected = case["expect"]
     request = limit_request(case["request"])
-    if expected == "skeleton":
-        assert sha256(pdf.render_json(request, resources=resources, **limits)) == SKELETON_HASH
+    if expected == "skeleton" or (isinstance(expected, dict) and "pdf" in expected):
+        entry = CORPUS / (expected["pdf"] if isinstance(expected, dict) else "skeleton")
+        assert sha256(pdf.render_json(request, resources=resources, **limits)) == expected_hash(entry)
         return
     with pytest.raises(pdf.PdfError) as raised:
         pdf.render_json(request, resources=resources, **limits)

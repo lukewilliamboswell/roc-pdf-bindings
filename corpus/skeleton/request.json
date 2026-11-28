@@ -7,8 +7,8 @@
     "contents": [
       { "type": "title", "text": "Tax invoice HF-2026-0417" },
       { "type": "rich_paragraph", "inlines": [
-        { "strong": [{ "text": "Harbour & Finch Pty Ltd" }] },
-        { "text": " · ABN 00 123 456 789" }
+        { "type": "strong", "inlines": [{ "type": "text", "text": "Harbour & Finch Pty Ltd" }] },
+        { "type": "text", "text": " · ABN 00 123 456 789" }
       ] },
       { "type": "heading", "level": 1, "text": "Items" },
       {
@@ -21,33 +21,33 @@
         ],
         "header_rows": [
           { "cells": [
-            { "type": "header", "scope": "column", "inlines": [{ "text": "Item" }] },
-            { "type": "header", "scope": "column", "inlines": [{ "text": "Quantity" }] },
-            { "type": "header", "scope": "column", "inlines": [{ "text": "Amount (AUD)" }] }
+            { "type": "header", "scope": "column", "inlines": [{ "type": "text", "text": "Item" }] },
+            { "type": "header", "scope": "column", "inlines": [{ "type": "text", "text": "Quantity" }] },
+            { "type": "header", "scope": "column", "inlines": [{ "type": "text", "text": "Amount (AUD)" }] }
           ] }
         ],
         "body_rows": [
           { "cells": [
-            { "type": "header", "scope": "row", "inlines": [{ "text": "Standing desk frame" }] },
-            { "type": "data", "inlines": [{ "text": "4 × 689.00" }] },
-            { "type": "data", "inlines": [{ "text": "2,756.00" }] }
+            { "type": "header", "scope": "row", "inlines": [{ "type": "text", "text": "Standing desk frame" }] },
+            { "type": "data", "inlines": [{ "type": "text", "text": "4 × 689.00" }] },
+            { "type": "data", "inlines": [{ "type": "text", "text": "2,756.00" }] }
           ] },
           { "cells": [
-            { "type": "header", "scope": "row", "inlines": [{ "text": "Metropolitan delivery" }] },
-            { "type": "data", "inlines": [{ "text": "1 × 180.00" }] },
-            { "type": "data", "inlines": [{ "strong": [{ "text": "180.00" }] }] }
+            { "type": "header", "scope": "row", "inlines": [{ "type": "text", "text": "Metropolitan delivery" }] },
+            { "type": "data", "inlines": [{ "type": "text", "text": "1 × 180.00" }] },
+            { "type": "data", "inlines": [{ "type": "strong", "inlines": [{ "type": "text", "text": "180.00" }] }] }
           ] }
         ],
         "footer_rows": [
           { "cells": [
-            { "type": "header", "scope": "row", "inlines": [{ "text": "Total due (AUD)" }] },
+            { "type": "header", "scope": "row", "inlines": [{ "type": "text", "text": "Total due (AUD)" }] },
             { "type": "data", "inlines": [] },
-            { "type": "data", "inlines": [{ "text": "2,936.00" }] }
+            { "type": "data", "inlines": [{ "type": "text", "text": "2,936.00" }] }
           ] }
         ]
       },
       { "type": "heading", "level": 2, "text": "Payment" },
-      { "type": "rich_paragraph", "inlines": [{ "text": "Please pay by 14 October 2026." }] }
+      { "type": "rich_paragraph", "inlines": [{ "type": "text", "text": "Please pay by 14 October 2026." }] }
     ]
   }
 }

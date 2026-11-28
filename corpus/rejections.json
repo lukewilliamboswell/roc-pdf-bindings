@@ -43,9 +43,16 @@
   },
   {
     "name": "unknown tag",
-    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"t\",\"contents\":[{\"type\":\"rich_paragraph\",\"inlines\":[{\"bold\":[]}]}]}}",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"t\",\"contents\":[{\"type\":\"rich_paragraph\",\"inlines\":[{\"type\":\"bold\",\"inlines\":[]}]}]}}",
     "error": "invalid_request",
     "feature": "wire.unknown_tag",
+    "path": "/document/contents/0/inlines/0/type"
+  },
+  {
+    "name": "an inline is an object with a type",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"t\",\"contents\":[{\"type\":\"rich_paragraph\",\"inlines\":[\"line_break\"]}]}}",
+    "error": "invalid_request",
+    "feature": "wire.wrong_type",
     "path": "/document/contents/0/inlines/0"
   },
   {
@@ -66,17 +73,24 @@
   },
   {
     "name": "package diagnostic",
-    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"t\",\"contents\":[{\"type\":\"table\",\"caption\":\"no_caption\",\"columns\":[{\"width\":\"content\",\"align\":\"start\"}],\"body_rows\":[{\"cells\":[{\"type\":\"data\",\"inlines\":[{\"text\":\"x\"}]}]}]}]}}",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"t\",\"contents\":[{\"type\":\"table\",\"caption\":\"no_caption\",\"columns\":[{\"width\":\"content\",\"align\":\"start\"}],\"body_rows\":[{\"cells\":[{\"type\":\"data\",\"inlines\":[{\"type\":\"text\",\"text\":\"x\"}]}]}]}]}}",
     "error": "invalid_document",
     "feature": "table.header_missing",
     "path": "/document/contents/0"
   },
   {
     "name": "package diagnostic in a table cell",
-    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"t\",\"contents\":[{\"type\":\"table\",\"caption\":\"no_caption\",\"columns\":[{\"width\":{\"fixed\":{\"points\":10}},\"align\":\"start\"}],\"header_rows\":[{\"cells\":[{\"type\":\"header\",\"scope\":\"column\",\"inlines\":[{\"text\":\"h\"}]}]}],\"body_rows\":[{\"cells\":[{\"type\":\"data\",\"inlines\":[{\"text\":\"Unbreakablewordthatisverylong\"}]}]}]}]}}",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"t\",\"contents\":[{\"type\":\"table\",\"caption\":\"no_caption\",\"columns\":[{\"width\":{\"fixed\":{\"points\":10}},\"align\":\"start\"}],\"header_rows\":[{\"cells\":[{\"type\":\"header\",\"scope\":\"column\",\"inlines\":[{\"type\":\"text\",\"text\":\"h\"}]}]}],\"body_rows\":[{\"cells\":[{\"type\":\"data\",\"inlines\":[{\"type\":\"text\",\"text\":\"Unbreakablewordthatisverylong\"}]}]}]}]}}",
     "error": "invalid_document",
     "feature": "layout.unbreakable_token",
     "path": "/document/contents/0/body_rows/0/cells/0"
+  },
+  {
+    "name": "package diagnostic in a nested inline",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"t\",\"contents\":[{\"type\":\"rich_paragraph\",\"inlines\":[{\"type\":\"text\",\"text\":\"Lead \"},{\"type\":\"strong\",\"inlines\":[{\"type\":\"text\",\"text\":\"a\"},{\"type\":\"emphasis\",\"inlines\":[]}]}]}]}}",
+    "error": "invalid_document",
+    "feature": "semantics.inline_empty",
+    "path": "/document/contents/0/inlines/1/inlines/1"
   },
   {
     "name": "missing resource",
@@ -100,10 +114,10 @@
     "path": "/document/contents/0/contents"
   },
   {
-    "name": "page_break placeholder",
-    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"t\",\"contents\":[{\"type\":\"paragraph\",\"text\":\"a\"},{\"type\":\"page_break\",\"page_break\":false},{\"type\":\"paragraph\",\"text\":\"b\"}]}}",
+    "name": "page_break carries no fields",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"t\",\"contents\":[{\"type\":\"paragraph\",\"text\":\"a\"},{\"type\":\"page_break\",\"page_break\":true},{\"type\":\"paragraph\",\"text\":\"b\"}]}}",
     "error": "invalid_request",
-    "feature": "wire.page_break_placeholder",
+    "feature": "wire.unknown_field",
     "path": "/document/contents/1/page_break"
   },
   {

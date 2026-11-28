@@ -207,6 +207,9 @@ WireDecode := [].{
 	inline_style : JsonValue, Str -> Try(Wire.InlineStyle, Decode.Error)
 	inline_style = decode_inline_style
 
+	inline_text : JsonValue, Str -> Try(Wire.InlineText, Decode.Error)
+	inline_text = decode_inline_text
+
 	international_text : JsonValue, Str -> Try(Wire.InternationalText, Decode.Error)
 	international_text = decode_international_text
 
@@ -656,9 +659,8 @@ decode_block = |value, path| {
 			Ok(NumberedList({ items: f_items, start: f_start, style: f_style }))
 		}
 		"page_break" => {
-			Decode.only(members, path, ["page_break", "type"])?
-			f_page_break = Decode.required(members, path, "page_break", Decode.bool)?
-			Ok(PageBreak({ page_break: f_page_break }))
+			Decode.only(members, path, ["type"])?
+			Ok(PageBreak)
 		}
 		"page_scope" => {
 			Decode.only(members, path, ["contents", "page_templates", "running_label", "type"])?
@@ -1462,15 +1464,15 @@ decode_image_source = |value, path| {
 decode_in_language : JsonValue, Str -> Try(Wire.InLanguage, Decode.Error)
 decode_in_language = |value, path| {
 	members = Decode.members(value, path)?
-	Decode.only(members, path, ["contents", "tag"])?
+	Decode.only(members, path, ["inlines", "tag"])?
 	decode_in_language_fields(members, path)
 }
 
 decode_in_language_fields : List(Decode.Member), Str -> Try(Wire.InLanguage, Decode.Error)
 decode_in_language_fields = |members, path| {
-	f_contents = Decode.required(members, path, "contents", |v1, p1| Decode.list(v1, p1, decode_inline))?
+	f_inlines = Decode.required(members, path, "inlines", |v1, p1| Decode.list(v1, p1, decode_inline))?
 	f_tag = Decode.required(members, path, "tag", Decode.str)?
-	Ok({ contents: f_contents, tag: f_tag })
+	Ok({ inlines: f_inlines, tag: f_tag })
 }
 
 decode_index_entry : JsonValue, Str -> Try(Wire.IndexEntry, Decode.Error)
@@ -1488,47 +1490,94 @@ decode_index_entry_fields = |members, path| {
 }
 
 decode_inline : JsonValue, Str -> Try(Wire.Inline, Decode.Error)
-decode_inline = |value, path| match Decode.keyed(value, path)? {
-	Keyed("citation", payload) => Ok(Citation(decode_citation(payload, Decode.child(path, "citation"))?))
-	Bare("citation") => Err(Decode.wrong_type(path, "an object with the single key \"citation\""))
-	Keyed("code", payload) => Ok(Code(Decode.str(payload, Decode.child(path, "code"))?))
-	Bare("code") => Err(Decode.wrong_type(path, "an object with the single key \"code\""))
-	Keyed("emphasis", payload) => Ok(Emphasis(Decode.list(payload, Decode.child(path, "emphasis"), decode_inline)?))
-	Bare("emphasis") => Err(Decode.wrong_type(path, "an object with the single key \"emphasis\""))
-	Keyed("expansion", payload) => Ok(Expansion(decode_expansion(payload, Decode.child(path, "expansion"))?))
-	Bare("expansion") => Err(Decode.wrong_type(path, "an object with the single key \"expansion\""))
-	Keyed("flow_page_reference", payload) => Ok(FlowPageReference(decode_flow_page_reference(payload, Decode.child(path, "flow_page_reference"))?))
-	Bare("flow_page_reference") => Err(Decode.wrong_type(path, "an object with the single key \"flow_page_reference\""))
-	Keyed("footnote_marker", payload) => Ok(FootnoteMarker(decode_footnote_marker(payload, Decode.child(path, "footnote_marker"))?))
-	Bare("footnote_marker") => Err(Decode.wrong_type(path, "an object with the single key \"footnote_marker\""))
-	Keyed("in_language", payload) => Ok(InLanguage(decode_in_language(payload, Decode.child(path, "in_language"))?))
-	Bare("in_language") => Err(Decode.wrong_type(path, "an object with the single key \"in_language\""))
-	Keyed("inline_internal_link", payload) => Ok(InlineInternalLink(decode_inline_internal_link(payload, Decode.child(path, "inline_internal_link"))?))
-	Bare("inline_internal_link") => Err(Decode.wrong_type(path, "an object with the single key \"inline_internal_link\""))
-	Keyed("inline_link", payload) => Ok(InlineLink(decode_inline_link(payload, Decode.child(path, "inline_link"))?))
-	Bare("inline_link") => Err(Decode.wrong_type(path, "an object with the single key \"inline_link\""))
-	Bare("line_break") => Ok(LineBreak)
-	Keyed("line_break", _) => Err(Decode.wrong_type(path, "the string \"line_break\""))
-	Bare("page_label") => Ok(PageLabel)
-	Keyed("page_label", _) => Err(Decode.wrong_type(path, "the string \"page_label\""))
-	Keyed("page_number", payload) => Ok(PageNumber(decode_number_style(payload, Decode.child(path, "page_number"))?))
-	Bare("page_number") => Err(Decode.wrong_type(path, "an object with the single key \"page_number\""))
-	Keyed("page_reference", payload) => Ok(PageReference(decode_page_reference(payload, Decode.child(path, "page_reference"))?))
-	Bare("page_reference") => Err(Decode.wrong_type(path, "an object with the single key \"page_reference\""))
-	Keyed("quote", payload) => Ok(Quote(Decode.list(payload, Decode.child(path, "quote"), decode_inline)?))
-	Bare("quote") => Err(Decode.wrong_type(path, "an object with the single key \"quote\""))
-	Keyed("reserved_width", payload) => Ok(ReservedWidth(decode_reserved_width(payload, Decode.child(path, "reserved_width"))?))
-	Bare("reserved_width") => Err(Decode.wrong_type(path, "an object with the single key \"reserved_width\""))
-	Bare("running_label") => Ok(RunningLabel)
-	Keyed("running_label", _) => Err(Decode.wrong_type(path, "the string \"running_label\""))
-	Keyed("strong", payload) => Ok(Strong(Decode.list(payload, Decode.child(path, "strong"), decode_inline)?))
-	Bare("strong") => Err(Decode.wrong_type(path, "an object with the single key \"strong\""))
-	Keyed("text", payload) => Ok(Text(Decode.str(payload, Decode.child(path, "text"))?))
-	Bare("text") => Err(Decode.wrong_type(path, "an object with the single key \"text\""))
-	Keyed("total_pages", payload) => Ok(TotalPages(decode_number_style(payload, Decode.child(path, "total_pages"))?))
-	Bare("total_pages") => Err(Decode.wrong_type(path, "an object with the single key \"total_pages\""))
-	Bare(other) => Err(Decode.unknown_tag(path, other))
-	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
+decode_inline = |value, path| {
+	members = Decode.members(value, path)?
+	tag = Decode.type_name(members, path)?
+	match tag {
+		"citation" => {
+			Decode.only(members, path, ["target", "text", "type"])?
+			Ok(Citation(decode_citation_fields(members, path)?))
+		}
+		"code" => {
+			Decode.only(members, path, ["text", "type"])?
+			f_text = Decode.required(members, path, "text", Decode.str)?
+			Ok(Code({ text: f_text }))
+		}
+		"emphasis" => {
+			Decode.only(members, path, ["inlines", "type"])?
+			f_inlines = Decode.required(members, path, "inlines", |v1, p1| Decode.list(v1, p1, decode_inline))?
+			Ok(Emphasis({ inlines: f_inlines }))
+		}
+		"expansion" => {
+			Decode.only(members, path, ["expanded", "text", "type"])?
+			Ok(Expansion(decode_expansion_fields(members, path)?))
+		}
+		"flow_page_reference" => {
+			Decode.only(members, path, ["destination", "numbering", "type"])?
+			Ok(FlowPageReference(decode_flow_page_reference_fields(members, path)?))
+		}
+		"footnote_marker" => {
+			Decode.only(members, path, ["id", "text", "type"])?
+			Ok(FootnoteMarker(decode_footnote_marker_fields(members, path)?))
+		}
+		"in_language" => {
+			Decode.only(members, path, ["inlines", "tag", "type"])?
+			Ok(InLanguage(decode_in_language_fields(members, path)?))
+		}
+		"inline_internal_link" => {
+			Decode.only(members, path, ["destination", "inlines", "type"])?
+			Ok(InlineInternalLink(decode_inline_internal_link_fields(members, path)?))
+		}
+		"inline_link" => {
+			Decode.only(members, path, ["inlines", "type", "uri"])?
+			Ok(InlineLink(decode_inline_link_fields(members, path)?))
+		}
+		"line_break" => {
+			Decode.only(members, path, ["type"])?
+			Ok(LineBreak)
+		}
+		"page_label" => {
+			Decode.only(members, path, ["type"])?
+			Ok(PageLabel)
+		}
+		"page_number" => {
+			Decode.only(members, path, ["style", "type"])?
+			f_style = Decode.required(members, path, "style", decode_number_style)?
+			Ok(PageNumber({ style: f_style }))
+		}
+		"page_reference" => {
+			Decode.only(members, path, ["align", "destination", "numbering", "type", "width"])?
+			Ok(PageReference(decode_page_reference_fields(members, path)?))
+		}
+		"quote" => {
+			Decode.only(members, path, ["inlines", "type"])?
+			f_inlines = Decode.required(members, path, "inlines", |v1, p1| Decode.list(v1, p1, decode_inline))?
+			Ok(Quote({ inlines: f_inlines }))
+		}
+		"reserved_width" => {
+			Decode.only(members, path, ["align", "inlines", "type", "width"])?
+			Ok(ReservedWidth(decode_reserved_width_fields(members, path)?))
+		}
+		"running_label" => {
+			Decode.only(members, path, ["type"])?
+			Ok(RunningLabel)
+		}
+		"strong" => {
+			Decode.only(members, path, ["inlines", "type"])?
+			f_inlines = Decode.required(members, path, "inlines", |v1, p1| Decode.list(v1, p1, decode_inline))?
+			Ok(Strong({ inlines: f_inlines }))
+		}
+		"text" => {
+			Decode.only(members, path, ["text", "type"])?
+			Ok(Text(decode_inline_text_fields(members, path)?))
+		}
+		"total_pages" => {
+			Decode.only(members, path, ["style", "type"])?
+			f_style = Decode.required(members, path, "style", decode_number_style)?
+			Ok(TotalPages({ style: f_style }))
+		}
+		_ => Err(Decode.unknown_tag(Decode.child(path, "type"), tag))
+	}
 }
 
 decode_inline_color : JsonValue, Str -> Try(Wire.InlineColor, Decode.Error)
@@ -1556,29 +1605,29 @@ decode_inline_font = |value, path| match Decode.keyed(value, path)? {
 decode_inline_internal_link : JsonValue, Str -> Try(Wire.InlineInternalLink, Decode.Error)
 decode_inline_internal_link = |value, path| {
 	members = Decode.members(value, path)?
-	Decode.only(members, path, ["contents", "destination"])?
+	Decode.only(members, path, ["destination", "inlines"])?
 	decode_inline_internal_link_fields(members, path)
 }
 
 decode_inline_internal_link_fields : List(Decode.Member), Str -> Try(Wire.InlineInternalLink, Decode.Error)
 decode_inline_internal_link_fields = |members, path| {
-	f_contents = Decode.required(members, path, "contents", |v1, p1| Decode.list(v1, p1, decode_inline))?
 	f_destination = Decode.required(members, path, "destination", Decode.str)?
-	Ok({ contents: f_contents, destination: f_destination })
+	f_inlines = Decode.required(members, path, "inlines", |v1, p1| Decode.list(v1, p1, decode_inline))?
+	Ok({ destination: f_destination, inlines: f_inlines })
 }
 
 decode_inline_link : JsonValue, Str -> Try(Wire.InlineLink, Decode.Error)
 decode_inline_link = |value, path| {
 	members = Decode.members(value, path)?
-	Decode.only(members, path, ["contents", "uri"])?
+	Decode.only(members, path, ["inlines", "uri"])?
 	decode_inline_link_fields(members, path)
 }
 
 decode_inline_link_fields : List(Decode.Member), Str -> Try(Wire.InlineLink, Decode.Error)
 decode_inline_link_fields = |members, path| {
-	f_contents = Decode.required(members, path, "contents", |v1, p1| Decode.list(v1, p1, decode_inline))?
+	f_inlines = Decode.required(members, path, "inlines", |v1, p1| Decode.list(v1, p1, decode_inline))?
 	f_uri = Decode.required(members, path, "uri", Decode.str)?
-	Ok({ contents: f_contents, uri: f_uri })
+	Ok({ inlines: f_inlines, uri: f_uri })
 }
 
 decode_inline_role : JsonValue, Str -> Try(Wire.InlineRole, Decode.Error)
@@ -1633,6 +1682,19 @@ decode_inline_style_fields = |members, path| {
 	f_font = Decode.optional(members, path, "font", decode_inline_font)?
 	f_scale = Decode.optional(members, path, "scale", decode_inline_scale)?
 	Ok({ color: f_color, font: f_font, scale: f_scale })
+}
+
+decode_inline_text : JsonValue, Str -> Try(Wire.InlineText, Decode.Error)
+decode_inline_text = |value, path| {
+	members = Decode.members(value, path)?
+	Decode.only(members, path, ["text"])?
+	decode_inline_text_fields(members, path)
+}
+
+decode_inline_text_fields : List(Decode.Member), Str -> Try(Wire.InlineText, Decode.Error)
+decode_inline_text_fields = |members, path| {
+	f_text = Decode.required(members, path, "text", Decode.str)?
+	Ok({ text: f_text })
 }
 
 decode_international_text : JsonValue, Str -> Try(Wire.InternationalText, Decode.Error)
@@ -2096,16 +2158,16 @@ decode_request_fields = |members, path| {
 decode_reserved_width : JsonValue, Str -> Try(Wire.ReservedWidth, Decode.Error)
 decode_reserved_width = |value, path| {
 	members = Decode.members(value, path)?
-	Decode.only(members, path, ["align", "contents", "width"])?
+	Decode.only(members, path, ["align", "inlines", "width"])?
 	decode_reserved_width_fields(members, path)
 }
 
 decode_reserved_width_fields : List(Decode.Member), Str -> Try(Wire.ReservedWidth, Decode.Error)
 decode_reserved_width_fields = |members, path| {
 	f_align = Decode.required(members, path, "align", decode_align)?
-	f_contents = Decode.required(members, path, "contents", |v1, p1| Decode.list(v1, p1, decode_inline))?
+	f_inlines = Decode.required(members, path, "inlines", |v1, p1| Decode.list(v1, p1, decode_inline))?
 	f_width = Decode.required(members, path, "width", decode_length)?
-	Ok({ align: f_align, contents: f_contents, width: f_width })
+	Ok({ align: f_align, inlines: f_inlines, width: f_width })
 }
 
 decode_response : JsonValue, Str -> Try(Wire.Response, Decode.Error)

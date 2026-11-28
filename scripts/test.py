@@ -74,13 +74,12 @@ SCHEMA_VERDICTS = {
     "wire.unreferenced_resource": "accepts",
     "wire.missing_resource": "accepts",
     # Checked by ToDocument.roc against the resource table and options.fonts,
-    # or a placeholder value the schema types only as its JSON type.
+    # or a count the schema does not express.
     "wire.duplicate_resource": "accepts",
     "wire.unknown_face": "accepts",
     "wire.duplicate_font_name": "accepts",
     "wire.font_policy": "accepts",
     "wire.keep_with_next_contents": "accepts",
-    "wire.page_break_placeholder": "accepts",
     # The module accepts one schema version; the schema types `schema` as U32.
     "wire.unsupported_schema": "unchecked",
     "wire.invalid_json": "unchecked",

@@ -21,9 +21,8 @@ import Decode
 ##
 ## The mapping fails, with a JSON Pointer path, only where the wire names
 ## something the request must supply: a resource key, a registered font face,
-## or one of the two placeholder shapes the wire format still carries
-## (`page_break` and `keep_with_next`). Font registration and policy errors
-## from the package are reported at the font they concern.
+## or the one block `keep_with_next.contents` must hold. Font registration
+## and policy errors from the package are reported at the font they concern.
 ToDocument := [].{
 	## The document and options of a decoded request. Resources must be
 	## unique by name and each must be referenced by the request.
@@ -1016,12 +1015,7 @@ block = |wire, context, path| {
 			d = {}
 			Ok(Pdf.numbered_list({ start: pick(start, d.start), style: pick_map(style, d.style, number_style) }, list_items(items, context, Decode.child(path, "items"))?))
 		}
-		PageBreak({ page_break }) =>
-			if page_break {
-				Ok(Pdf.page_break)
-			} else {
-				Err(rejection(InvalidRequest, "wire.page_break_placeholder", Decode.child(path, "page_break"), "page_break must be true"))
-			}
+		PageBreak => Ok(Pdf.page_break)
 		PageScope(props) => {
 			d : Pdf.PageScopeProps
 			d = {}
@@ -1186,8 +1180,8 @@ source_block = |wire, faces, path| {
 inline : Wire.Inline -> Pdf.Inline
 inline = |wire| match wire {
 	Citation({ target, text }) => Pdf.citation({ target, text })
-	Code(text) => Pdf.code(text)
-	Emphasis(contents) => Pdf.emphasis(contents.map(inline))
+	Code({ text }) => Pdf.code(text)
+	Emphasis({ inlines }) => Pdf.emphasis(inlines.map(inline))
 	Expansion({ expanded, text }) => Pdf.expansion({ expanded, text })
 	FlowPageReference({ destination, numbering }) => {
 		d : Pdf.FlowPageReferenceProps
@@ -1195,19 +1189,19 @@ inline = |wire| match wire {
 		Pdf.flow_page_reference({ destination, numbering: pick_map(numbering, d.numbering, page_reference_numbering) })
 	}
 	FootnoteMarker({ id, text }) => Pdf.footnote_marker({ id, text })
-	InLanguage({ contents, tag }) => Pdf.in_language(tag, contents.map(inline))
-	InlineInternalLink({ contents, destination }) => Pdf.inline_internal_link(contents.map(inline), destination)
-	InlineLink({ contents, uri }) => Pdf.inline_link(contents.map(inline), uri)
+	InLanguage({ inlines, tag }) => Pdf.in_language(tag, inlines.map(inline))
+	InlineInternalLink({ destination, inlines }) => Pdf.inline_internal_link(inlines.map(inline), destination)
+	InlineLink({ inlines, uri }) => Pdf.inline_link(inlines.map(inline), uri)
 	LineBreak => Pdf.line_break
 	PageLabel => Pdf.page_label
-	PageNumber(style) => Pdf.page_number(number_style(style))
+	PageNumber({ style }) => Pdf.page_number(number_style(style))
 	PageReference(props) => Pdf.page_reference(page_reference(props))
-	Quote(contents) => Pdf.quote(contents.map(inline))
-	ReservedWidth({ align: alignment, contents, width }) => Pdf.reserved_width({ align: align(alignment), contents: contents.map(inline), width: length(width) })
+	Quote({ inlines }) => Pdf.quote(inlines.map(inline))
+	ReservedWidth({ align: alignment, inlines, width }) => Pdf.reserved_width({ align: align(alignment), contents: inlines.map(inline), width: length(width) })
 	RunningLabel => Pdf.running_label
-	Strong(contents) => Pdf.strong(contents.map(inline))
-	Text(text) => Pdf.text(text)
-	TotalPages(style) => Pdf.total_pages(number_style(style))
+	Strong({ inlines }) => Pdf.strong(inlines.map(inline))
+	Text({ text }) => Pdf.text(text)
+	TotalPages({ style }) => Pdf.total_pages(number_style(style))
 }
 
 page_reference_numbering : Wire.PageReferenceNumbering -> Pdf.PageReferenceNumbering
@@ -1434,7 +1428,7 @@ keys_block = |keys, wire| match wire {
 		}
 		keys_blocks(with_templates, contents)
 	}
-	Bibliography(_) | Bullets(_) | ContentsEntry(_) | DestinationHeading(_) | DestinationParagraph(_) | FootnoteDefinition(_) | GeneratedContents(_) | Heading(_) | Index(_) | InternalLink(_) | Link(_) | PageBreak(_) | Paragraph(_) | RichParagraph(_) | SourceBlock(_) | Spacer(_) | Table(_) | Title(_) => keys
+	Bibliography(_) | Bullets(_) | ContentsEntry(_) | DestinationHeading(_) | DestinationParagraph(_) | FootnoteDefinition(_) | GeneratedContents(_) | Heading(_) | Index(_) | InternalLink(_) | Link(_) | PageBreak | Paragraph(_) | RichParagraph(_) | SourceBlock(_) | Spacer(_) | Table(_) | Title(_) => keys
 }
 
 keys_items : List(Str), List(Wire.ListItem) -> List(Str)
@@ -1579,10 +1573,10 @@ box : Scene.Drawing
 box = Scene.Drawing.empty.rectangle({ bounds: Layout.rect({ x: 0, y: 0, width: 40, height: 20 }), color: Color.srgb8({ blue: 0, green: 0, red: 0 }) })
 
 text_cell : Str -> Wire.Cell
-text_cell = |text| Data({ inlines: [Text(text)], layout: Unset })
+text_cell = |text| Data({ inlines: [Text({ text: text })], layout: Unset })
 
 column_header : Str -> Wire.Cell
-column_header = |text| Header({ inlines: [Text(text)], layout: Unset, scope: Column })
+column_header = |text| Header({ inlines: [Text({ text: text })], layout: Unset, scope: Column })
 
 small_table : List(Wire.Cell) -> Wire.Table
 small_table = |cells| {
@@ -1671,7 +1665,7 @@ no_region = { backdrop: Unset, center: Unset, end: Unset, height: pt(24), slot_i
 # Request, resources and lookups
 
 expect {
-	wire = { document: { ..no_document, contents: [RichParagraph({ inlines: [Strong([Text("a")]), Text(" b")] })] }, options: { ..no_options, profile: Set(Standard) }, schema: 1 }
+	wire = { document: { ..no_document, contents: [RichParagraph({ inlines: [Strong({ inlines: [Text({ text: "a" })] }), Text({ text: " b" })] })] }, options: { ..no_options, profile: Set(Standard) }, schema: 1 }
 	match ToDocument.request(wire, []) {
 		Ok(mapped) => same_pdf(mapped.document, flow([Pdf.rich_paragraph([Pdf.strong([Pdf.text("a")]), Pdf.text(" b")])]), mapped.options)
 		Err(_) => False
@@ -1879,8 +1873,8 @@ expect failure(associated_file({ bytes: "absent", description: "d", filename: "f
 expect outline_entry({ depth: 1, destination: "d", open: False, title: "T" }) == { depth: 1, destination: "d", open: False, title: "T" }
 expect page_label_range({ prefix: "", start_number: 3, start_page: 2, style: LettersUpper }) == { prefix: "", start_number: 3, start_page: 2, style: LettersUpper }
 expect {
-	footer = { ..no_region, center: Set([FurnitureText({ inlines: [Text("Page "), PageNumber(Decimal), Text(" of "), TotalPages(Decimal)] })]) }
-	header = { ..no_region, height: pt(60), backdrop: Set(box_drawing), end: Set([FurnitureImage({ drawing: box_drawing }), FurnitureText({ inlines: [ReservedWidth({ align: End, contents: [PageLabel], width: pt(40) })] })]), slot_inset: Set(pt(2)) }
+	footer = { ..no_region, center: Set([FurnitureText({ inlines: [Text({ text: "Page " }), PageNumber({ style: Decimal }), Text({ text: " of " }), TotalPages({ style: Decimal })] })]) }
+	header = { ..no_region, height: pt(60), backdrop: Set(box_drawing), end: Set([FurnitureImage({ drawing: box_drawing }), FurnitureText({ inlines: [ReservedWidth({ align: End, inlines: [PageLabel], width: pt(40) })] })]), slot_inset: Set(pt(2)) }
 	wire = { continuation: { footer: Set(footer), gap: Set(pt(6)), header: Unset }, first: { footer: Set(footer), gap: Unset, header: Set(header), lead: Set({ contents: [Paragraph({ text: "Lead" })], height: pt(30) }) } }
 	direct_footer = Pdf.region({ center: [Pdf.furniture_text([Pdf.text("Page "), Pdf.page_number(Decimal), Pdf.text(" of "), Pdf.total_pages(Decimal)])], height: 24 })
 	direct_header = Pdf.region({ backdrop: Backdrop(box), end: [Pdf.furniture_image(box), Pdf.furniture_text([Pdf.reserved_width({ align: End, contents: [Pdf.page_label], width: 40 })])], height: 60, slot_inset: 2 })
@@ -1900,12 +1894,12 @@ expect first_page_template({ footer: Unset, gap: Unset, header: Unset, lead: Uns
 expect page_template({ footer: Set(no_region), gap: Unset, header: Unset }, test_context, "/p").is_ok()
 expect optional_region(Unset, Pdf.no_region, test_context, "/r").is_ok()
 expect failure(region({ ..no_region, start: Set([FurnitureImage({ drawing: { commands: [Image({ image: JpegSrgb({ bytes: "absent", orientation: RequireDisplayReady }), placement: wire_rect(0, 0, 1, 1) })] } })]) }, test_context, "/r")) == Failure("wire.missing_resource", "/r/start/0/drawing/commands/0/image/bytes")
-expect value(furniture_list([FurnitureText({ inlines: [Text("x")] }), FurnitureImage({ drawing: box_drawing })], test_context, "/f").map_ok(|items| items.len())) == Value(2)
+expect value(furniture_list([FurnitureText({ inlines: [Text({ text: "x" })] }), FurnitureImage({ drawing: box_drawing })], test_context, "/f").map_ok(|items| items.len())) == Value(2)
 
 # Blocks
 
 expect renders_as(blocks([Title({ text: "A" }), Paragraph({ text: "B" })], test_context, "/c"), [Pdf.title("A"), Pdf.paragraph("B")])
-expect renders_as(one(AnchoredFigure({ alt: "Box", anchor: [Text("See:")], caption: "Figure 1", drawing: box_drawing })), [Pdf.anchored_figure([Pdf.text("See:")], { alt: "Box", caption: "Figure 1", drawing: box })])
+expect renders_as(one(AnchoredFigure({ alt: "Box", anchor: [Text({ text: "See:" })], caption: "Figure 1", drawing: box_drawing })), [Pdf.anchored_figure([Pdf.text("See:")], { alt: "Box", caption: "Figure 1", drawing: box })])
 expect renders_as(one(Bibliography({ entries: [{ target: "smith", text: "Smith 2020" }] })), [Pdf.bibliography([{ target: "smith", text: "Smith 2020" }])])
 expect renders_as(one(BulletList({ items: [{ contents: [Paragraph({ text: "a" })] }] })), [Pdf.bullet_list([Pdf.list_item([Pdf.paragraph("a")])])])
 expect renders_as(one(Bullets({ items: ["a", "b"] })), [Pdf.bullets(["a", "b"])])
@@ -1914,7 +1908,7 @@ expect renders_as(
 	[Pdf.callout({ contents: [Pdf.paragraph("Note")], fragmentation: Unsplittable, name: "Note", padding: 6, panel: { border: NoBorder, fill: Fill(Color.srgb8({ blue: 0, green: 0, red: 0 })) } })],
 )
 expect renders_as(
-	blocks([ContentsEntry({ gap: Unset, indent: Set(pt(4)), leader: Set(Dots), reference: { align: Unset, destination: "intro", numbering: Unset, width: pt(36) }, title: [Text("Intro")] }), DestinationHeading({ level: 1, name: "intro", text: "Intro" })], test_context, "/c"),
+	blocks([ContentsEntry({ gap: Unset, indent: Set(pt(4)), leader: Set(Dots), reference: { align: Unset, destination: "intro", numbering: Unset, width: pt(36) }, title: [Text({ text: "Intro" })] }), DestinationHeading({ level: 1, name: "intro", text: "Intro" })], test_context, "/c"),
 	[Pdf.contents_entry({ indent: 4, leader: Dots, reference: { destination: "intro", width: 36 }, title: [Pdf.text("Intro")] }), Pdf.destination_heading({ level: 1, name: "intro", text: "Intro" })],
 )
 expect renders_as(
@@ -1925,7 +1919,7 @@ expect renders_as(one(DestinationParagraph({ name: "p", text: "Para" })), [Pdf.d
 expect renders_as(one(Division({ contents: [Paragraph({ text: "a" })] })), [Pdf.division([Pdf.paragraph("a")])])
 expect renders_as(one(Figure({ alt: "Box", caption: Caption("Fig"), drawing: box_drawing, fit: Set(ScaleToFit({ minimum_percent: 50 })) })), [Pdf.figure({ alt: "Box", caption: Pdf.caption("Fig"), drawing: box, fit: ScaleToFit({ minimum_percent: 50 }) })])
 expect renders_as(
-	blocks([RichParagraph({ inlines: [Text("Claim "), FootnoteMarker({ id: "n1", text: "[1]" })] }), FootnoteDefinition({ body: "Source.", id: "n1", label: "[1]" })], test_context, "/c"),
+	blocks([RichParagraph({ inlines: [Text({ text: "Claim " }), FootnoteMarker({ id: "n1", text: "[1]" })] }), FootnoteDefinition({ body: "Source.", id: "n1", label: "[1]" })], test_context, "/c"),
 	[Pdf.rich_paragraph([Pdf.text("Claim "), Pdf.footnote_marker({ id: "n1", text: "[1]" })]), Pdf.footnote_definition({ body: "Source.", id: "n1", label: "[1]" })],
 )
 expect renders_as(
@@ -1950,8 +1944,7 @@ expect failure(one(KeepWithNext({ contents: [], keep: Preferred }))) == Failure(
 expect renders_as(one(Link({ text: "Site", uri: "https://example.org" })), [Pdf.link({ text: "Site", uri: "https://example.org" })])
 expect renders_as(one(MultiColumn({ contents: [Paragraph({ text: "a" })], first: pt(200), gutter: pt(20), second: pt(200) })), [Pdf.multi_column({ contents: [Pdf.paragraph("a")], first: 200, gutter: 20, second: 200 })])
 expect renders_as(one(NumberedList({ items: [{ contents: [Paragraph({ text: "a" })] }], start: Set(3), style: Set(LowerRoman) })), [Pdf.numbered_list({ start: 3, style: LowerRoman }, [Pdf.list_item([Pdf.paragraph("a")])])])
-expect renders_as(blocks([Paragraph({ text: "a" }), PageBreak({ page_break: True }), Paragraph({ text: "b" })], test_context, "/c"), [Pdf.paragraph("a"), Pdf.page_break, Pdf.paragraph("b")])
-expect failure(one(PageBreak({ page_break: False }))) == Failure("wire.page_break_placeholder", "/b/page_break")
+expect renders_as(blocks([Paragraph({ text: "a" }), PageBreak, Paragraph({ text: "b" })], test_context, "/c"), [Pdf.paragraph("a"), Pdf.page_break, Pdf.paragraph("b")])
 expect renders_as(
 	one(PageScope({ contents: [Paragraph({ text: "a" })], page_templates: Set({ continuation: { footer: Unset, gap: Set(pt(4)), header: Unset }, opening: { footer: Unset, gap: Unset, header: Unset } }), running_label: Set("Ch 1") })),
 	[Pdf.page_scope({ page_templates: Templates({ continuation: Pdf.page_template({ gap: 4 }), opening: Pdf.page_template({}) }), running_label: Label("Ch 1") }, [Pdf.paragraph("a")])],
@@ -1985,25 +1978,25 @@ expect value(source_block({ background: Unset, color: Unset, face: Unset, foregr
 
 expect {
 	wire = [
-		Text("a "),
-		Emphasis([Text("em")]),
-		Text(" "),
-		Code("x"),
-		Text(" "),
-		Quote([Text("q")]),
+		Text({ text: "a " }),
+		Emphasis({ inlines: [Text({ text: "em" })] }),
+		Text({ text: " " }),
+		Code({ text: "x" }),
+		Text({ text: " " }),
+		Quote({ inlines: [Text({ text: "q" })] }),
 		LineBreak,
-		InLanguage({ contents: [Text("bonjour")], tag: "fr" }),
-		Text(" "),
+		InLanguage({ inlines: [Text({ text: "bonjour" })], tag: "fr" }),
+		Text({ text: " " }),
 		Expansion({ expanded: "Goods and Services Tax", text: "GST" }),
-		Text(" "),
-		InlineLink({ contents: [Text("site")], uri: "https://example.org" }),
-		Text(" "),
-		InlineInternalLink({ contents: [Text("back")], destination: "p" }),
-		Text(" "),
+		Text({ text: " " }),
+		InlineLink({ inlines: [Text({ text: "site" })], uri: "https://example.org" }),
+		Text({ text: " " }),
+		InlineInternalLink({ inlines: [Text({ text: "back" })], destination: "p" }),
+		Text({ text: " " }),
 		Citation({ target: "smith", text: "[S]" }),
-		Text(" "),
+		Text({ text: " " }),
 		PageReference({ align: Unset, destination: "p", numbering: Unset, width: pt(30) }),
-		Text(" "),
+		Text({ text: " " }),
 		FlowPageReference({ destination: "p", numbering: Set(Physical) }),
 	]
 	expected = [
@@ -2033,9 +2026,9 @@ expect {
 		[Pdf.destination_paragraph({ name: "p", text: "Para" }), Pdf.rich_paragraph(expected), Pdf.bibliography([{ target: "smith", text: "Smith 2020" }])],
 	)
 }
-expect renders_as(one(RichParagraph({ inlines: [Strong([Text("s")]), Text(" t")] })), [Pdf.rich_paragraph([inline(Strong([Text("s")])), Pdf.text(" t")])])
+expect renders_as(one(RichParagraph({ inlines: [Strong({ inlines: [Text({ text: "s" })] }), Text({ text: " t" })] })), [Pdf.rich_paragraph([inline(Strong({ inlines: [Text({ text: "s" })] })), Pdf.text(" t")])])
 expect {
-	region_wire = { ..no_region, start: Set([FurnitureText({ inlines: [RunningLabel, Text(" "), PageLabel] })]) }
+	region_wire = { ..no_region, start: Set([FurnitureText({ inlines: [RunningLabel, Text({ text: " " }), PageLabel] })]) }
 	page_wire = { footer: Unset, gap: Unset, header: Set(region_wire) }
 	direct = Pdf.page_template({ header: Pdf.region({ height: 24, start: [Pdf.furniture_text([Pdf.running_label, Pdf.text(" "), Pdf.page_label])] }) })
 	expected = Pdf.document({ contents: [Pdf.page_scope({ running_label: Label("One") }, [Pdf.paragraph("a")])], language: "en", page_templates: Templates({ continuation: direct, first: Pdf.first_page_template({}) }), title: "t" })
@@ -2055,11 +2048,11 @@ expect {
 
 expect {
 	wire = {
-		body_rows: [{ cells: [Header({ inlines: [Text("Row")], layout: Set({ align: Set(Aligned(End)), column_span: Unset, fill: Set(black), headers: Unset, key: Set("r1"), row_span: Unset }), scope: Row }), Data({ inlines: [Text("1")], layout: Set({ align: Unset, column_span: Unset, fill: Unset, headers: Set(["c1", "r1"]), key: Unset, row_span: Unset }) })] }],
+		body_rows: [{ cells: [Header({ inlines: [Text({ text: "Row" })], layout: Set({ align: Set(Aligned(End)), column_span: Unset, fill: Set(black), headers: Unset, key: Set("r1"), row_span: Unset }), scope: Row }), Data({ inlines: [Text({ text: "1" })], layout: Set({ align: Unset, column_span: Unset, fill: Unset, headers: Set(["c1", "r1"]), key: Unset, row_span: Unset }) })] }],
 		caption: Caption("Cap"),
 		columns: [{ align: Start, width: Content }, { align: End, width: Fixed(pt(60)) }],
 		footer_rows: Set([{ cells: [text_cell("f"), text_cell("g")] }]),
-		header_rows: Set([{ cells: [Header({ inlines: [], layout: Unset, scope: Both }), Header({ inlines: [Text("Col")], layout: Set({ align: Unset, column_span: Unset, fill: Unset, headers: Unset, key: Set("c1"), row_span: Unset }), scope: Column })] }]),
+		header_rows: Set([{ cells: [Header({ inlines: [], layout: Unset, scope: Both }), Header({ inlines: [Text({ text: "Col" })], layout: Set({ align: Unset, column_span: Unset, fill: Unset, headers: Unset, key: Set("c1"), row_span: Unset }), scope: Column })] }]),
 		row_split: Set(SplitRows),
 	}
 	direct = Pdf.table({

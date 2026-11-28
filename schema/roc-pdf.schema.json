@@ -612,12 +612,9 @@
           "properties": {
             "type": {
               "const": "page_break"
-            },
-            "page_break": {
-              "type": "boolean"
             }
           },
-          "required": ["type", "page_break"],
+          "required": ["type"],
           "additionalProperties": false
         },
         {
@@ -2117,7 +2114,7 @@
     "InLanguage": {
       "type": "object",
       "properties": {
-        "contents": {
+        "inlines": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Inline"
@@ -2127,7 +2124,7 @@
           "type": "string"
         }
       },
-      "required": ["contents", "tag"],
+      "required": ["inlines", "tag"],
       "additionalProperties": false
     },
     "IndexEntry": {
@@ -2151,179 +2148,296 @@
         {
           "type": "object",
           "properties": {
-            "citation": {
-              "$ref": "#/$defs/Citation"
-            }
-          },
-          "required": ["citation"],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "code": {
+            "type": {
+              "const": "citation"
+            },
+            "target": {
               "type": "string"
-            }
-          },
-          "required": ["code"],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "emphasis": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/Inline"
-              }
-            }
-          },
-          "required": ["emphasis"],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "expansion": {
-              "$ref": "#/$defs/Expansion"
-            }
-          },
-          "required": ["expansion"],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "flow_page_reference": {
-              "$ref": "#/$defs/FlowPageReference"
-            }
-          },
-          "required": ["flow_page_reference"],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "footnote_marker": {
-              "$ref": "#/$defs/FootnoteMarker"
-            }
-          },
-          "required": ["footnote_marker"],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "in_language": {
-              "$ref": "#/$defs/InLanguage"
-            }
-          },
-          "required": ["in_language"],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "inline_internal_link": {
-              "$ref": "#/$defs/InlineInternalLink"
-            }
-          },
-          "required": ["inline_internal_link"],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "inline_link": {
-              "$ref": "#/$defs/InlineLink"
-            }
-          },
-          "required": ["inline_link"],
-          "additionalProperties": false
-        },
-        {
-          "const": "line_break"
-        },
-        {
-          "const": "page_label"
-        },
-        {
-          "type": "object",
-          "properties": {
-            "page_number": {
-              "$ref": "#/$defs/NumberStyle"
-            }
-          },
-          "required": ["page_number"],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "page_reference": {
-              "$ref": "#/$defs/PageReference"
-            }
-          },
-          "required": ["page_reference"],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "quote": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/Inline"
-              }
-            }
-          },
-          "required": ["quote"],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "reserved_width": {
-              "$ref": "#/$defs/ReservedWidth"
-            }
-          },
-          "required": ["reserved_width"],
-          "additionalProperties": false
-        },
-        {
-          "const": "running_label"
-        },
-        {
-          "type": "object",
-          "properties": {
-            "strong": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/Inline"
-              }
-            }
-          },
-          "required": ["strong"],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
+            },
             "text": {
               "type": "string"
             }
           },
-          "required": ["text"],
+          "required": ["type", "target", "text"],
           "additionalProperties": false
         },
         {
           "type": "object",
           "properties": {
-            "total_pages": {
+            "type": {
+              "const": "code"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": ["type", "text"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "emphasis"
+            },
+            "inlines": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Inline"
+              }
+            }
+          },
+          "required": ["type", "inlines"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "expansion"
+            },
+            "expanded": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": ["type", "expanded", "text"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "flow_page_reference"
+            },
+            "destination": {
+              "type": "string"
+            },
+            "numbering": {
+              "$ref": "#/$defs/PageReferenceNumbering"
+            }
+          },
+          "required": ["type", "destination"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "footnote_marker"
+            },
+            "id": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": ["type", "id", "text"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "in_language"
+            },
+            "inlines": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Inline"
+              }
+            },
+            "tag": {
+              "type": "string"
+            }
+          },
+          "required": ["type", "inlines", "tag"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "inline_internal_link"
+            },
+            "destination": {
+              "type": "string"
+            },
+            "inlines": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Inline"
+              }
+            }
+          },
+          "required": ["type", "destination", "inlines"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "inline_link"
+            },
+            "inlines": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Inline"
+              }
+            },
+            "uri": {
+              "type": "string"
+            }
+          },
+          "required": ["type", "inlines", "uri"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "line_break"
+            }
+          },
+          "required": ["type"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "page_label"
+            }
+          },
+          "required": ["type"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "page_number"
+            },
+            "style": {
               "$ref": "#/$defs/NumberStyle"
             }
           },
-          "required": ["total_pages"],
+          "required": ["type", "style"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "page_reference"
+            },
+            "align": {
+              "$ref": "#/$defs/Align"
+            },
+            "destination": {
+              "type": "string"
+            },
+            "numbering": {
+              "$ref": "#/$defs/PageReferenceNumbering"
+            },
+            "width": {
+              "$ref": "#/$defs/Length"
+            }
+          },
+          "required": ["type", "destination", "width"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "quote"
+            },
+            "inlines": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Inline"
+              }
+            }
+          },
+          "required": ["type", "inlines"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "reserved_width"
+            },
+            "align": {
+              "$ref": "#/$defs/Align"
+            },
+            "inlines": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Inline"
+              }
+            },
+            "width": {
+              "$ref": "#/$defs/Length"
+            }
+          },
+          "required": ["type", "align", "inlines", "width"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "running_label"
+            }
+          },
+          "required": ["type"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "strong"
+            },
+            "inlines": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Inline"
+              }
+            }
+          },
+          "required": ["type", "inlines"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "text"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": ["type", "text"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "total_pages"
+            },
+            "style": {
+              "$ref": "#/$defs/NumberStyle"
+            }
+          },
+          "required": ["type", "style"],
           "additionalProperties": false
         }
       ]
@@ -2375,23 +2489,23 @@
     "InlineInternalLink": {
       "type": "object",
       "properties": {
-        "contents": {
+        "destination": {
+          "type": "string"
+        },
+        "inlines": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Inline"
           }
-        },
-        "destination": {
-          "type": "string"
         }
       },
-      "required": ["contents", "destination"],
+      "required": ["destination", "inlines"],
       "additionalProperties": false
     },
     "InlineLink": {
       "type": "object",
       "properties": {
-        "contents": {
+        "inlines": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Inline"
@@ -2401,7 +2515,7 @@
           "type": "string"
         }
       },
-      "required": ["contents", "uri"],
+      "required": ["inlines", "uri"],
       "additionalProperties": false
     },
     "InlineRole": {
@@ -2461,6 +2575,16 @@
           "$ref": "#/$defs/InlineScale"
         }
       },
+      "additionalProperties": false
+    },
+    "InlineText": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": ["text"],
       "additionalProperties": false
     },
     "InternationalText": {
@@ -3021,7 +3145,7 @@
         "align": {
           "$ref": "#/$defs/Align"
         },
-        "contents": {
+        "inlines": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Inline"
@@ -3031,7 +3155,7 @@
           "$ref": "#/$defs/Length"
         }
       },
-      "required": ["align", "contents", "width"],
+      "required": ["align", "inlines", "width"],
       "additionalProperties": false
     },
     "Response": {

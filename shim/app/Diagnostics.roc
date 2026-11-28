@@ -412,8 +412,9 @@ expect error_kind(Diagnostics.pdf_error(InternalGenerationFailure, Null).error) 
 ## naming wire types that do not exist yet must translate to nothing.
 path_request : JsonValue
 path_request = {
-	text = |value| Object([{ key: "text", value: String(value) }])
-	paragraph = Object([{ key: "type", value: String("paragraph") }, { key: "inlines", value: Array([text("a"), Object([{ key: "strong", value: Array([text("b")]) }])]) }])
+	text = |value| Object([{ key: "type", value: String("text") }, { key: "text", value: String(value) }])
+	strong = Object([{ key: "type", value: String("strong") }, { key: "inlines", value: Array([text("b"), Object([{ key: "type", value: String("line_break") }])]) }])
+	paragraph = Object([{ key: "type", value: String("rich_paragraph") }, { key: "inlines", value: Array([text("a"), strong]) }])
 	cell = Object([{ key: "type", value: String("data") }, { key: "inlines", value: Array([text("c")]) }])
 	row = Object([{ key: "cells", value: Array([cell, cell]) }])
 	table = Object([
@@ -450,10 +451,11 @@ expect translates("contents[1].caption") == Ok("/document/contents/1/caption")
 # Metadata fields, which `metadata_diagnostic` names.
 expect translates("title") == Ok("/document/title")
 expect translates("language") == Ok("/document/language")
-# contents[n].inlines[n].inlines[n]: a nested inline. A `Strong` inline is a
-# keyed union whose payload is the list itself, so the JSON has no `inlines`
-# field to point into: no path rather than a guess.
-expect translates("contents[2].inlines[1].inlines[0]") == Err(Untranslatable)
+# contents[n].inlines[n].inlines[n]: a nested inline, inside the `inlines`
+# of a `strong`.
+expect translates("contents[2].inlines[1].inlines[0]") == Ok("/document/contents/2/inlines/1/inlines/0")
+expect translates("contents[2].inlines[1].inlines[1]") == Ok("/document/contents/2/inlines/1/inlines/1")
+expect translates("contents[2].inlines[1].inlines[2]") == Err(Untranslatable)
 # Forms of facade features the wire types do not cover yet translate to
 # nothing until they do: groups, lists, entries, figures, fixed pages,
 # templates and associated files.

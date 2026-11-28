@@ -66,17 +66,21 @@ RecordShape : { fields : List(Field), name : Str }
 ## - `NoPayload`.
 ## - `Fields(record)`: an anonymous record written as the payload. Its
 ##   generated `record.name` is the tag name, unique across the model.
+##   Occurs only in `Tagged` unions.
 ## - `RecordRef(record)`: a nominal record, with its fields resolved so an
 ##   emitter can inline them. Occurs only in `Tagged` unions.
 ## - `Value(ty)`: any other single value, including a nominal record in a
-##   `Keyed` union.
+##   `Keyed` union. Occurs only in `Keyed` unions.
 Payload : [Fields(RecordShape), NoPayload, RecordRef(RecordShape), Value(Ty)]
 
 ## How a union appears in JSON:
 ## - `Enum`: every tag is payload-free and is its snake_case name.
-## - `Tagged`: every tag carries a record (`Fields` or `RecordRef`), written
-##   as that record's object plus a `type` field holding the snake_case tag
-##   name. No payload record has a field named `type`.
+## - `Tagged`: at least one tag carries an anonymous record (`Fields`), or
+##   every tag carries a record. Every tag is an object with a `type` field
+##   holding its snake_case name: a record tag (`Fields` or `RecordRef`) adds
+##   that record's fields, a payload-free tag (`NoPayload`) is
+##   `{ "type": "<snake_case tag>" }` alone. No tag carries a `Value`, and
+##   no payload record has a field named `type`.
 ## - `Keyed`: a payload-free tag (`NoPayload`) is its snake_case name; a tag
 ##   with one payload (`Value`) is the single-key object
 ##   `{ "<snake_case tag>": payload }`.
@@ -305,6 +309,12 @@ is_record_payload = |payload| match payload {
 	_ => False
 }
 
+is_anonymous_record : Payload -> Bool
+is_anonymous_record = |payload| match payload {
+	Fields(_) => True
+	_ => False
+}
+
 union_decl : List(Row), Str, List(TagVariant) -> Try(Decl, Str)
 union_decl = |rows, name, variants| {
 	if variants.is_empty() {
@@ -325,24 +335,18 @@ union_decl = |rows, name, variants| {
 	tags = $raw.sort_with(|a, b| compare_str(a.name, b.name))
 	if tags.all(|tag| tag.payload == NoPayload) {
 		Ok(Union({ encoding: Enum, name, tags }))
-	} else if tags.all(|tag| is_record_payload(tag.payload)) {
+	} else if tags.any(|tag| is_anonymous_record(tag.payload)) or tags.all(|tag| is_record_payload(tag.payload)) {
 		for tag in tags {
 			fields = match tag.payload {
 				Fields(record) | RecordRef(record) => record.fields
-				_ => []
+				NoPayload => []
+				Value(_) => return Err("Wire.${name}.${tag.name}: a tag of a union whose tags carry records must carry a record or nothing; wrap its payload in a record such as { value : T }")
 			}
 			if fields.any(|field| field.name == "type") {
 				return Err("Wire.${name}.${tag.name}: a field named type collides with the union's type field")
 			}
 		}
 		Ok(Union({ encoding: Tagged, name, tags }))
-	} else if tags.any(
-		|tag| match tag.payload {
-			Fields(_) => True
-			_ => False
-		},
-	) {
-		Err("Wire.${name}: a structural record payload is allowed only when every tag of the union carries a record")
 	} else {
 		keyed = tags.map(
 			|tag| match tag.payload {
@@ -531,7 +535,7 @@ tag_schema = |union, tag| match union.encoding {
 	Tagged =>
 		match tag.payload {
 			Fields(record) | RecordRef(record) => object_schema([kv("type", Obj([kv("const", Text(tag.json))]))], ["type"], record.fields)
-			_ => Obj([kv("const", Text(tag.json))])
+			_ => object_schema([kv("type", Obj([kv("const", Text(tag.json))]))], ["type"], [])
 		}
 	Keyed =>
 		match tag.payload {
@@ -761,7 +765,14 @@ emit_tagged = |name, tags| {
 					"\t\t\tOk(${tag.name}(${decoder_name(record.name)}_fields(members, path)?))",
 					"\t\t}",
 				]
-			_ => return Err("Wire.${name}.${tag.name}: internal error, a tagged union tag without a record")
+			NoPayload =>
+				[
+					"\t\t${quote(tag.json)} => {",
+					"\t\t\tDecode.only(members, path, [\"type\"])?",
+					"\t\t\tOk(${tag.name})",
+					"\t\t}",
+				]
+			Value(_) => return Err("Wire.${name}.${tag.name}: internal error, a tagged union tag with a value payload")
 		}
 		$lines = $lines.concat(arm)
 	}
@@ -1011,9 +1022,49 @@ expect {
 	}
 }
 
+# A payload-free tag beside an anonymous record payload: Tagged, and the
+# payload-free tag is an object holding only `type`.
 expect {
-	rows = table([fx_union("Wire.Mixed", [fx_tag("Note", [1]), fx_tag("Plain", [])]), fx_anon([])])
-	build_model(rows) == Err("Wire.Mixed: a structural record payload is allowed only when every tag of the union carries a record")
+	rows = table([fx_union("Wire.Block", [fx_tag("Title", [1]), fx_tag("PageBreak", [])]), fx_anon([fx_field("text", 2)]), RocStr])
+	build_model(rows)
+	== Ok(
+		{
+			decls: [
+				Union(
+					{
+						encoding: Tagged,
+						name: "Block",
+						tags: [
+							{ json: "page_break", name: "PageBreak", payload: NoPayload },
+							{ json: "title", name: "Title", payload: Fields({ name: "Title", fields: [{ name: "text", optional: False, ty: scalar_ty(Str) }] }) },
+						],
+					},
+				),
+			],
+		},
+	)
+}
+
+# A union of payload-free tags and nominal records only stays Keyed: a
+# nominal record there is a value (`"a4"`, `{ "custom": { ... } }`).
+expect {
+	rows = table([fx_union("Wire.PageSize", [fx_tag("A4", []), fx_tag("Custom", [1])]), fx_record("Wire.Size", [])])
+	match build_model(rows) {
+		Ok({ decls: [Union(union), _] }) => union.encoding == Keyed and union.tags == [{ json: "a4", name: "A4", payload: NoPayload }, { json: "custom", name: "Custom", payload: Value(scalar_ty(Named("Size"))) }]
+		_ => False
+	}
+}
+
+# A Tagged union admits no tag with a single non-record payload: the JSON
+# would need a key for it, so the spec refuses rather than invent one.
+expect {
+	rows = table([fx_union("Wire.Inline", [fx_tag("Strong", [1]), fx_tag("Text", [2])]), fx_anon([]), RocStr])
+	build_model(rows) == Err("Wire.Inline.Text: a tag of a union whose tags carry records must carry a record or nothing; wrap its payload in a record such as { value : T }")
+}
+
+expect {
+	rows = table([fx_union("Wire.Inline", [fx_tag("Strong", [1]), fx_tag("PageNumber", [2]), fx_tag("LineBreak", [])]), fx_anon([]), fx_union("Wire.NumberStyle", [fx_tag("Decimal", [])])])
+	build_model(rows) == Err("Wire.Inline.PageNumber: a tag of a union whose tags carry records must carry a record or nothing; wrap its payload in a record such as { value : T }")
 }
 
 expect {
@@ -1099,6 +1150,31 @@ expect {
 	}
 }
 
+# A payload-free tag of a Tagged union decodes from an object with only `type`.
+expect {
+	tags = [{ json: "page_break", name: "PageBreak", payload: NoPayload }]
+	emit_tagged("Block", tags)
+	== Ok(
+		[
+			"decode_block : JsonValue, Str -> Try(Wire.Block, Decode.Error)",
+			"decode_block = |value, path| {",
+			"\tmembers = Decode.members(value, path)?",
+			"\ttag = Decode.type_name(members, path)?",
+			"\tmatch tag {",
+			"\t\t\"page_break\" => {",
+			"\t\t\tDecode.only(members, path, [\"type\"])?",
+			"\t\t\tOk(PageBreak)",
+			"\t\t}",
+			"\t\t_ => Err(Decode.unknown_tag(Decode.child(path, \"type\"), tag))",
+			"\t}",
+			"}",
+			"",
+		],
+	)
+}
+
+expect emit_tagged("Block", [{ json: "text", name: "Text", payload: Value(scalar_ty(Str)) }]).is_err()
+
 # Schema emitter.
 expect rendered_decl_schema(fx_field_of(RocU8)) == "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"f\": {\n      \"type\": \"integer\",\n      \"minimum\": 0,\n      \"maximum\": 255\n    }\n  },\n  \"required\": [\"f\"],\n  \"additionalProperties\": false\n}"
 expect rendered_decl_schema(fx_field_of(RocDec)).contains("\"f\": {\n      \"type\": \"number\"\n    }")
@@ -1171,6 +1247,40 @@ expect {
 			"        }",
 			"      },",
 			"      \"required\": [\"type\", \"text\"],",
+			"      \"additionalProperties\": false",
+			"    }",
+			"  ]",
+			"}",
+		],
+		"\n",
+	)
+}
+
+expect {
+	model = build_model(table([fx_union("Wire.Block", [fx_tag("Title", [1]), fx_tag("PageBreak", [])]), fx_anon([])]))
+	rendered_decl_schema(model)
+	== Str.join_with(
+		[
+			"{",
+			"  \"oneOf\": [",
+			"    {",
+			"      \"type\": \"object\",",
+			"      \"properties\": {",
+			"        \"type\": {",
+			"          \"const\": \"page_break\"",
+			"        }",
+			"      },",
+			"      \"required\": [\"type\"],",
+			"      \"additionalProperties\": false",
+			"    },",
+			"    {",
+			"      \"type\": \"object\",",
+			"      \"properties\": {",
+			"        \"type\": {",
+			"          \"const\": \"title\"",
+			"        }",
+			"      },",
+			"      \"required\": [\"type\"],",
 			"      \"additionalProperties\": false",
 			"    }",
 			"  ]",

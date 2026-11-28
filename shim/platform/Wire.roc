@@ -465,11 +465,10 @@ Wire := [].{
 	# -----------------------------------------------------------------------
 
 	## One block, written as its fields plus `"type"`, the snake_case name of
-	## the `Pdf` constructor it maps to. `KeepWithNext` is
-	## `Pdf.keep_with_next(keep, block)`: `contents` holds exactly that one
-	## block, as the package's diagnostic paths (`contents[i].contents[0]`)
-	## do. `PageBreak` carries a placeholder field until the glue spec allows
-	## a payload-free tag in a union of records; it must be `true`.
+	## the `Pdf` constructor it maps to; `PageBreak` is `"type"` alone.
+	## `KeepWithNext` is `Pdf.keep_with_next(keep, block)`: `contents` holds
+	## exactly that one block, as the package's diagnostic paths
+	## (`contents[i].contents[0]`) do.
 	Block := [
 		AnchoredFigure({ alt : Str, anchor : List(Inline), caption : Str, drawing : Drawing }),
 		Bibliography({ entries : List(BibliographyEntry) }),
@@ -492,7 +491,7 @@ Wire := [].{
 		Link({ text : Str, uri : Str }),
 		MultiColumn({ contents : List(Block), first : Length, gutter : Length, second : Length }),
 		NumberedList({ items : List(ListItem), start : [Set(U64), Unset], style : [Set(NumberStyle), Unset] }),
-		PageBreak({ page_break : Bool }),
+		PageBreak,
 		PageScope({ contents : List(Block), page_templates : [Set(ScopeTemplates), Unset], running_label : [Set(Str), Unset] }),
 		Paragraph({ text : Str }),
 		Part({ contents : List(Block) }),
@@ -550,13 +549,16 @@ Wire := [].{
 	# Inline content
 	# -----------------------------------------------------------------------
 
-	## Inline content, named after its `Pdf` constructor. JSON: a payload-free
-	## inline is its snake_case name (`"line_break"`); any other is
-	## `{ "<name>": payload }`.
+	## Inline content, written as its fields plus `"type"`, the snake_case
+	## name of the `Pdf` constructor it maps to: `{ "type": "text", "text":
+	## "a" }`, `{ "type": "strong", "inlines": [...] }`, and `"type"` alone
+	## for a payload-free inline (`{ "type": "line_break" }`). Every inline
+	## that holds inline content holds it in `inlines`, the package's path
+	## segment (`contents[2].inlines[1].inlines[0]`).
 	Inline := [
 		Citation(Citation),
-		Code(Str),
-		Emphasis(List(Inline)),
+		Code({ text : Str }),
+		Emphasis({ inlines : List(Inline) }),
 		Expansion(Expansion),
 		FlowPageReference(FlowPageReference),
 		FootnoteMarker(FootnoteMarker),
@@ -565,15 +567,19 @@ Wire := [].{
 		InlineLink(InlineLink),
 		LineBreak,
 		PageLabel,
-		PageNumber(NumberStyle),
+		PageNumber({ style : NumberStyle }),
 		PageReference(PageReference),
-		Quote(List(Inline)),
+		Quote({ inlines : List(Inline) }),
 		ReservedWidth(ReservedWidth),
 		RunningLabel,
-		Strong(List(Inline)),
-		Text(Str),
-		TotalPages(NumberStyle),
+		Strong({ inlines : List(Inline) }),
+		Text(InlineText),
+		TotalPages({ style : NumberStyle }),
 	]
+
+	## `Pdf.text`. A nominal record because the drawing command `Text` names
+	## the anonymous payload record `Text`.
+	InlineText := { text : Str }
 
 	Citation := { target : Str, text : Str }
 
@@ -581,11 +587,11 @@ Wire := [].{
 
 	FootnoteMarker := { id : Str, text : Str }
 
-	InLanguage := { contents : List(Inline), tag : Str }
+	InLanguage := { inlines : List(Inline), tag : Str }
 
-	InlineInternalLink := { contents : List(Inline), destination : Str }
+	InlineInternalLink := { destination : Str, inlines : List(Inline) }
 
-	InlineLink := { contents : List(Inline), uri : Str }
+	InlineLink := { inlines : List(Inline), uri : Str }
 
 	PageReferenceNumbering := [PageLabel, Physical]
 
@@ -599,7 +605,7 @@ Wire := [].{
 
 	FlowPageReference := { destination : Str, numbering : [Set(PageReferenceNumbering), Unset] }
 
-	ReservedWidth := { align : Align, contents : List(Inline), width : Length }
+	ReservedWidth := { align : Align, inlines : List(Inline), width : Length }
 
 	# -----------------------------------------------------------------------
 	# Tables

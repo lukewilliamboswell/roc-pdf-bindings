@@ -11,10 +11,12 @@ Suites:
           Roc entry point, and `regenerate.py --check`.
 - native: build native/main.roc, render every corpus document directly
           through the `Pdf` facade, and compare with corpus/*/expected.sha256.
-- node:   render the corpus and the rejection cases through the raw module
-          ABI from Node (scripts/raw_render.mjs).
-- python: the same from Python with wasmtime (scripts/raw_render.py), using
-          this interpreter.
+- node:   render the corpus, the rejection cases and the limit cases
+          (corpus/limits.json) through the raw module ABI from Node
+          (scripts/raw_render.mjs), and run JSONTestSuite through the module's
+          JSON parser (scripts/json_conformance.mjs).
+- python: the corpus, rejection and limit cases from Python with wasmtime
+          (scripts/raw_render.py), using this interpreter.
 
 The node and python suites test `--module` (default dist/roc_pdf.wasm),
 which scripts/build.py produces; they never build it.
@@ -36,6 +38,8 @@ from toolchain import PINS, ROOT, Failure, check_roc_clean, log, main_guard, roc
 
 SUITES = ["roc", "native", "node", "python"]
 CORPUS = ROOT / "corpus"
+# nst/JSONTestSuite's parsing cases, vendored at the commit in pins.json.
+JSON_TEST_SUITE = ROOT / "third_party" / "JSONTestSuite" / "test_parsing"
 
 # `roc test` on an app also runs the expects of every module it imports.
 ROC_TESTS = ["glue/BindingsGlue.roc", "shim/app/main.roc"]
@@ -83,13 +87,70 @@ def suite_native(update: bool) -> None:
                 log(f"native {entry.name}: {pdf.stat().st_size} bytes, sha256 {digest}")
 
 
-def raw_render(command: list[str], module: Path, request: Path, output: Path, resources: dict[str, Path]) -> int:
-    args = command + [str(module), str(request), str(output)] + [f"{name}={path}" for name, path in resources.items()]
+# Exit codes of the raw harnesses.
+PDF, DIAGNOSTICS, TRAP = 0, 3, 4
+
+
+def raw_render(
+    command: list[str],
+    module: Path,
+    request: Path,
+    output: Path,
+    resources: dict[str, str],
+    limits: dict[str, int] | None = None,
+) -> int:
+    """Render through a raw harness. A resource value is a file path or
+    `zeros:N`. Returns PDF, DIAGNOSTICS or TRAP."""
+    limit_args = [arg for name, value in (limits or {}).items() for arg in ("--limit", f"{name}={value}")]
+    args = command + [str(module), str(request), str(output)] + limit_args + [f"{name}={source}" for name, source in resources.items()]
     result = subprocess.run(args, cwd=ROOT, text=True, capture_output=True)
     sys.stderr.write(result.stderr)
-    if result.returncode not in (0, 3):
+    if result.returncode not in (PDF, DIAGNOSTICS, TRAP):
         raise Failure(f"{' '.join(command)} failed on {request.name} with exit code {result.returncode}")
     return result.returncode
+
+
+def limit_request(spec: dict) -> bytes:
+    """The request JSON of a limit case: the skeleton, optionally followed by
+    whitespace, or a minimal document whose title is a generated value."""
+    if spec["base"] == "skeleton":
+        return (CORPUS / "skeleton" / "request.json").read_bytes() + b" " * spec.get("trailing_spaces", 0)
+    title = spec["title"]
+    if "nested_arrays" in title:
+        value = "[" * title["nested_arrays"] + "]" * title["nested_arrays"]
+    else:
+        value = "[" + ",".join(["0"] * title["zeros"]) + "]"
+    return ('{"schema":1,"options":{},"document":{"language":"en","title":' + value + ',"contents":[]}}').encode()
+
+
+def suite_limits(name: str, command: list[str], module: Path, out_dir: Path) -> None:
+    """Each case of corpus/limits.json: one exhausts a limit's default, one
+    succeeds past it with an override, and one exhausts a lower override."""
+    for index, case in enumerate(json.loads((CORPUS / "limits.json").read_text(encoding="utf-8"))):
+        request = out_dir / f"limit-{index}.json"
+        request.write_bytes(limit_request(case["request"]))
+        spec = case.get("resources", {"count": 0})
+        resources = {f"r{number}": f"zeros:{spec['bytes_each']}" for number in range(spec["count"])}
+        output = out_dir / f"limit-{index}.out"
+        status = raw_render(command, module, request, output, resources, case.get("limits"))
+        expected = case["expect"]
+        if expected == "trap":
+            if status != TRAP:
+                raise Failure(f"{name} limit '{case['name']}': exit {status}, expected a trap")
+        elif expected == "skeleton":
+            if status != PDF or sha256_file(output) != expected_hash(CORPUS / "skeleton"):
+                raise Failure(f"{name} limit '{case['name']}': exit {status}, expected the skeleton PDF")
+        else:
+            if status != DIAGNOSTICS:
+                raise Failure(f"{name} limit '{case['name']}': exit {status}, expected diagnostics")
+            response = json.loads(output.read_text(encoding="utf-8"))
+            first = response["diagnostics"][0]
+            actual = (response["error"], first.get("feature"), first.get("path"))
+            wanted = (expected["error"], expected["feature"], expected.get("path"))
+            if actual != wanted:
+                raise Failure(f"{name} limit '{case['name']}': got {actual}, expected {wanted}")
+        log(f"{name} limit '{case['name']}'")
+        request.unlink()
 
 
 def suite_runtime(name: str, command: list[str], module: Path) -> None:
@@ -99,10 +160,10 @@ def suite_runtime(name: str, command: list[str], module: Path) -> None:
         out_dir = Path(temp)
         for entry in corpus_entries():
             resources_dir = entry / "resources"
-            resources = {path.name: path for path in sorted(resources_dir.iterdir())} if resources_dir.is_dir() else {}
+            resources = {path.name: str(path) for path in sorted(resources_dir.iterdir())} if resources_dir.is_dir() else {}
             output = out_dir / f"{entry.name}.pdf"
             status = raw_render(command, module, entry / "request.json", output, resources)
-            if status != 0:
+            if status != PDF:
                 raise Failure(f"{name} {entry.name}: rejected: {output.read_text(encoding='utf-8')}")
             digest = sha256_file(output)
             if digest != expected_hash(entry):
@@ -116,9 +177,9 @@ def suite_runtime(name: str, command: list[str], module: Path) -> None:
             for resource_name, encoded in case.get("resources", {}).items():
                 path = out_dir / f"rejection-{index}-{resource_name}"
                 path.write_bytes(base64.b64decode(encoded))
-                resources[resource_name] = path
+                resources[resource_name] = str(path)
             output = out_dir / f"rejection-{index}.out"
-            if raw_render(command, module, request, output, resources) != 3:
+            if raw_render(command, module, request, output, resources) != DIAGNOSTICS:
                 raise Failure(f"{name} rejection '{case['name']}': rendered a PDF")
             response = json.loads(output.read_text(encoding="utf-8"))
             first = response["diagnostics"][0]
@@ -127,6 +188,8 @@ def suite_runtime(name: str, command: list[str], module: Path) -> None:
             if actual != expected:
                 raise Failure(f"{name} rejection '{case['name']}': got {actual}, expected {expected}")
             log(f"{name} rejection '{case['name']}': {case['feature']}")
+
+        suite_limits(name, command, module, out_dir)
 
 
 def check_wasmtime() -> None:
@@ -158,7 +221,9 @@ def main(argv: list[str]) -> int:
         elif suite == "native":
             suite_native(args.update_hashes)
         elif suite == "node":
-            suite_runtime("node", [tool("NODE", "node"), "scripts/raw_render.mjs"], module)
+            node = tool("NODE", "node")
+            suite_runtime("node", [node, "scripts/raw_render.mjs"], module)
+            run([node, "scripts/json_conformance.mjs", str(module), str(JSON_TEST_SUITE), str(CORPUS / "json_conformance.json")])
         elif suite == "python":
             check_wasmtime()
             suite_runtime("python", [sys.executable, "scripts/raw_render.py"], module)

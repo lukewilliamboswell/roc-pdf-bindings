@@ -59,6 +59,9 @@ WireDecode := [].{
 
 	table : JsonTree.Value, Str -> Try(Wire.Table, Decode.Error)
 	table = decode_table
+
+	validation_stage : JsonTree.Value, Str -> Try(Wire.ValidationStage, Decode.Error)
+	validation_stage = decode_validation_stage
 }
 
 decode_align : JsonTree.Value, Str -> Try(Wire.Align, Decode.Error)
@@ -155,18 +158,22 @@ decode_column_width = |value, path| match Decode.keyed(value, path)? {
 decode_diagnostic : JsonTree.Value, Str -> Try(Wire.Diagnostic, Decode.Error)
 decode_diagnostic = |value, path| {
 	members = Decode.members(value, path)?
-	Decode.only(members, path, ["code", "details", "feature", "message", "path"])?
+	Decode.only(members, path, ["clause_references", "code", "details", "feature", "message", "offset", "path", "requirement_ids", "stage"])?
 	decode_diagnostic_fields(members, path)
 }
 
 decode_diagnostic_fields : List(JsonTree.Member), Str -> Try(Wire.Diagnostic, Decode.Error)
 decode_diagnostic_fields = |members, path| {
+	f_clause_references = Decode.required(members, path, "clause_references", |v1, p1| Decode.list(v1, p1, Decode.str))?
 	f_code = Decode.required(members, path, "code", Decode.str)?
 	f_details = Decode.required(members, path, "details", |v1, p1| Decode.list(v1, p1, Decode.str))?
 	f_feature = Decode.optional(members, path, "feature", Decode.str)?
 	f_message = Decode.required(members, path, "message", Decode.str)?
+	f_offset = Decode.optional(members, path, "offset", Decode.u64)?
 	f_path = Decode.optional(members, path, "path", Decode.str)?
-	Ok({ code: f_code, details: f_details, feature: f_feature, message: f_message, path: f_path })
+	f_requirement_ids = Decode.required(members, path, "requirement_ids", |v1, p1| Decode.list(v1, p1, Decode.str))?
+	f_stage = Decode.optional(members, path, "stage", decode_validation_stage)?
+	Ok({ clause_references: f_clause_references, code: f_code, details: f_details, feature: f_feature, message: f_message, offset: f_offset, path: f_path, requirement_ids: f_requirement_ids, stage: f_stage })
 }
 
 decode_document : JsonTree.Value, Str -> Try(Wire.Document, Decode.Error)
@@ -301,4 +308,15 @@ decode_table_fields = |members, path| {
 	f_footer_rows = Decode.optional(members, path, "footer_rows", |v1, p1| Decode.list(v1, p1, decode_row))?
 	f_header_rows = Decode.optional(members, path, "header_rows", |v1, p1| Decode.list(v1, p1, decode_row))?
 	Ok({ body_rows: f_body_rows, caption: f_caption, columns: f_columns, footer_rows: f_footer_rows, header_rows: f_header_rows })
+}
+
+decode_validation_stage : JsonTree.Value, Str -> Try(Wire.ValidationStage, Decode.Error)
+decode_validation_stage = |value, path| {
+	name = Decode.enum_name(value, path)?
+	match name {
+		"authoring_validation" => Ok(AuthoringValidation)
+		"lowered_plan_validation" => Ok(LoweredPlanValidation)
+		"profile_validation" => Ok(ProfileValidation)
+		_ => Err(Decode.unknown_tag(path, name))
+	}
 }

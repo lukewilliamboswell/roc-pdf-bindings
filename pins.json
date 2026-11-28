@@ -29,5 +29,10 @@
     "version": "0.28.1",
     "url": "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst"
   },
-  "wasmtime": ">=51,<52"
+  "wasmtime": ">=51,<52",
+  "json_test_suite": {
+    "repository": "https://github.com/nst/JSONTestSuite",
+    "commit": "1ef36fa01286573e846ac449e8683f8833c5b26a",
+    "vendored": "third_party/JSONTestSuite"
+  }
 }

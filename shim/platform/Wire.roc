@@ -18,13 +18,23 @@ Wire := [].{
 
 	ErrorKind := [InvalidDocument, InvalidRequest, InvalidResource, LimitExceeded, UnsupportedFeature]
 
+	## One finding. Package diagnostics mirror roc-pdf's
+	## `Conformance.Diagnostic`; `path` is a JSON Pointer into the request and
+	## `offset` a byte offset into the request JSON, each present only when
+	## known exactly.
 	Diagnostic := {
+		clause_references : List(Str),
 		code : Str,
 		details : List(Str),
 		feature : [Set(Str), Unset],
 		message : Str,
+		offset : [Set(U64), Unset],
 		path : [Set(Str), Unset],
+		requirement_ids : List(Str),
+		stage : [Set(ValidationStage), Unset],
 	}
+
+	ValidationStage := [AuthoringValidation, LoweredPlanValidation, ProfileValidation]
 
 	## The facade's options record. Omitted fields keep the facade defaults.
 	Options := { profile : [Set(Profile), Unset] }

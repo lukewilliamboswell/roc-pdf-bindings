@@ -1,18 +1,20 @@
 ## A strict JSON (RFC 8259) parser that produces a value tree.
 ##
 ## Numbers keep their exact source text, objects keep their members in source
-## order, and a duplicate key is an error. Every input ends in a value or an
-## `Error` with the byte offset of the problem, never a crash: nesting depth,
-## input size and the total number of values are bounded by `Limits`.
+## order, and a duplicate key is an error. Input must be UTF-8 without a byte
+## order mark, and a `\u` escape must not encode a lone surrogate. Every input
+## ends in a value or an `Error` with the byte offset of the problem, never a
+## crash: input size, nesting depth and the total number of values are
+## bounded by `Limits`.
+##
+## Work is linear in the input size. Each byte is scanned a bounded number of
+## times, and duplicate keys are found with a linear scan in objects of up to
+## `small_object` members and with a hash set beyond that. `parse_measured`
+## reports a deterministic work count, which the scaling tests below bound by
+## a constant multiple of the input size.
 ##
 ## The module is not named `Json` because that name is reserved for a Roc
 ## builtin type.
-##
-## This is the walking-skeleton parser. Work package 3 replaces its internals
-## (duplicate-key detection is linear per key here, so an object with n keys
-## costs O(n^2)) and keeps the `Value`, `Member`, `Limits`, `Error` and
-## `parse` interface that `Decode.roc` and the generated `WireDecode.roc`
-## consume.
 JsonTree := [].{
 	Value := [Array(List(Value)), Bool(Bool), Null, Number(Str), Object(List(Member)), String(Str)].{
 		is_eq : _
@@ -23,11 +25,11 @@ JsonTree := [].{
 	}
 
 	## `max_bytes` bounds the input size, `max_depth` the nesting of arrays
-	## and objects, and `max_nodes` the total number of values.
-	Limits := { max_bytes : U64, max_depth : U64, max_nodes : U64 }
-
-	default_limits : Limits
-	default_limits = { max_bytes: 16_777_216, max_depth: 64, max_nodes: 1_000_000 }
+	## and objects, and `max_nodes` the total number of values. The defaults
+	## live in `Limits.roc`.
+	Limits := { max_bytes : U64, max_depth : U64, max_nodes : U64 }.{
+		is_eq : _
+	}
 
 	Problem := [
 		BytesLimit,
@@ -36,6 +38,7 @@ JsonTree := [].{
 		InvalidEscape,
 		InvalidNumber,
 		InvalidUtf8,
+		LoneSurrogate,
 		NodesLimit,
 		TrailingContent,
 		UnexpectedByte,
@@ -45,29 +48,45 @@ JsonTree := [].{
 		is_eq : _
 	}
 
+	## `offset` is the byte offset into the input where the problem starts.
 	Error := { offset : U64, problem : Problem }.{
 		is_eq : _
 	}
 
 	parse : List(U8), Limits -> Try(Value, Error)
 	parse = |bytes, limits| {
+		measured = JsonTree.parse_measured(bytes, limits)?
+		Ok(measured.value)
+	}
+
+	## `parse`, also returning the parser's deterministic work count: one unit
+	## per byte scanned, per value, per member and per key comparison or hash
+	## set operation in the duplicate-key check.
+	parse_measured : List(U8), Limits -> Try({ value : Value, work : U64 }, Error)
+	parse_measured = |bytes, limits| {
 		if bytes.len() > limits.max_bytes {
 			return Err({ offset: 0, problem: BytesLimit })
 		}
 		start = skip_ws(bytes, 0)
-		parsed = parse_value(bytes, start, { depth: 0, nodes: 0, limits })?
+		parsed = parse_value(bytes, start, { depth: 0, nodes: 0, work: start, limits })?
 		end = skip_ws(bytes, parsed.pos)
 		if end < bytes.len() {
 			Err({ offset: end, problem: TrailingContent })
 		} else {
-			Ok(parsed.value)
+			Ok({ value: parsed.value, work: parsed.work + (end - parsed.pos) })
 		}
 	}
 }
 
-State : { depth : U64, nodes : U64, limits : JsonTree.Limits }
+## Objects with at most this many members find duplicate keys by comparing
+## each new key with the earlier ones; larger objects use a hash set, built
+## once when the object reaches this size.
+small_object : U64
+small_object = 8
 
-Parsed(a) : { value : a, pos : U64, nodes : U64 }
+State : { depth : U64, nodes : U64, work : U64, limits : JsonTree.Limits }
+
+Parsed(a) : { value : a, pos : U64, nodes : U64, work : U64 }
 
 byte_at : List(U8), U64 -> U8
 byte_at = |bytes, index| match bytes.get(index) {
@@ -106,24 +125,25 @@ parse_value = |bytes, pos, state| {
 		return fail(pos, UnexpectedEnd)
 	}
 	nodes = count_node(state, pos)?
+	work = state.work + 1
 	byte = byte_at(bytes, pos)
 	if byte == '{' {
-		parse_object(bytes, pos, { ..state, nodes })
+		parse_object(bytes, pos, { ..state, nodes, work })
 	} else if byte == '[' {
-		parse_array(bytes, pos, { ..state, nodes })
+		parse_array(bytes, pos, { ..state, nodes, work })
 	} else if byte == '"' {
 		parsed = parse_string(bytes, pos)?
-		Ok({ value: String(parsed.value), pos: parsed.pos, nodes })
+		Ok({ value: String(parsed.value), pos: parsed.pos, nodes, work: work + parsed.work })
 	} else if byte == '-' or (byte >= '0' and byte <= '9') {
 		end = scan_number(bytes, pos)?
 		text = utf8_slice(bytes, pos, end)?
-		Ok({ value: Number(text), pos: end, nodes })
+		Ok({ value: Number(text), pos: end, nodes, work: work + (end - pos) })
 	} else if keyword_at(bytes, pos, "true") {
-		Ok({ value: Bool(True), pos: pos + 4, nodes })
+		Ok({ value: Bool(True), pos: pos + 4, nodes, work: work + 4 })
 	} else if keyword_at(bytes, pos, "false") {
-		Ok({ value: Bool(False), pos: pos + 5, nodes })
+		Ok({ value: Bool(False), pos: pos + 5, nodes, work: work + 5 })
 	} else if keyword_at(bytes, pos, "null") {
-		Ok({ value: Null, pos: pos + 4, nodes })
+		Ok({ value: Null, pos: pos + 4, nodes, work: work + 4 })
 	} else {
 		fail(pos, UnexpectedByte)
 	}
@@ -151,28 +171,33 @@ parse_array = |bytes, open, outer| {
 	var $items = []
 	var $nodes = inner.nodes
 	var $pos = skip_ws(bytes, open + 1)
+	var $work = inner.work + ($pos - open)
 	if byte_at(bytes, $pos) == ']' and $pos < bytes.len() {
-		return Ok({ value: Array($items), pos: $pos + 1, nodes: $nodes })
+		return Ok({ value: Array($items), pos: $pos + 1, nodes: $nodes, work: $work + 1 })
 	}
 	while True {
-		parsed = parse_value(bytes, $pos, { ..inner, nodes: $nodes })?
+		parsed = parse_value(bytes, $pos, { ..inner, nodes: $nodes, work: $work })?
 		$items = $items.append(parsed.value)
 		$nodes = parsed.nodes
 		$pos = skip_ws(bytes, parsed.pos)
+		$work = parsed.work + ($pos - parsed.pos) + 1
 		if $pos >= bytes.len() {
 			return fail($pos, UnexpectedEnd)
 		}
 		byte = byte_at(bytes, $pos)
 		if byte == ']' {
-			return Ok({ value: Array($items), pos: $pos + 1, nodes: $nodes })
+			return Ok({ value: Array($items), pos: $pos + 1, nodes: $nodes, work: $work })
 		}
 		if byte != ',' {
 			return fail($pos, UnexpectedByte)
 		}
-		$pos = skip_ws(bytes, $pos + 1)
+		after = skip_ws(bytes, $pos + 1)
+		$work = $work + (after - $pos)
+		$pos = after
 	}
 }
 
+## Whether `key` is among the first `members`; used while an object is small.
 has_key : List(JsonTree.Member), Str -> Bool
 has_key = |members, key| {
 	for member in members {
@@ -183,14 +208,59 @@ has_key = |members, key| {
 	False
 }
 
+## The keys of `members` plus `key`, as a hash set.
+key_set : List(JsonTree.Member), Str -> Set(Str)
+key_set = |members, key| {
+	var $keys = Set.with_capacity(2 * small_object)
+	for member in members {
+		$keys = $keys.insert(member.key)
+	}
+	$keys.insert(key)
+}
+
+## Records `key`, the object's member number `count` (counting from 0), in
+## the key set once the object has outgrown the linear scan.
+remember : Set(Str), List(JsonTree.Member), Str, U64 -> Set(Str)
+remember = |keys, members, key, count|
+	if count + 1 < small_object {
+		keys
+	} else if count + 1 == small_object {
+		key_set(members, key)
+	} else {
+		keys.insert(key)
+	}
+
+## Whether `key` repeats one of the object's `count` earlier keys, and the work
+## the check took.
+is_duplicate : Set(Str), List(JsonTree.Member), Str, U64 -> Bool
+is_duplicate = |keys, members, key, count|
+	if count < small_object {
+		has_key(members, key)
+	} else {
+		keys.contains(key)
+	}
+
+## The work of one duplicate-key check: one comparison per earlier member
+## while the object is small, and one hash set operation after that, with
+## one more per member when the set is built.
+duplicate_work : U64 -> U64
+duplicate_work = |count|
+	if count < small_object {
+		count + if count + 1 == small_object small_object else 0
+	} else {
+		2
+	}
+
 parse_object : List(U8), U64, State -> Try(Parsed(JsonTree.Value), JsonTree.Error)
 parse_object = |bytes, open, outer| {
 	inner = enter(outer, open)?
 	var $members = []
+	var $keys = Set.empty()
 	var $nodes = inner.nodes
 	var $pos = skip_ws(bytes, open + 1)
+	var $work = inner.work + ($pos - open)
 	if byte_at(bytes, $pos) == '}' and $pos < bytes.len() {
-		return Ok({ value: Object($members), pos: $pos + 1, nodes: $nodes })
+		return Ok({ value: Object($members), pos: $pos + 1, nodes: $nodes, work: $work + 1 })
 	}
 	while True {
 		if $pos >= bytes.len() {
@@ -201,9 +271,11 @@ parse_object = |bytes, open, outer| {
 		}
 		key_start = $pos
 		key = parse_string(bytes, $pos)?
-		if has_key($members, key.value) {
+		count = $members.len()
+		if is_duplicate($keys, $members, key.value, count) {
 			return fail(key_start, DuplicateKey(key.value))
 		}
+		$keys = remember($keys, $members, key.value, count)
 		colon = skip_ws(bytes, key.pos)
 		if colon >= bytes.len() {
 			return fail(colon, UnexpectedEnd)
@@ -211,21 +283,26 @@ parse_object = |bytes, open, outer| {
 		if byte_at(bytes, colon) != ':' {
 			return fail(colon, UnexpectedByte)
 		}
-		parsed = parse_value(bytes, skip_ws(bytes, colon + 1), { ..inner, nodes: $nodes })?
+		value_start = skip_ws(bytes, colon + 1)
+		work = $work + key.work + duplicate_work(count) + (value_start - key.pos)
+		parsed = parse_value(bytes, value_start, { ..inner, nodes: $nodes, work })?
 		$members = $members.append({ key: key.value, value: parsed.value })
 		$nodes = parsed.nodes
 		$pos = skip_ws(bytes, parsed.pos)
+		$work = parsed.work + ($pos - parsed.pos) + 1
 		if $pos >= bytes.len() {
 			return fail($pos, UnexpectedEnd)
 		}
 		byte = byte_at(bytes, $pos)
 		if byte == '}' {
-			return Ok({ value: Object($members), pos: $pos + 1, nodes: $nodes })
+			return Ok({ value: Object($members), pos: $pos + 1, nodes: $nodes, work: $work })
 		}
 		if byte != ',' {
 			return fail($pos, UnexpectedByte)
 		}
-		$pos = skip_ws(bytes, $pos + 1)
+		after = skip_ws(bytes, $pos + 1)
+		$work = $work + (after - $pos)
+		$pos = after
 	}
 }
 
@@ -297,12 +374,11 @@ hex_value = |byte|
 		Err(NotHex)
 	}
 
-## The four hex digits of a `\u` escape whose `u` is at `pos - 1`.
+## The four hex digits of a `\u` escape whose `u` is at `pos - 1`. The string
+## is already known to end with a quote after `pos`, so a missing digit is an
+## invalid escape rather than the end of input.
 hex4 : List(U8), U64 -> Try(U32, JsonTree.Error)
 hex4 = |bytes, pos| {
-	if pos + 4 > bytes.len() {
-		return fail(pos, UnexpectedEnd)
-	}
 	var $value = 0
 	var $index = 0
 	while $index < 4 {
@@ -359,68 +435,71 @@ simple_escape = |byte|
 		Err(NotSimple)
 	}
 
-## The string whose opening quote is at `open`. A string without escapes is
-## validated in place; one with escapes is decoded into a fresh buffer.
+## The string whose opening quote is at `open`. The first pass finds the
+## closing quote, rejects raw control characters and validates the raw bytes
+## as UTF-8, so an error names the exact offending byte. A string without
+## escapes is then a view of the input; one with escapes is decoded into a
+## fresh buffer by a second pass.
 parse_string : List(U8), U64 -> Try(Parsed(Str), JsonTree.Error)
 parse_string = |bytes, open| {
 	start = open + 1
 	var $pos = start
+	var $escaped = False
 	while $pos < bytes.len() {
 		byte = byte_at(bytes, $pos)
 		if byte == '"' {
-			text = utf8_slice(bytes, start, $pos)?
-			return Ok({ value: text, pos: $pos + 1, nodes: 0 })
+			raw = utf8_slice(bytes, start, $pos)?
+			end = $pos
+			work = end - start + 2
+			if !$escaped {
+				return Ok({ value: raw, pos: end + 1, nodes: 0, work })
+			}
+			text = decode_escapes(bytes, start, end)?
+			return Ok({ value: text, pos: end + 1, nodes: 0, work: work + (end - start) })
+		}
+		if byte < 0x20 {
+			return fail($pos, UnescapedControl)
 		}
 		if byte == '\\' {
-			return parse_escaped_string(bytes, start, $pos)
+			$escaped = True
+			if $pos + 1 < bytes.len() and byte_at(bytes, $pos + 1) < 0x20 {
+				return fail($pos + 1, UnescapedControl)
+			}
+			$pos = $pos + 2
+		} else {
+			$pos = $pos + 1
 		}
-		if byte < 0x20 {
-			return fail($pos, UnescapedControl)
-		}
-		$pos = $pos + 1
 	}
-	fail($pos, UnexpectedEnd)
+	fail(bytes.len(), UnexpectedEnd)
 }
 
-parse_escaped_string : List(U8), U64, U64 -> Try(Parsed(Str), JsonTree.Error)
-parse_escaped_string = |bytes, start, first_escape| {
-	var $buffer = List.with_capacity(first_escape - start + 16).append_sublist(bytes, { start, len: first_escape - start })
-	var $pos = first_escape
-	while $pos < bytes.len() {
+## Decodes the escapes of the string body `start` to `end` (exclusive), whose
+## raw bytes are valid UTF-8 and whose escapes are known to stay inside it.
+decode_escapes : List(U8), U64, U64 -> Try(Str, JsonTree.Error)
+decode_escapes = |bytes, start, end| {
+	var $buffer = List.with_capacity(end - start)
+	var $pos = start
+	while $pos < end {
 		byte = byte_at(bytes, $pos)
-		if byte == '"' {
-			text = match Str.from_utf8($buffer) {
-				Ok(decoded) => decoded
-				Err(BadUtf8(_)) => return fail(start, InvalidUtf8)
-			}
-			return Ok({ value: text, pos: $pos + 1, nodes: 0 })
-		}
-		if byte < 0x20 {
-			return fail($pos, UnescapedControl)
-		}
 		if byte != '\\' {
 			$buffer = $buffer.append(byte)
 			$pos = $pos + 1
 		} else {
-			if $pos + 1 >= bytes.len() {
-				return fail($pos, UnexpectedEnd)
-			}
 			escape = byte_at(bytes, $pos + 1)
 			if escape == 'u' {
 				high = hex4(bytes, $pos + 2)?
 				if high >= 0xDC00 and high <= 0xDFFF {
-					return fail($pos, InvalidEscape)
+					return fail($pos, LoneSurrogate)
 				}
 				if high >= 0xD800 and high <= 0xDBFF {
 					if byte_at(bytes, $pos + 6) != '\\' or byte_at(bytes, $pos + 7) != 'u' {
-						return fail($pos, InvalidEscape)
+						return fail($pos, LoneSurrogate)
 					}
 					low = hex4(bytes, $pos + 8)?
 					if low < 0xDC00 or low > 0xDFFF {
-						return fail($pos + 6, InvalidEscape)
+						return fail($pos, LoneSurrogate)
 					}
-					scalar = 0x10000 + (high - 0xD800) * 0x400 + (low - 0xDC00)
-					$buffer = append_scalar($buffer, scalar)
+					$buffer = append_scalar($buffer, 0x10000 + (high - 0xD800) * 0x400 + (low - 0xDC00))
 					$pos = $pos + 12
 				} else {
 					$buffer = append_scalar($buffer, high)
@@ -436,20 +515,132 @@ parse_escaped_string = |bytes, start, first_escape| {
 			}
 		}
 	}
-	fail($pos, UnexpectedEnd)
+	# Unreachable: the raw bytes were valid UTF-8, an escape is ASCII, and a
+	# decoded escape is a whole scalar value.
+	Str.from_utf8($buffer).map_err(|_| { offset: start, problem: InvalidUtf8 })
 }
 
-parse_default : Str -> Try(JsonTree.Value, JsonTree.Error)
-parse_default = |text| JsonTree.parse(text.to_utf8(), JsonTree.default_limits)
+test_limits : JsonTree.Limits
+test_limits = { max_bytes: 1_000_000, max_depth: 64, max_nodes: 1_000_000 }
 
-expect parse_default("  null ") == Ok(Null)
-expect parse_default("[true,false]") == Ok(Array([Bool(True), Bool(False)]))
-expect parse_default("-0.5e+3") == Ok(Number("-0.5e+3"))
-expect parse_default("{\"a\":\"x\\u00e9\\ud83d\\ude00\"}") == Ok(Object([{ key: "a", value: String("xé😀") }]))
-expect parse_default("{\"a\":1,\"a\":2}") == Err({ offset: 7, problem: DuplicateKey("a") })
-expect parse_default("01") == Err({ offset: 1, problem: TrailingContent })
-expect parse_default("[1,]") == Err({ offset: 3, problem: UnexpectedByte })
-expect parse_default("\"a\nb\"") == Err({ offset: 2, problem: UnescapedControl })
-expect JsonTree.parse("[[[]]]".to_utf8(), { ..JsonTree.default_limits, max_depth: 2 }) == Err({ offset: 2, problem: DepthLimit })
-expect JsonTree.parse("[1,2]".to_utf8(), { ..JsonTree.default_limits, max_nodes: 2 }) == Err({ offset: 3, problem: NodesLimit })
-expect JsonTree.parse("[]".to_utf8(), { ..JsonTree.default_limits, max_bytes: 1 }) == Err({ offset: 0, problem: BytesLimit })
+parse_text : Str -> Try(JsonTree.Value, JsonTree.Error)
+parse_text = |text| JsonTree.parse(text.to_utf8(), test_limits)
+
+problem_at : Str -> Try(U64, [Accepted])
+problem_at = |text| match parse_text(text) {
+	Ok(_) => Err(Accepted)
+	Err(error) => Ok(error.offset)
+}
+
+expect parse_text("  null ") == Ok(Null)
+expect parse_text("[true,false]") == Ok(Array([Bool(True), Bool(False)]))
+expect parse_text("-0.5e+3") == Ok(Number("-0.5e+3"))
+expect parse_text("123456789012345678901234567890") == Ok(Number("123456789012345678901234567890"))
+expect parse_text("{\"a\":\"x\\u00e9\\ud83d\\ude00\"}") == Ok(Object([{ key: "a", value: String("xé😀") }]))
+expect parse_text("\"\\\"\\\\\\/\\b\\f\\n\\r\\t\"") == Ok(String("\"\\/\u(8)\u(c)\n\r\t"))
+expect parse_text("\"a\\u0000b\"") == Ok(String("a\u(0)b"))
+expect parse_text("{\"b\":1,\"a\":2}") == Ok(Object([{ key: "b", value: Number("1") }, { key: "a", value: Number("2") }]))
+
+# Errors carry the offset of the offending byte.
+expect parse_text("{\"a\":1,\"a\":2}") == Err({ offset: 7, problem: DuplicateKey("a") })
+expect parse_text("01") == Err({ offset: 1, problem: TrailingContent })
+expect parse_text("[1,]") == Err({ offset: 3, problem: UnexpectedByte })
+expect parse_text("\"a\nb\"") == Err({ offset: 2, problem: UnescapedControl })
+expect parse_text("[\"ab\\x\"]") == Err({ offset: 4, problem: InvalidEscape })
+expect parse_text("\"\\ud800\"") == Err({ offset: 1, problem: LoneSurrogate })
+expect parse_text("\"\\udc00\\ud800\"") == Err({ offset: 1, problem: LoneSurrogate })
+expect parse_text("\"x\\ud800\\u0041\"") == Err({ offset: 2, problem: LoneSurrogate })
+expect parse_text("\"\\u12\"") == Err({ offset: 5, problem: InvalidEscape })
+expect parse_text("[1.]") == Err({ offset: 3, problem: InvalidNumber })
+expect parse_text("[\"abc") == Err({ offset: 5, problem: UnexpectedEnd })
+expect parse_text("") == Err({ offset: 0, problem: UnexpectedEnd })
+expect parse_text("tru") == Err({ offset: 0, problem: UnexpectedByte })
+
+# Invalid UTF-8 is rejected at its byte, inside or outside a string, with or
+# without escapes; so is a byte order mark.
+expect JsonTree.parse([0x22, 0x61, 0xC3, 0x22], test_limits) == Err({ offset: 2, problem: InvalidUtf8 })
+expect JsonTree.parse([0x22, 0x5C, 0x6E, 0xFF, 0x22], test_limits) == Err({ offset: 3, problem: InvalidUtf8 })
+expect JsonTree.parse([0x22, 0xED, 0xA0, 0x80, 0x22], test_limits) == Err({ offset: 1, problem: InvalidUtf8 })
+expect JsonTree.parse([0xEF, 0xBB, 0xBF, 0x7B, 0x7D], test_limits) == Err({ offset: 0, problem: UnexpectedByte })
+
+# Duplicate keys are found on both sides of the switch to a hash set.
+expect problem_at("{\"a\":0,\"b\":0,\"c\":0,\"d\":0,\"e\":0,\"f\":0,\"g\":0,\"a\":0}") == Ok(43)
+expect problem_at("{\"a\":0,\"b\":0,\"c\":0,\"d\":0,\"e\":0,\"f\":0,\"g\":0,\"h\":0,\"a\":0}") == Ok(49)
+expect problem_at("{\"a\":0,\"b\":0,\"c\":0,\"d\":0,\"e\":0,\"f\":0,\"g\":0,\"h\":0,\"i\":0,\"i\":0}") == Ok(55)
+expect parse_text("{\"a\":{\"a\":1},\"b\":[{\"a\":1},{\"a\":2}]}").is_ok()
+
+# Each limit rejects one past its bound and accepts its bound.
+expect JsonTree.parse("[[[]]]".to_utf8(), { ..test_limits, max_depth: 2 }) == Err({ offset: 2, problem: DepthLimit })
+expect JsonTree.parse("[[[]]]".to_utf8(), { ..test_limits, max_depth: 3 }).is_ok()
+expect JsonTree.parse("[1,2]".to_utf8(), { ..test_limits, max_nodes: 2 }) == Err({ offset: 3, problem: NodesLimit })
+expect JsonTree.parse("[1,2]".to_utf8(), { ..test_limits, max_nodes: 3 }).is_ok()
+expect JsonTree.parse("[]".to_utf8(), { ..test_limits, max_bytes: 1 }) == Err({ offset: 0, problem: BytesLimit })
+expect JsonTree.parse("[]".to_utf8(), { ..test_limits, max_bytes: 2 }).is_ok()
+
+## Scaling evidence: for each input shape, an input 16 times larger costs at
+## most 10% more work per byte than the small one, and work never exceeds four
+## units per input byte. A quadratic duplicate-key check, or rescanning the
+## input per value, would break both.
+repeat_join : Str, Str, U64 -> Str
+repeat_join = |item, separator, count| {
+	var $parts = List.with_capacity(count)
+	var $index = 0
+	while $index < count {
+		$parts = $parts.append(item)
+		$index = $index + 1
+	}
+	Str.join_with($parts, separator)
+}
+
+wide_object : U64 -> Str
+wide_object = |count| {
+	var $parts = List.with_capacity(count)
+	var $index = 0
+	while $index < count {
+		$parts = $parts.append("\"key${$index.to_str()}\":${$index.to_str()}")
+		$index = $index + 1
+	}
+	"{${Str.join_with($parts, ",")}}"
+}
+
+nested_arrays : U64, U64 -> Str
+nested_arrays = |depth, count| {
+	inner = "${Str.repeat("[", depth)}1${Str.repeat("]", depth)}"
+	"[${repeat_join(inner, ",", count)}]"
+}
+
+## A JSON document of `size` repetitions of one shape.
+shape_input : [Wide, Array, Escaped, Plain, Nested, Records], U64 -> List(U8)
+shape_input = |shape, size| {
+	text = match shape {
+		Wide => wide_object(size)
+		Array => "[${repeat_join("12.5e-3", ",", size)}]"
+		Escaped => "\"${Str.repeat("a\\n\\u00e9\\ud83d\\ude00", size)}\""
+		Plain => "\"${Str.repeat("plain text é ", size)}\""
+		Nested => nested_arrays(32, size)
+		Records => "[${repeat_join("{\"type\":\"text\",\"a\":true,\"b\":null,\"c\":\"x\"}", ",", size)}]"
+	}
+	text.to_utf8()
+}
+
+work_of : List(U8) -> U64
+work_of = |bytes| match JsonTree.parse_measured(bytes, test_limits) {
+	Ok(measured) => measured.work
+	Err(_) => 0
+}
+
+scales_linearly : [Wide, Array, Escaped, Plain, Nested, Records] -> Bool
+scales_linearly = |shape| {
+	small = shape_input(shape, 50)
+	large = shape_input(shape, 800)
+	small_work = work_of(small)
+	large_work = work_of(large)
+	small_work > 0 and 10 * large_work * small.len() <= 11 * small_work * large.len() and large_work <= 4 * large.len()
+}
+
+expect scales_linearly(Wide)
+expect scales_linearly(Array)
+expect scales_linearly(Escaped)
+expect scales_linearly(Plain)
+expect scales_linearly(Nested)
+expect scales_linearly(Records)

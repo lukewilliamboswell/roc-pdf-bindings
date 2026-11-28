@@ -1,5 +1,5 @@
 platform ""
-    requires {} { render : List(U8), List(Abi.Resource) -> Abi.Outcome }
+    requires {} { render : List(U8), List(Abi.Resource), Abi.Limits -> Abi.Outcome }
     exposes [Abi, Wire]
     packages {}
     provides { "roc_pdf_render": render_for_host }
@@ -15,7 +15,8 @@ platform ""
 import Abi
 import Wire
 
-## The module's one entrypoint. The host passes the request JSON and the
-## resource table; the result is PDF bytes or the diagnostics JSON.
-render_for_host : List(U8), List(Abi.Resource) -> Abi.Outcome
-render_for_host = |json, resources| render(json, resources)
+## The module's one entrypoint. The host passes the request JSON, the
+## resource table and the shim's limits; the result is PDF bytes or the
+## diagnostics JSON.
+render_for_host : List(U8), List(Abi.Resource), Abi.Limits -> Abi.Outcome
+render_for_host = |json, resources, limits| render(json, resources, limits)

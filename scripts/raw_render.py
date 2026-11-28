@@ -2,27 +2,50 @@
 """Render one request through dist/roc_pdf.wasm using only the raw module ABI
 (no wrapper package), from Python with wasmtime.
 
-    python scripts/raw_render.py <module.wasm> <request.json> <output> [name=path ...]
+    python scripts/raw_render.py <module.wasm> <request.json> <output> [--limit name=value ...] [name=path | name=zeros:N ...]
+
+`--limit` overrides one of the six limits of `rp_render` (docs/limits.md); an
+omitted limit is passed as 0, the module default. A resource is a file, or
+`zeros:N` for N zero bytes written straight into module memory.
 
 Writes the PDF to <output> and exits 0, or writes the diagnostics JSON to
-<output> and exits 3. A trap exits 1.
+<output> and exits 3. A WebAssembly trap exits 4; a usage error exits 2.
 """
 
+import ctypes
+import re
 import sys
 import time
 from pathlib import Path
 
 import wasmtime
 
-ABI_VERSION = 1
-MAX_MEMORY_BYTES = 1024 * 1024 * 1024
+ABI_VERSION = 2
+# The order of the limit arguments of rp_render, after json_ptr and json_len.
+LIMITS = ["max_json_bytes", "max_json_depth", "max_json_nodes", "max_resource_count", "max_resource_bytes", "max_memory_bytes"]
+
+
+def usage(message: str) -> int:
+    print(message, file=sys.stderr)
+    print(__doc__, file=sys.stderr)
+    return 2
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) < 3:
-        print(__doc__, file=sys.stderr)
-        return 2
-    module_path, request_path, output_path, *resource_args = argv
+    limits = dict.fromkeys(LIMITS, 0)
+    positional = []
+    args = iter(argv)
+    for arg in args:
+        if arg == "--limit":
+            name, _, value = next(args, "").partition("=")
+            if name not in limits or not value.isdigit() or int(value) > 0xFFFFFFFF:
+                return usage(f"bad limit '{name}={value}'")
+            limits[name] = int(value)
+        else:
+            positional.append(arg)
+    if len(positional) < 3:
+        return usage("missing arguments")
+    module_path, request_path, output_path, *resource_args = positional
 
     started = time.perf_counter()
     engine = wasmtime.Engine()
@@ -40,23 +63,39 @@ def main(argv: list[str]) -> int:
     if call("rp_abi_version") != ABI_VERSION:
         raise RuntimeError(f"module ABI {call('rp_abi_version')} is not {ABI_VERSION}")
 
+    def reserve(length: int) -> int:
+        return call("rp_alloc", length) if length else 0
+
     def put(data: bytes) -> int:
-        if not data:
-            return 0
-        ptr = call("rp_alloc", len(data))
-        memory.write(store, data, ptr)
+        ptr = reserve(len(data))
+        if data:
+            memory.write(store, data, ptr)
         return ptr
 
-    for arg in resource_args:
-        name, _, path = arg.partition("=")
-        name_bytes = name.encode("utf-8")
-        data = Path(path).read_bytes()
-        name_ptr = put(name_bytes)
-        ptr = put(data)
-        call("rp_add_resource", name_ptr, len(name_bytes), ptr, len(data))
+    try:
+        for arg in resource_args:
+            name, sep, source = arg.partition("=")
+            if not sep:
+                return usage(f"bad resource '{arg}'")
+            name_bytes = name.encode("utf-8")
+            name_ptr = put(name_bytes)
+            zeros = re.fullmatch(r"zeros:(\d+)", source)
+            if zeros:
+                length = int(zeros.group(1))
+                ptr = reserve(length)
+                if length:
+                    ctypes.memset(ctypes.addressof(memory.data_ptr(store).contents) + ptr, 0, length)
+            else:
+                data = Path(source).read_bytes()
+                length = len(data)
+                ptr = put(data)
+            call("rp_add_resource", name_ptr, len(name_bytes), ptr, length)
 
-    request = Path(request_path).read_bytes()
-    status = call("rp_render", put(request), len(request), MAX_MEMORY_BYTES)
+        request = Path(request_path).read_bytes()
+        status = call("rp_render", put(request), len(request), *(limits[name] for name in LIMITS))
+    except wasmtime.Trap as trap:
+        print(f"python: trap: {trap.message}", file=sys.stderr)
+        return 4
     rendered = time.perf_counter()
     ptr = call("rp_result_ptr")
     length = call("rp_result_len")

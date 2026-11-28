@@ -1,0 +1,99 @@
+[
+  {
+    "name": "max_json_bytes: the default rejects 16 MiB of trailing whitespace",
+    "request": { "base": "skeleton", "trailing_spaces": 16777216 },
+    "expect": { "error": "limit_exceeded", "feature": "wire.max_json_bytes" }
+  },
+  {
+    "name": "max_json_bytes: an override accepts it",
+    "request": { "base": "skeleton", "trailing_spaces": 16777216 },
+    "limits": { "max_json_bytes": 16781312 },
+    "expect": "skeleton"
+  },
+  {
+    "name": "max_json_bytes: an override below the request rejects it",
+    "request": { "base": "skeleton" },
+    "limits": { "max_json_bytes": 1000 },
+    "expect": { "error": "limit_exceeded", "feature": "wire.max_json_bytes" }
+  },
+  {
+    "name": "max_json_depth: the default rejects 130 nested arrays",
+    "request": { "base": "title", "title": { "nested_arrays": 130 } },
+    "expect": { "error": "limit_exceeded", "feature": "wire.max_json_depth" }
+  },
+  {
+    "name": "max_json_depth: an override parses them",
+    "request": { "base": "title", "title": { "nested_arrays": 130 } },
+    "limits": { "max_json_depth": 200 },
+    "expect": { "error": "invalid_request", "feature": "wire.wrong_type", "path": "/document/title" }
+  },
+  {
+    "name": "max_json_depth: an override below the skeleton rejects it",
+    "request": { "base": "skeleton" },
+    "limits": { "max_json_depth": 3 },
+    "expect": { "error": "limit_exceeded", "feature": "wire.max_json_depth" }
+  },
+  {
+    "name": "max_json_nodes: the default rejects a million-element array",
+    "request": { "base": "title", "title": { "zeros": 1000000 } },
+    "expect": { "error": "limit_exceeded", "feature": "wire.max_json_nodes" }
+  },
+  {
+    "name": "max_json_nodes: an override parses it",
+    "request": { "base": "title", "title": { "zeros": 1000000 } },
+    "limits": { "max_json_nodes": 2000000 },
+    "expect": { "error": "invalid_request", "feature": "wire.wrong_type", "path": "/document/title" }
+  },
+  {
+    "name": "max_json_nodes: an override below the skeleton rejects it",
+    "request": { "base": "skeleton" },
+    "limits": { "max_json_nodes": 10 },
+    "expect": { "error": "limit_exceeded", "feature": "wire.max_json_nodes" }
+  },
+  {
+    "name": "max_resource_count: the default rejects 1025 resources",
+    "request": { "base": "skeleton" },
+    "resources": { "count": 1025, "bytes_each": 1 },
+    "expect": { "error": "limit_exceeded", "feature": "wire.max_resource_count" }
+  },
+  {
+    "name": "max_resource_count: an override admits them",
+    "request": { "base": "skeleton" },
+    "resources": { "count": 1025, "bytes_each": 1 },
+    "limits": { "max_resource_count": 1025 },
+    "expect": { "error": "invalid_resource", "feature": "wire.unreferenced_resource" }
+  },
+  {
+    "name": "max_resource_bytes: the default rejects 256 MiB and one byte",
+    "request": { "base": "skeleton" },
+    "resources": { "count": 1, "bytes_each": 268435457 },
+    "expect": { "error": "limit_exceeded", "feature": "wire.max_resource_bytes" }
+  },
+  {
+    "name": "max_resource_bytes: an override admits them",
+    "request": { "base": "skeleton" },
+    "resources": { "count": 1, "bytes_each": 268435457 },
+    "limits": { "max_resource_bytes": 268435457 },
+    "expect": { "error": "invalid_resource", "feature": "wire.unreferenced_resource" }
+  },
+  {
+    "name": "max_memory_bytes: the default traps on 1 GiB of live resources",
+    "request": { "base": "skeleton" },
+    "resources": { "count": 1, "bytes_each": 1073741825 },
+    "limits": { "max_resource_bytes": 1073741825 },
+    "expect": "trap"
+  },
+  {
+    "name": "max_memory_bytes: an override admits them",
+    "request": { "base": "skeleton" },
+    "resources": { "count": 1, "bytes_each": 1073741825 },
+    "limits": { "max_resource_bytes": 1073741825, "max_memory_bytes": 1342177280 },
+    "expect": { "error": "invalid_resource", "feature": "wire.unreferenced_resource" }
+  },
+  {
+    "name": "max_memory_bytes: an override below the skeleton's peak traps",
+    "request": { "base": "skeleton" },
+    "limits": { "max_memory_bytes": 1048576 },
+    "expect": "trap"
+  }
+]

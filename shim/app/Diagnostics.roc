@@ -1,46 +1,99 @@
 import pf.Wire
 import pdf.Conformance
+import pdf.Metadata
 import pdf.Pdf
 import Decode
 import JsonTree
 
 ## Rejections as `Wire.Response` values, and their JSON encoding.
 ##
-## Walking-skeleton version: work package 3 adds the JSON Pointer
-## translation of package diagnostic paths and the remaining `Pdf.Error`
-## detail; the constructors and `encode` keep their signatures.
+## Package diagnostics keep roc-pdf's authored paths in `details` and gain a
+## JSON Pointer `path` translated from the first of them (see `pointer`).
 Diagnostics := [].{
-	parse_error : JsonTree.Error -> Wire.Response
-	parse_error = |error| {
-		message = "invalid JSON at byte ${error.offset.to_str()}: ${parse_problem(error.problem)}"
-		feature = match error.problem {
-			BytesLimit | DepthLimit | NodesLimit => "wire.json_limit"
-			_ => "wire.invalid_json"
+	## A request the JSON parser rejected. A limit is `limit_exceeded` with
+	## the limit's name as its feature; anything else is invalid JSON. Both
+	## carry the byte offset.
+	parse_error : JsonTree.Error, JsonTree.Limits -> Wire.Response
+	parse_error = |error, limits| {
+		at = "at byte ${error.offset.to_str()}"
+		offset = Set(error.offset)
+		match error.problem {
+			BytesLimit => limit_response("max_json_bytes", limits.max_bytes, "the request JSON is larger than max_json_bytes (${limits.max_bytes.to_str()} bytes)", offset)
+			DepthLimit => limit_response("max_json_depth", limits.max_depth, "the request JSON nests deeper than max_json_depth (${limits.max_depth.to_str()}) ${at}", offset)
+			NodesLimit => limit_response("max_json_nodes", limits.max_nodes, "the request JSON has more values than max_json_nodes (${limits.max_nodes.to_str()}) ${at}", offset)
+			problem => single(InvalidRequest, { ..shim_diagnostic("invalid_request", "wire.invalid_json", "invalid JSON ${at}: ${parse_problem(problem)}"), offset })
 		}
-		kind = match error.problem {
-			BytesLimit | DepthLimit | NodesLimit => LimitExceeded
-			_ => InvalidRequest
-		}
-		single(kind, { code: "invalid_request", details: [], feature: Set(feature), message, path: Unset })
 	}
 
+	## A shim limit other than the JSON parser's, such as `max_resource_count`.
+	limit_error : Str, U64, Str -> Wire.Response
+	limit_error = |limit, value, message| limit_response(limit, value, message, Unset)
+
 	decode_error : Decode.Error -> Wire.Response
-	decode_error = |error| single(InvalidRequest, { code: "invalid_request", details: [], feature: Set(error.feature), message: error.message, path: Set(error.path) })
+	decode_error = |error| single(InvalidRequest, { ..shim_diagnostic("invalid_request", error.feature, error.message), path: Set(error.path) })
 
 	request_error : Str, Str, Str -> Wire.Response
-	request_error = |feature, path, message| single(InvalidRequest, { code: "invalid_request", details: [], feature: Set(feature), message, path: Set(path) })
+	request_error = |feature, path, message| single(InvalidRequest, { ..shim_diagnostic("invalid_request", feature, message), path: Set(path) })
 
 	resource_error : Str, Str -> Wire.Response
-	resource_error = |feature, message| single(InvalidResource, { code: "invalid_resource", details: [], feature: Set(feature), message, path: Unset })
+	resource_error = |feature, message| single(InvalidResource, shim_diagnostic("invalid_resource", feature, message))
 
-	pdf_error : Pdf.Error -> Wire.Response
-	pdf_error = |error| match error {
+	## A facade error. `request` is the parsed request, against which each
+	## translated path is checked.
+	pdf_error : Pdf.Error, JsonTree.Value -> Wire.Response
+	pdf_error = |error, request| match error {
 		InvalidDocument(batch) => {
-			diagnostics: batch.diagnostics.map(package_diagnostic),
-			error: InvalidDocument,
+			diagnostics: batch.diagnostics.map(|diagnostic| package_diagnostic(diagnostic, request)),
+			error: batch_kind(batch.diagnostics),
 			truncated: batch.truncation == Truncated,
 		}
-		_ => single(InvalidDocument, { code: "invalid_document", details: [], feature: Unset, message: Str.inspect(error), path: Unset })
+		InternalGenerationFailure => single(InvalidDocument, shim_diagnostic("internal_invariant", "pipeline.internal_generation_failure", "roc-pdf failed to generate the document; this is a defect in roc-pdf or the bindings, please report it"))
+		InvalidFontResource(problem) => single(InvalidResource, shim_diagnostic("invalid_resource", "font.resource", "a font resource is invalid: ${Str.inspect(problem)}"))
+		InvalidFontSelection(problems) => {
+			diagnostics: problems.map(|problem| shim_diagnostic("invalid_document", "font.selection", "the document's text cannot be set in the selected fonts: ${Str.inspect(problem)}")),
+			error: InvalidDocument,
+			truncated: False,
+		}
+		InvalidMetadata(problem) => single(InvalidDocument, metadata_diagnostic(problem, request))
+		InvalidNavigation(problem) => single(InvalidDocument, shim_diagnostic("invalid_document", "navigation", "the document's navigation is invalid: ${Str.inspect(problem)}"))
+	}
+
+	## The JSON Pointer of roc-pdf authored path `path`, such as
+	## `contents[0].table.body_rows[0].cells[0]`, in the request `request`:
+	## `/document/contents/0/body_rows/0/cells/0`.
+	##
+	## Each dotted segment is a field name with an optional `[index]`. A field
+	## the current JSON object has becomes a pointer token; a segment that
+	## instead equals the object's `"type"` names the variant of a tagged
+	## union and is dropped; an index must select an element of the current
+	## array. Any other path, including one whose segment both names a field
+	## and the variant, is `Untranslatable` and the diagnostic has no `path`.
+	pointer : Str, JsonTree.Value -> Try(Str, [Untranslatable])
+	pointer = |path, request| {
+		var $node = member(request, "document")?
+		var $tokens = List.with_capacity(16)
+		$tokens = $tokens.append("/document")
+		for segment in path.split_on(".") {
+			parsed = parse_segment(segment)?
+			field = member($node, parsed.name)
+			variant = type_name($node) == Ok(parsed.name)
+			if variant {
+				if field.is_ok() or parsed.index != NoIndex {
+					return Err(Untranslatable)
+				}
+			} else {
+				$node = field?
+				$tokens = $tokens.append("/${parsed.name}")
+			}
+			match parsed.index {
+				Index(position) => {
+					$node = element($node, position)?
+					$tokens = $tokens.append("/${position.to_str()}")
+				}
+				NoIndex => {}
+			}
+		}
+		Ok(Str.join_with($tokens, ""))
 	}
 
 	## The response as compact JSON, fields in a fixed order.
@@ -67,15 +120,35 @@ Diagnostics := [].{
 single : Wire.ErrorKind, Wire.Diagnostic -> Wire.Response
 single = |kind, diagnostic| { diagnostics: [diagnostic], error: kind, truncated: False }
 
+## A diagnostic of the shim itself: no stage, clauses or requirements.
+shim_diagnostic : Str, Str, Str -> Wire.Diagnostic
+shim_diagnostic = |code, feature, message| {
+	clause_references: [],
+	code,
+	details: [],
+	feature: Set(feature),
+	message,
+	offset: Unset,
+	path: Unset,
+	requirement_ids: [],
+	stage: Unset,
+}
+
+## `limit_exceeded` for shim limit `limit`; the feature is `wire.<limit>` and
+## `details` holds the limit's name and value.
+limit_response : Str, U64, Str, [Set(U64), Unset] -> Wire.Response
+limit_response = |limit, value, message, offset| single(LimitExceeded, { ..shim_diagnostic("budget_exceeded", "wire.${limit}", message), details: [limit, value.to_str()], offset })
+
 parse_problem : JsonTree.Problem -> Str
 parse_problem = |problem| match problem {
-	BytesLimit => "the request is larger than max_json_bytes"
-	DepthLimit => "nesting is deeper than max_json_depth"
+	BytesLimit => "the input is larger than its limit"
+	DepthLimit => "nesting is deeper than its limit"
 	DuplicateKey(key) => "duplicate key \"${key}\""
 	InvalidEscape => "invalid escape sequence"
 	InvalidNumber => "invalid number"
 	InvalidUtf8 => "invalid UTF-8"
-	NodesLimit => "more values than max_json_nodes"
+	LoneSurrogate => "a \\u escape encodes a lone surrogate"
+	NodesLimit => "more values than its limit"
 	TrailingContent => "content after the top-level value"
 	UnexpectedByte => "unexpected character"
 	UnexpectedEnd => "unexpected end of input"
@@ -89,6 +162,30 @@ error_kind = |kind| match kind {
 	InvalidResource => "invalid_resource"
 	LimitExceeded => "limit_exceeded"
 	UnsupportedFeature => "unsupported_feature"
+}
+
+## A batch whose every diagnostic is a budget is `limit_exceeded`, one whose
+## every diagnostic is an unavailable feature is `unsupported_feature`, and
+## any other batch is `invalid_document`.
+batch_kind : List(Conformance.Diagnostic) -> Wire.ErrorKind
+batch_kind = |diagnostics| {
+	var $budgets = True
+	var $features = True
+	for diagnostic in diagnostics {
+		budget = diagnostic.code == BudgetExceeded
+		feature = diagnostic.code == FeatureUnavailable
+		$budgets = $budgets and budget
+		$features = $features and feature
+	}
+	if diagnostics.is_empty() {
+		InvalidDocument
+	} else if $budgets {
+		LimitExceeded
+	} else if $features {
+		UnsupportedFeature
+	} else {
+		InvalidDocument
+	}
 }
 
 diagnostic_code : Conformance.DiagnosticCode -> Str
@@ -110,8 +207,23 @@ diagnostic_code = |code| match code {
 	ProfileRequirementViolated => "profile_requirement_violated"
 }
 
-package_diagnostic : Conformance.Diagnostic -> Wire.Diagnostic
-package_diagnostic = |diagnostic| {
+validation_stage : Conformance.ValidationStage -> Wire.ValidationStage
+validation_stage = |stage| match stage {
+	AuthoringValidation => AuthoringValidation
+	LoweredPlanValidation => LoweredPlanValidation
+	ProfileValidation => ProfileValidation
+}
+
+stage_name : Wire.ValidationStage -> Str
+stage_name = |stage| match stage {
+	AuthoringValidation => "authoring_validation"
+	LoweredPlanValidation => "lowered_plan_validation"
+	ProfileValidation => "profile_validation"
+}
+
+package_diagnostic : Conformance.Diagnostic, JsonTree.Value -> Wire.Diagnostic
+package_diagnostic = |diagnostic, request| {
+	clause_references: diagnostic.clause_references,
 	code: diagnostic_code(diagnostic.code),
 	details: diagnostic.details,
 	feature: match diagnostic.feature {
@@ -119,7 +231,93 @@ package_diagnostic = |diagnostic| {
 		NoFeature => Unset
 	},
 	message: diagnostic.message,
-	path: Unset,
+	offset: Unset,
+	path: match diagnostic.details {
+		[first, ..] => translated(first, request)
+		[] => Unset
+	},
+	requirement_ids: diagnostic.requirement_ids,
+	stage: Set(validation_stage(diagnostic.stage)),
+}
+
+translated : Str, JsonTree.Value -> [Set(Str), Unset]
+translated = |path, request| match Diagnostics.pointer(path, request) {
+	Ok(found) => Set(found)
+	Err(Untranslatable) => Unset
+}
+
+## A metadata problem names the document's `title` or `language`.
+metadata_diagnostic : Metadata.Error, JsonTree.Value -> Wire.Diagnostic
+metadata_diagnostic = |problem, request| {
+	{ feature, field, message } = match problem {
+		EmptyLanguage => { feature: "metadata.language", field: Set("language"), message: "the document language is empty" }
+		EmptyTitle => { feature: "metadata.title", field: Set("title"), message: "the document title is empty" }
+		InvalidTimestamp(_) => { feature: "metadata.timestamp", field: Unset, message: "a document timestamp is not of the form YYYY-MM-DDThh:mm:ssZ" }
+		InvalidTitleScalar({ offset }) => { feature: "metadata.title", field: Set("title"), message: "the document title has a character XML cannot represent at byte ${offset.to_str()}" }
+		LanguageNotCanonicalCase({ offset }) => { feature: "metadata.language", field: Set("language"), message: "the document language is not in canonical case at byte ${offset.to_str()}" }
+		LanguageTooLong({ attempted, limit }) => { feature: "metadata.language", field: Set("language"), message: "the document language is ${attempted.to_str()} bytes; the limit is ${limit.to_str()}" }
+		MalformedLanguageTag({ offset }) => { feature: "metadata.language", field: Set("language"), message: "the document language is not a well-formed language tag at byte ${offset.to_str()}" }
+		TitleTooLong({ attempted, limit }) => { feature: "metadata.title", field: Set("title"), message: "the document title is ${attempted.to_str()} bytes; the limit is ${limit.to_str()}" }
+		UnsupportedLanguageForm({ offset }) => { feature: "metadata.language", field: Set("language"), message: "the document language uses an unsupported tag form at byte ${offset.to_str()}" }
+	}
+	base = shim_diagnostic("invalid_document", feature, message)
+	match field {
+		Set(name) => { ..base, details: [name], path: translated(name, request) }
+		Unset => base
+	}
+}
+
+## One segment of an authored path: `name` or `name[index]`, where a name is
+## lower-case ASCII letters, digits and underscores.
+parse_segment : Str -> Try({ index : [Index(U64), NoIndex], name : Str }, [Untranslatable])
+parse_segment = |segment| {
+	bytes = segment.to_utf8()
+	var $length = 0
+	while $length < bytes.len() and is_name_byte(bytes.get($length) ?? 0) {
+		$length = $length + 1
+	}
+	if $length == 0 {
+		return Err(Untranslatable)
+	}
+	name = Str.from_utf8(bytes.sublist({ start: 0, len: $length })).map_err(|_| Untranslatable)?
+	if $length == bytes.len() {
+		return Ok({ index: NoIndex, name })
+	}
+	digits = bytes.sublist({ start: $length + 1, len: bytes.len() - $length - 2 })
+	if bytes.get($length) != Ok('[') or bytes.last() != Ok(']') or digits.is_empty() or !digits.all(|byte| byte >= '0' and byte <= '9') {
+		return Err(Untranslatable)
+	}
+	text = Str.from_utf8(digits).map_err(|_| Untranslatable)?
+	position = U64.from_str(text).map_err(|_| Untranslatable)?
+	Ok({ index: Index(position), name })
+}
+
+is_name_byte : U8 -> Bool
+is_name_byte = |byte| (byte >= 'a' and byte <= 'z') or (byte >= '0' and byte <= '9') or byte == '_'
+
+member : JsonTree.Value, Str -> Try(JsonTree.Value, [Untranslatable])
+member = |value, key| match value {
+	Object(members) => {
+		for found in members {
+			if found.key == key {
+				return Ok(found.value)
+			}
+		}
+		Err(Untranslatable)
+	}
+	_ => Err(Untranslatable)
+}
+
+type_name : JsonTree.Value -> Try(Str, [Untranslatable])
+type_name = |value| match member(value, "type") {
+	Ok(String(name)) => Ok(name)
+	_ => Err(Untranslatable)
+}
+
+element : JsonTree.Value, U64 -> Try(JsonTree.Value, [Untranslatable])
+element = |value, position| match value {
+	Array(items) => items.get(position).map_err(|_| Untranslatable)
+	_ => Err(Untranslatable)
 }
 
 append_diagnostic : List(U8), Wire.Diagnostic -> List(U8)
@@ -130,21 +328,37 @@ append_diagnostic = |out, diagnostic| {
 		Set(feature) => append_string(append_text($out, ",\"feature\":"), feature)
 		Unset => $out
 	}
+	$out = match diagnostic.stage {
+		Set(stage) => append_string(append_text($out, ",\"stage\":"), stage_name(stage))
+		Unset => $out
+	}
 	$out = match diagnostic.path {
 		Set(path) => append_string(append_text($out, ",\"path\":"), path)
 		Unset => $out
 	}
+	$out = match diagnostic.offset {
+		Set(offset) => append_text(append_text($out, ",\"offset\":"), offset.to_str())
+		Unset => $out
+	}
 	$out = append_string(append_text($out, ",\"message\":"), diagnostic.message)
-	$out = append_text($out, ",\"details\":[")
+	$out = append_strings(append_text($out, ",\"details\":"), diagnostic.details)
+	$out = append_strings(append_text($out, ",\"clause_references\":"), diagnostic.clause_references)
+	$out = append_strings(append_text($out, ",\"requirement_ids\":"), diagnostic.requirement_ids)
+	$out.append('}')
+}
+
+append_strings : List(U8), List(Str) -> List(U8)
+append_strings = |out, items| {
+	var $out = out.append('[')
 	var $first = True
-	for detail in diagnostic.details {
+	for item in items {
 		if !$first {
 			$out = $out.append(',')
 		}
 		$first = False
-		$out = append_string($out, detail)
+		$out = append_string($out, item)
 	}
-	append_text($out, "]}")
+	$out.append(']')
 }
 
 ## Appends the UTF-8 bytes of `text` one at a time: `List.concat` sizes its
@@ -178,4 +392,78 @@ append_string = |out, text| {
 }
 
 expect Str.from_utf8(append_string([], "a\"\\\n")) == Ok("\"a\\\"\\\\\\u000a\"")
-expect Str.from_utf8(Diagnostics.encode(Diagnostics.request_error("wire.x", "/a", "m"))) == Ok("{\"error\":\"invalid_request\",\"truncated\":false,\"diagnostics\":[{\"code\":\"invalid_request\",\"feature\":\"wire.x\",\"path\":\"/a\",\"message\":\"m\",\"details\":[]}]}")
+expect Str.from_utf8(Diagnostics.encode(Diagnostics.request_error("wire.x", "/a", "m"))) == Ok("{\"error\":\"invalid_request\",\"truncated\":false,\"diagnostics\":[{\"code\":\"invalid_request\",\"feature\":\"wire.x\",\"path\":\"/a\",\"message\":\"m\",\"details\":[],\"clause_references\":[],\"requirement_ids\":[]}]}")
+expect Str.from_utf8(Diagnostics.encode(Diagnostics.parse_error({ offset: 3, problem: DepthLimit }, { max_bytes: 9, max_depth: 2, max_nodes: 9 }))) == Ok("{\"error\":\"limit_exceeded\",\"truncated\":false,\"diagnostics\":[{\"code\":\"budget_exceeded\",\"feature\":\"wire.max_json_depth\",\"offset\":3,\"message\":\"the request JSON nests deeper than max_json_depth (2) at byte 3\",\"details\":[\"max_json_depth\",\"2\"],\"clause_references\":[],\"requirement_ids\":[]}]}")
+expect Diagnostics.parse_error({ offset: 5, problem: DuplicateKey("a") }, { max_bytes: 9, max_depth: 2, max_nodes: 9 }).diagnostics.map(|d| (d.feature, d.offset)) == [(Set("wire.invalid_json"), Set(5))]
+
+## Path translation, one case per path form that roc-pdf's tests assert. The
+## request holds one of each shape the current wire types can express; forms
+## naming wire types that do not exist yet must translate to nothing.
+path_request : JsonTree.Value
+path_request = {
+	text = |value| Object([{ key: "text", value: String(value) }])
+	paragraph = Object([{ key: "type", value: String("paragraph") }, { key: "inlines", value: Array([text("a"), Object([{ key: "strong", value: Array([text("b")]) }])]) }])
+	cell = Object([{ key: "type", value: String("data") }, { key: "inlines", value: Array([text("c")]) }])
+	row = Object([{ key: "cells", value: Array([cell, cell]) }])
+	table = Object([
+		{ key: "type", value: String("table") },
+		{ key: "caption", value: Object([{ key: "caption", value: String("t") }]) },
+		{ key: "columns", value: Array([]) },
+		{ key: "header_rows", value: Array([row]) },
+		{ key: "body_rows", value: Array([row, row]) },
+	])
+	title = Object([{ key: "type", value: String("title") }, { key: "text", value: String("t") }])
+	document = Object([
+		{ key: "language", value: String("en") },
+		{ key: "title", value: String("t") },
+		{ key: "contents", value: Array([title, table, paragraph]) },
+	])
+	Object([{ key: "schema", value: Number("1") }, { key: "options", value: Object([]) }, { key: "document", value: document }])
+}
+
+translates : Str -> Try(Str, [Untranslatable])
+translates = |path| Diagnostics.pointer(path, path_request)
+
+# contents[n]: a top-level block.
+expect translates("contents[2]") == Ok("/document/contents/2")
+# contents[n].inlines[n]: an inline of a paragraph.
+expect translates("contents[2].inlines[1]") == Ok("/document/contents/2/inlines/1")
+# contents[n].table.body_rows[n]: a body row; `table` names the variant.
+expect translates("contents[1].table.body_rows[1]") == Ok("/document/contents/1/body_rows/1")
+# contents[n].table.body_rows[n].cells[n]: a body cell.
+expect translates("contents[1].table.body_rows[0].cells[1]") == Ok("/document/contents/1/body_rows/0/cells/1")
+# contents[n].table.header_rows[n].cells[n]: a header cell.
+expect translates("contents[1].table.header_rows[0].cells[0]") == Ok("/document/contents/1/header_rows/0/cells/0")
+# contents[n].caption: a table's caption.
+expect translates("contents[1].caption") == Ok("/document/contents/1/caption")
+# Metadata fields, which `metadata_diagnostic` names.
+expect translates("title") == Ok("/document/title")
+expect translates("language") == Ok("/document/language")
+# contents[n].inlines[n].inlines[n]: a nested inline. A `Strong` inline is a
+# keyed union whose payload is the list itself, so the JSON has no `inlines`
+# field to point into: no path rather than a guess.
+expect translates("contents[2].inlines[1].inlines[0]") == Err(Untranslatable)
+# Forms of facade features the wire types do not cover yet translate to
+# nothing until they do: groups, lists, entries, figures, fixed pages,
+# templates and associated files.
+expect translates("contents[1].contents[1]") == Err(Untranslatable)
+expect translates("contents[0].contents[0].contents[0]") == Err(Untranslatable)
+expect translates("contents[1].items[0].contents[1]") == Err(Untranslatable)
+expect translates("contents[0].entries[0].destinations[1]") == Err(Untranslatable)
+expect translates("contents[0].figure.caption") == Err(Untranslatable)
+expect translates("contents[0].drawing.commands[8]") == Err(Untranslatable)
+expect translates("pages[0].placements[1].field.id") == Err(Untranslatable)
+expect translates("pages[0].paint_order[1]") == Err(Untranslatable)
+expect translates("templates.first.header.start[0].inlines[1]") == Err(Untranslatable)
+expect translates("templates.first.lead.contents[1]") == Err(Untranslatable)
+expect translates("associated_files[0].filename") == Err(Untranslatable)
+# An index past the end, an index on an object, a variant with an index,
+# and text that is not a path all translate to nothing.
+expect translates("contents[3]") == Err(Untranslatable)
+expect translates("contents[1].caption[0]") == Err(Untranslatable)
+expect translates("contents[1].table[0].body_rows[0]") == Err(Untranslatable)
+expect translates("contents[0].table") == Err(Untranslatable)
+expect translates("") == Err(Untranslatable)
+expect translates("contents[01x]") == Err(Untranslatable)
+expect translates("Contents[0]") == Err(Untranslatable)
+expect translates("contents[]") == Err(Untranslatable)

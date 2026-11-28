@@ -440,10 +440,10 @@ Roc compiler that built the module and the module's SHA-256.
   custom blocks and chunked output are out of scope. The
   [coverage list](https://github.com/lukewilliamboswell/roc-pdf-bindings/blob/main/shim/app/FACADE_COVERAGE.md)
   records each item.
-- **Known roc-pdf defects.** Some invalid documents, such as zero or
-  extreme lengths, are reported as a `PdfInternalError` instead of a
-  diagnostic, and a few crash the render with an internal error. Each is a
-  roc-pdf 0.5.0 defect, listed with a reproducer in
+- **Known roc-pdf defects.** Some invalid documents, such as an empty
+  title block or extreme lengths, are reported as a `PdfInternalError`
+  instead of a diagnostic, and a few crash the render with an internal
+  error. Each is a roc-pdf 0.6.0 defect, listed with a reproducer in
   [`fuzz/known.json`](https://github.com/lukewilliamboswell/roc-pdf-bindings/blob/main/fuzz/known.json).
 
 ## Licence

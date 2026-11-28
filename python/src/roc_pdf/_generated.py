@@ -1944,7 +1944,7 @@ class PathDrawingCommand:
     """`Wire.DrawingCommand.Path`, written `{"type": "path", ...}`."""
 
     type: ClassVar[Literal["path"]] = "path"
-    path: Sequence[PathSegment]
+    segments: Sequence[PathSegment]
     style: PathStyle
 
     def to_json(self) -> JsonValue:
@@ -3252,11 +3252,11 @@ def image(
 
 def path(
     *,
-    path: Sequence[PathSegment],
+    segments: Sequence[PathSegment],
     style: PathStyle,
 ) -> PathDrawingCommand:
     """`PathDrawingCommand`, one `DrawingCommand`: `{"type": "path", ...}`."""
-    return PathDrawingCommand(path=path, style=style)
+    return PathDrawingCommand(segments=segments, style=style)
 
 
 def rectangle(
@@ -4366,7 +4366,7 @@ def _enc_ImageDrawingCommand(value: object, path: str) -> dict[str, JsonValue]:
 def _enc_PathDrawingCommand(value: object, path: str) -> dict[str, JsonValue]:
     v = _w.instance(value, PathDrawingCommand, path)
     out: dict[str, JsonValue] = {"type": "path"}
-    out["path"] = _w.list_(v.path, f"{path}.path", _enc_PathSegment)
+    out["segments"] = _w.list_(v.segments, f"{path}.segments", _enc_PathSegment)
     out["style"] = _enc_PathStyle(v.style, f"{path}.style")
     return out
 

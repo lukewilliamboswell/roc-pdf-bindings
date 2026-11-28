@@ -1,0 +1,10 @@
+{
+  "name": "arabic-latin-without-arabic-face-crash",
+  "target": "render",
+  "seed": 7,
+  "iteration": 0,
+  "outcome": "trap roc_crashed",
+  "request_base64": "eyJzY2hlbWEiOiAxLCAib3B0aW9ucyI6IHsidGhlbWUiOiB7ImludGVybmF0aW9uYWxfdGV4dCI6ICJhcmFiaWNfbGF0aW4iLCAiZm9udF9zZWxlY3Rpb24iOiB7InBvbGljeSI6IFsiaW50ZXIiXX19LCAiZm9udHMiOiBbeyJ0eXBlIjogImJ1aWx0X2luIiwgIm5hbWUiOiAiaW50ZXIifV19LCAiZG9jdW1lbnQiOiB7Imxhbmd1YWdlIjogImVuLUFVIiwgInRpdGxlIjogIlQiLCAiY29udGVudHMiOiBbeyJ0eXBlIjogInBhZ2VfYnJlYWsifV19fQ==",
+  "resources": {},
+  "limits": {}
+}

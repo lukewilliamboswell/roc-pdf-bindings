@@ -1,0 +1,10 @@
+{
+  "name": "wide-bullet-indent",
+  "target": "render",
+  "seed": 20261128,
+  "iteration": 15,
+  "outcome": "internal pipeline.lines.invalid_geometry",
+  "request_base64": "eyJzY2hlbWEiOiAxLCAib3B0aW9ucyI6IHsidGhlbWUiOiB7ImJ1bGxldF9pbmRlbnQiOiB7InBvaW50cyI6IDEwMDB9fX0sICJkb2N1bWVudCI6IHsibGFuZ3VhZ2UiOiAiZW4iLCAidGl0bGUiOiAiVCIsICJjb250ZW50cyI6IFt7InR5cGUiOiAidGl0bGUiLCAidGV4dCI6ICJ0In1dfX0=",
+  "resources": {},
+  "limits": {}
+}

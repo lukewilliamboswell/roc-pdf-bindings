@@ -44,14 +44,14 @@
         "caption": "Figure 3. Order flow",
         "drawing": { "commands": [
           { "type": "group", "offset": { "x": { "points": 1 }, "y": { "points": 1 } }, "drawing": { "commands": [
-            { "type": "path", "path": [{ "rectangle": { "x": { "points": 0 }, "y": { "points": 0 }, "width": { "points": 90 }, "height": { "points": 30 } } }],
+            { "type": "path", "segments": [{ "rectangle": { "x": { "points": 0 }, "y": { "points": 0 }, "width": { "points": 90 }, "height": { "points": 30 } } }],
               "style": { "fill": { "type": "srgb8", "red": 235, "green": 241, "blue": 248 }, "stroke": { "color": { "type": "srgb16", "red": 6168, "green": 13364, "blue": 21588 }, "width": { "points": 1 } } } }
           ] } },
           { "type": "group", "offset": { "x": { "points": 141 }, "y": { "points": 1 } }, "drawing": { "commands": [
-            { "type": "path", "path": [{ "rectangle": { "x": { "points": 0 }, "y": { "points": 0 }, "width": { "points": 90 }, "height": { "points": 30 } } }],
+            { "type": "path", "segments": [{ "rectangle": { "x": { "points": 0 }, "y": { "points": 0 }, "width": { "points": 90 }, "height": { "points": 30 } } }],
               "style": { "fill": { "type": "srgb8", "red": 235, "green": 241, "blue": 248 }, "stroke": { "color": { "type": "srgb16", "red": 6168, "green": 13364, "blue": 21588 }, "width": { "points": 1 } } } }
           ] } },
-          { "type": "path", "path": [
+          { "type": "path", "segments": [
             { "move_to": { "x": { "points": 92 }, "y": { "points": 15 } } },
             { "line_to": { "x": { "points": 120 }, "y": { "points": 15 } } },
             { "cubic_to": { "control_1": { "x": { "points": 126 }, "y": { "points": 15 } }, "control_2": { "x": { "points": 128 }, "y": { "points": 20 } }, "end": { "x": { "points": 134 }, "y": { "points": 22 } } } },

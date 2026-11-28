@@ -1,5 +1,5 @@
 {
-  "source": "the corpus's own document: no roc-pdf 0.5.0 example has a raster with an alpha plane",
+  "source": "the corpus's own document: no roc-pdf 0.6.0 example has a raster with an alpha plane",
   "native": "native/Images.roc",
   "files": [
     {

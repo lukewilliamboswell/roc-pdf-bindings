@@ -888,10 +888,10 @@ TypeScript `path()`; Python `path()`, class `PathDrawingCommand`.
 | Field | Type | Required |
 | --- | --- | --- |
 | `type` | `"path"` | yes |
-| `path` | array of [`PathSegment`](#pathsegment) | yes |
+| `segments` | array of [`PathSegment`](#pathsegment) | yes |
 | `style` | [`PathStyle`](#pathstyle) | yes |
 
-Example: `{ "type": "path", "path": [], "style": {} }`
+Example: `{ "type": "path", "segments": [], "style": {} }`
 
 ### DrawingCommand: `rectangle`
 

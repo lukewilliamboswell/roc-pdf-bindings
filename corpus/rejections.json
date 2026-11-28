@@ -369,18 +369,6 @@
     }
   },
   {
-    "name": "a gray8 paint color",
-    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"figure\",\"alt\":\"a\",\"caption\":\"no_caption\",\"drawing\":{\"commands\":[{\"type\":\"rectangle\",\"bounds\":{\"x\":{\"points\":0},\"y\":{\"points\":0},\"width\":{\"points\":10},\"height\":{\"points\":10}},\"color\":{\"type\":\"gray8\",\"level\":128}}]}}]}}",
-    "error": "unsupported_feature",
-    "feature": "color.unsupported"
-  },
-  {
-    "name": "a gray16 paint color",
-    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"figure\",\"alt\":\"a\",\"caption\":\"no_caption\",\"drawing\":{\"commands\":[{\"type\":\"rectangle\",\"bounds\":{\"x\":{\"points\":0},\"y\":{\"points\":0},\"width\":{\"points\":10},\"height\":{\"points\":10}},\"color\":{\"type\":\"gray16\",\"level\":32768}}]}}]}}",
-    "error": "unsupported_feature",
-    "feature": "color.unsupported"
-  },
-  {
     "name": "thai_latin without a font policy",
     "request": "{\"schema\":1,\"options\":{\"theme\":{\"international_text\":{\"thai_latin\":{\"revision\":\"r1\",\"words\":[\"กรุณา\"]}}}},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"paragraph\",\"text\":\"P\"}]}}",
     "error": "unsupported_feature",
@@ -406,22 +394,30 @@
   },
   {
     "name": "a path that draws before it moves",
-    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"figure\",\"alt\":\"a\",\"caption\":\"no_caption\",\"drawing\":{\"commands\":[{\"type\":\"path\",\"path\":[{\"line_to\":{\"x\":{\"points\":5},\"y\":{\"points\":5}}}],\"style\":{\"stroke\":{\"color\":{\"type\":\"srgb8\",\"red\":0,\"green\":0,\"blue\":0},\"width\":{\"points\":1}}}}]}}]}}",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"figure\",\"alt\":\"a\",\"caption\":\"no_caption\",\"drawing\":{\"commands\":[{\"type\":\"path\",\"segments\":[{\"line_to\":{\"x\":{\"points\":5},\"y\":{\"points\":5}}}],\"style\":{\"stroke\":{\"color\":{\"type\":\"srgb8\",\"red\":0,\"green\":0,\"blue\":0},\"width\":{\"points\":1}}}}]}}]}}",
     "error": "invalid_document",
-    "feature": "document.figure_drawing",
-    "path": "/document/contents/0"
+    "feature": "drawing.path_order",
+    "path": "/document/contents/0/drawing/commands/0/segments/0"
   },
   {
-    "name": "a path that draws after it closes is internal (roc-pdf#124)",
-    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"figure\",\"alt\":\"a\",\"caption\":\"no_caption\",\"drawing\":{\"commands\":[{\"type\":\"path\",\"path\":[{\"move_to\":{\"x\":{\"points\":1},\"y\":{\"points\":1}}},{\"line_to\":{\"x\":{\"points\":5},\"y\":{\"points\":5}}},\"close\",{\"line_to\":{\"x\":{\"points\":8},\"y\":{\"points\":1}}}],\"style\":{\"fill\":{\"type\":\"srgb8\",\"red\":0,\"green\":0,\"blue\":0}}}]}}]}}",
-    "error": "internal",
-    "feature": "pipeline.scenes.scene.invalid_path_order"
+    "name": "a path that draws after it closes",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"figure\",\"alt\":\"a\",\"caption\":\"no_caption\",\"drawing\":{\"commands\":[{\"type\":\"path\",\"segments\":[{\"move_to\":{\"x\":{\"points\":1},\"y\":{\"points\":1}}},{\"line_to\":{\"x\":{\"points\":5},\"y\":{\"points\":5}}},\"close\",{\"line_to\":{\"x\":{\"points\":8},\"y\":{\"points\":1}}}],\"style\":{\"fill\":{\"type\":\"srgb8\",\"red\":0,\"green\":0,\"blue\":0}}}]}}]}}",
+    "error": "invalid_document",
+    "feature": "drawing.path_order",
+    "path": "/document/contents/0/drawing/commands/0/segments/3"
   },
   {
-    "name": "a path that only moves is internal",
-    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"figure\",\"alt\":\"a\",\"caption\":\"no_caption\",\"drawing\":{\"commands\":[{\"type\":\"path\",\"path\":[{\"move_to\":{\"x\":{\"points\":1},\"y\":{\"points\":1}}}],\"style\":{\"fill\":{\"type\":\"srgb8\",\"red\":0,\"green\":0,\"blue\":0}}}]}}]}}",
+    "name": "a path that only moves",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"figure\",\"alt\":\"a\",\"caption\":\"no_caption\",\"drawing\":{\"commands\":[{\"type\":\"path\",\"segments\":[{\"move_to\":{\"x\":{\"points\":1},\"y\":{\"points\":1}}}],\"style\":{\"fill\":{\"type\":\"srgb8\",\"red\":0,\"green\":0,\"blue\":0}}}]}}]}}",
+    "error": "invalid_document",
+    "feature": "drawing.path_geometry",
+    "path": "/document/contents/0/drawing/commands/0"
+  },
+  {
+    "name": "an empty title block is internal (roc-pdf defect)",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"title\",\"text\":\"\"}]}}",
     "error": "internal",
-    "feature": "pipeline.scenes.scene.no_path_paint"
+    "feature": "pipeline.semantics.source.empty_source"
   },
   {
     "name": "a package diagnostic in the theme has no path",
@@ -431,7 +427,7 @@
   },
   {
     "name": "a package diagnostic in an anchored figure's drawing has no path",
-    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"anchored_figure\",\"alt\":\"a\",\"anchor\":[{\"type\":\"text\",\"text\":\"x\"}],\"caption\":\"c\",\"drawing\":{\"commands\":[{\"type\":\"path\",\"path\":[{\"rectangle\":{\"x\":{\"points\":0},\"y\":{\"points\":0},\"width\":{\"points\":10},\"height\":{\"points\":10}}}],\"style\":{\"stroke\":{\"color\":{\"type\":\"srgb8\",\"red\":0,\"green\":0,\"blue\":0},\"width\":{\"points\":2}}}}]}}]}}",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"T\",\"contents\":[{\"type\":\"anchored_figure\",\"alt\":\"a\",\"anchor\":[{\"type\":\"text\",\"text\":\"x\"}],\"caption\":\"c\",\"drawing\":{\"commands\":[{\"type\":\"path\",\"segments\":[{\"rectangle\":{\"x\":{\"points\":0},\"y\":{\"points\":0},\"width\":{\"points\":10},\"height\":{\"points\":10}}}],\"style\":{\"stroke\":{\"color\":{\"type\":\"srgb8\",\"red\":0,\"green\":0,\"blue\":0},\"width\":{\"points\":2}}}}]}}]}}",
     "error": "invalid_document",
     "feature": "document.figure_drawing"
   }

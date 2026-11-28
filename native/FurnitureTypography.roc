@@ -3,7 +3,7 @@ import pdf.Document
 import pdf.Pdf
 import pdf.Theme
 
-## roc-pdf 0.5.0 `examples/furniture-typography/main.roc`, whose theme,
+## roc-pdf 0.6.0 `examples/furniture-typography/main.roc`, whose theme,
 ## regions and document are top-level values of its app; they are copied
 ## here unchanged. It must describe the same document as
 ## `corpus/furniture-typography/request.json`.

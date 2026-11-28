@@ -72,7 +72,8 @@ export async function runSuite(roc, env) {
 
   for (const acceptance of await json("corpus/acceptances.json")) {
     await test(`acceptance '${acceptance.name}'`, async () => {
-      equal(await sha256(await roc.renderJson(acceptance.request)), skeletonHash, "sha256");
+      const expected = acceptance.pdf === undefined ? skeletonHash : (await text(`corpus/${acceptance.pdf}/expected.sha256`)).trim().split(/\s+/)[0];
+      equal(await sha256(await roc.renderJson(acceptance.request)), expected, "sha256");
     });
   }
 

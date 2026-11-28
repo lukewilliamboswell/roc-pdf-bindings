@@ -120,7 +120,7 @@ warning.
 | `python/tests/` | The pytest suite `pypkg` runs against the installed wheel; `bench_threads.py` measures thread scaling | hand-written |
 | `corpus/<name>/` | One document: `request.json`, optional `resources/` and `limits.json`, `expected.sha256`, `provenance.json`, and the licences of its resources | hand-written; hashes from `test.py --update-hashes` |
 | `corpus/rejections.json` | Rejection cases: `request` (or `request_base64` for bytes that are not UTF-8), optional `resources` (name to base64), expected `error`, `feature`, `path` (absent: no path), optionally `offset`, and optionally a `schema` verdict | hand-written |
-| `corpus/acceptances.json` | Requests written differently from `corpus/skeleton/request.json` (escapes, an exact U64) that must render its PDF exactly | hand-written |
+| `corpus/acceptances.json` | Requests written differently from a corpus entry's (the skeleton's unless `pdf` names another: escapes, an exact U64, gray paint as equal sRGB channels) that must render its PDF exactly | hand-written |
 | `corpus/limits.json` | Limit cases: a generated request, resources and limits, and the expected outcome | hand-written |
 | `fuzz/fuzz.py` | The two fuzz targets, the reproducer format, `--reproduce` and `--minimize` | hand-written |
 | `fuzz/known.json`, `fuzz/known/` | Known roc-pdf defects the fuzzer meets, each with a minimized reproducer | hand-written |
@@ -1012,7 +1012,7 @@ To add an entry:
 
 ### Rejection, acceptance and limit cases
 
-`corpus/rejections.json` holds 60 cases. Each `wire.*` and `font.*`
+`corpus/rejections.json` holds 59 cases. Each `wire.*` and `font.*`
 feature the parser, the decoder and `ToDocument.roc` can emit through the
 module has at least one, asserting the feature and the JSON Pointer `path`
 (or its absence): `wire.invalid_json` (each strict-mode choice), `duplicate_key`,
@@ -1027,9 +1027,8 @@ name before Roc runs, and `wire.parser_invariant`, which is a parser result
 the shim's own options rule out. Package diagnostics cover every error kind:
 path translation into tables, inlines and templates, a diagnostic with no
 path (the theme, the profile, an anchored figure's drawing),
-`unsupported_feature` (gray paint colors, international text without a
-policy) and `internal` (two known roc-pdf defects; see
-[Fuzzing](#fuzzing)).
+`unsupported_feature` (international text without a policy) and
+`internal` (a known roc-pdf defect; see [Fuzzing](#fuzzing)).
 
 `corpus/limits.json` holds 18 cases: for each of the six limits, a case
 that exhausts the default and one that gets past it with an override, and
@@ -1110,20 +1109,18 @@ record the minimized reproducer in `fuzz/known/` and `fuzz/known.json`
 (under `internal` by feature, or `traps`); otherwise fix the shim and turn
 the reproducer into a rejection or corpus case.
 
-`fuzz/known.json` lists the roc-pdf 0.5.0 defects the fuzzer meets, each
-with its reproducer, all confirmed by a native render. Fourteen
-authoring mistakes end in `internal` rather than an authoring diagnostic:
-out-of-order path segments (roc-pdf#124), a path of one `move_to`, zero
-body or heading leading, an extreme negative body leading, a zero
-`bullet_indent`, a large negative paragraph spacing or page margin, a
-negative fixed column width, a packed image `row_stride` near the U64
-range, an unbreakable figure caption, a zero-height path rectangle, an
-empty `link`, and a combining sequence in a zero-width furniture
-`reserved_width`. Lengths near the I64 range crash roc-pdf with an
-integer overflow (trap kind 3) in three places: a template `gap`, a link
-underline `thickness` and a template backdrop rectangle's height. The CI
-run therefore keeps generated lengths within a million points of zero
-(`CI_LENGTH_BOUND`); a run without `--ci` does not. When a pin update
+`fuzz/known.json` lists the roc-pdf 0.6.0 defects the fuzzer meets, each
+with its reproducer, all confirmed by a native render. Eight authoring
+mistakes end in `internal` rather than an authoring diagnostic: an empty
+title block, a small title leading inside `multi_column`, a
+`bullet_indent` wider than the page, a 100-point heading size, an empty
+`bullets` list before another, and, with lengths far outside any page, a
+huge negative table frame rule or cell padding and a source block leading
+near the I64 range. `international_text: "arabic_latin"` with a font
+policy that holds no Arabic face crashes the render (trap kind 3). The CI
+run keeps generated lengths within a million points of zero
+(`CI_LENGTH_BOUND`), so that it meets only the in-range defects; a run
+without `--ci` does not. When a pin update
 fixes one, its reproducer's outcome changes and the run fails until the
 entry is removed.
 

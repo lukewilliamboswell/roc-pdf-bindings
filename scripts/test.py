@@ -357,16 +357,18 @@ def suite_runtime(name: str, command: list[str], module: Path, responses=None) -
                 raise Failure(f"{name} {entry.name}: sha256 {digest}, expected {expected_hash(entry)}")
             log(f"{name} {entry.name}: sha256 {digest} matches native")
 
-        # Acceptance cases are requests written differently from the
-        # skeleton's that must render exactly the skeleton's PDF.
+        # Acceptance cases are requests written differently from a corpus
+        # entry's (the skeleton's unless `pdf` names another) that must
+        # render exactly that entry's PDF.
         for index, case in enumerate(json.loads((CORPUS / "acceptances.json").read_text(encoding="utf-8"))):
             request = out_dir / f"acceptance-{index}.json"
             request.write_text(case["request"], encoding="utf-8")
             output = out_dir / f"acceptance-{index}.pdf"
             status = raw_render(command, module, request, output, {})
-            if status != PDF or sha256_file(output) != expected_hash(CORPUS / "skeleton"):
+            entry = case.get("pdf", "skeleton")
+            if status != PDF or sha256_file(output) != expected_hash(CORPUS / entry):
                 detail = output.read_text(encoding="utf-8") if status == DIAGNOSTICS else f"exit {status}"
-                raise Failure(f"{name} acceptance '{case['name']}': expected the skeleton PDF, got {detail}")
+                raise Failure(f"{name} acceptance '{case['name']}': expected the {entry} PDF, got {detail}")
             log(f"{name} acceptance '{case['name']}'")
 
         for index, case in enumerate(rejection_cases()):

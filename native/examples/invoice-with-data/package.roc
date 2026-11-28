@@ -1,3 +1,3 @@
 package [Invoice] {
-	pdf: "https://github.com/lukewilliamboswell/roc-pdf/releases/download/0.5.0/GVRPsFRjhn7Z2vXnrWK9ietEkHGtjFP3b69R5ma792XY.tar.zst",
+	pdf: "https://github.com/lukewilliamboswell/roc-pdf/releases/download/0.6.0/92FuzV6jfMirJt255b2HbswRf1xgAX7XFQQ6DdYosc5J.tar.zst",
 }

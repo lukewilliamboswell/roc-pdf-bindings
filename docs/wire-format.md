@@ -81,6 +81,9 @@ and each failure is a diagnostic with a JSON Pointer, never a substitute:
 - **Theme text styles.** `Theme.BodyStyle`, `TitleStyle` and `HeadingStyle`
   share one wire type, `TextStyle`; an omitted field keeps the default of
   the style it fills.
+- **Path segments** are `segments`, the package's path segment
+  (`contents[0].drawing.commands[0].segments[2]`), not the facade's
+  `path` field.
 - **Document templates** are `templates`, the package's path segment, not
   the props field `page_templates`; a page scope's templates keep
   `page_templates`, as the package's paths do.

@@ -1,5 +1,5 @@
 {
-  "source": "roc-pdf 0.5.0, examples/arabic-invoice",
+  "source": "roc-pdf 0.6.0, examples/arabic-invoice",
   "native": "native/examples/arabic-invoice/Invoice.roc",
   "copied_from": {
     "path": "examples/arabic-invoice/Invoice.roc",

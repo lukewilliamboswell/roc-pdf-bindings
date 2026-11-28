@@ -245,7 +245,7 @@ export interface Drawing {
 export type DrawingCommand =
   | { type: "group"; drawing: Drawing; offset: Point }
   | { type: "image"; image: ImageSource; placement: Rect }
-  | { type: "path"; path: readonly PathSegment[]; style: PathStyle }
+  | { type: "path"; segments: readonly PathSegment[]; style: PathStyle }
   | { type: "rectangle"; bounds: Rect; color: Color }
   | { type: "text"; label: Label; role?: InlineRole };
 
@@ -982,7 +982,7 @@ export function image(a: { image: ImageSource; placement: Rect }): DrawingComman
 }
 
 /** The `path` variant of {@link DrawingCommand}. */
-export function path(a: { path: readonly PathSegment[]; style: PathStyle }): DrawingCommand {
+export function path(a: { segments: readonly PathSegment[]; style: PathStyle }): DrawingCommand {
   return { ...a, type: "path" };
 }
 
@@ -1620,7 +1620,7 @@ function __enc_DrawingCommand(v: unknown, p: string): string {
 const __tags_DrawingCommand: __Tags = {
   "group": { "drawing": __enc_Drawing, "offset": __enc_Point },
   "image": { "image": __enc_ImageSource, "placement": __enc_Rect },
-  "path": { "path": (v: unknown, p: string) => __list(v, p, __enc_PathSegment), "style": __enc_PathStyle },
+  "path": { "segments": (v: unknown, p: string) => __list(v, p, __enc_PathSegment), "style": __enc_PathStyle },
   "rectangle": { "bounds": __enc_Rect, "color": __enc_Color },
   "text": { "label": __enc_Label, "role": __enc_InlineRole },
 };

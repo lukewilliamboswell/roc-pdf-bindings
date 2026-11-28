@@ -1316,7 +1316,7 @@ drawing = |wire, context, path| {
 		$drawing = match command {
 			Group({ drawing: child, offset }) => $drawing.group({ drawing: drawing(child, context, Decode.child(command_path, "drawing"))?, offset: point(offset) })
 			Image({ image, placement }) => $drawing.image({ image: image_source(image, context, Decode.child(command_path, "image"))?, placement: rect(placement) })
-			Path({ path: segments, style }) => $drawing.path({ path: segments.map(path_segment), style: path_style(style) })
+			Path({ segments, style }) => $drawing.path({ path: segments.map(path_segment), style: path_style(style) })
 			Rectangle({ bounds, color: fill }) => $drawing.rectangle({ bounds: rect(bounds), color: color(fill) })
 			Text({ label: wire_label, role }) => match role {
 				Set(chosen) => $drawing.text_in({ label: label(wire_label), role: inline_role(chosen) })
@@ -2089,7 +2089,7 @@ expect {
 	label_wire = { align: Set(Center), color: Unset, origin: { x: pt(20), y: pt(5) }, size: pt(8), text: "L" }
 	wire = {
 		commands: [
-			Path({ path: segments, style: { fill: Set(black), stroke: Set({ color: black, width: pt(1) }) } }),
+			Path({ segments, style: { fill: Set(black), stroke: Set({ color: black, width: pt(1) }) } }),
 			Group({ drawing: box_drawing, offset: { x: pt(2), y: pt(2) } }),
 			Image({ image: Rgb8({ alpha: Set({ bytes: "alpha", row_stride: 1 }), dimensions: { height: 1, width: 1 }, pixels: "pixel", row_stride: 3 }), placement: wire_rect(0, 0, 10, 10) }),
 			Text({ label: label_wire, role: Unset }),

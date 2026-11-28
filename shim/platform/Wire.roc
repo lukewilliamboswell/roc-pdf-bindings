@@ -663,7 +663,7 @@ Wire := [].{
 	DrawingCommand := [
 		Group({ drawing : Drawing, offset : Point }),
 		Image({ image : ImageSource, placement : Rect }),
-		Path({ path : List(PathSegment), style : PathStyle }),
+		Path({ segments : List(PathSegment), style : PathStyle }),
 		Rectangle({ bounds : Rect, color : Color }),
 		Text({ label : Label, role : [Set(InlineRole), Unset] }),
 	]

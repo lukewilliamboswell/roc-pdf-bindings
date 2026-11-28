@@ -1,0 +1,10 @@
+{
+  "name": "empty-bullets-before-bullets",
+  "target": "render",
+  "seed": 7,
+  "iteration": 0,
+  "outcome": "internal pipeline.semantics.invalid_list",
+  "request_base64": "eyJzY2hlbWEiOiAxLCAib3B0aW9ucyI6IHt9LCAiZG9jdW1lbnQiOiB7Imxhbmd1YWdlIjogImVuIiwgInRpdGxlIjogIlQiLCAiY29udGVudHMiOiBbeyJ0eXBlIjogImJ1bGxldHMiLCAiaXRlbXMiOiBbXX0sIHsidHlwZSI6ICJidWxsZXRzIiwgIml0ZW1zIjogWyJIZWFkaW5nIl19XX19",
+  "resources": {},
+  "limits": {}
+}

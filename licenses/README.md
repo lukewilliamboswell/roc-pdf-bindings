@@ -8,8 +8,8 @@ or notice, and both packages ship it unchanged.
 
 | Component | Version | What reaches the module | Licence | File |
 | --- | --- | --- | --- | --- |
-| [roc-pdf](https://github.com/lukewilliamboswell/roc-pdf) | 0.5.0 | The PDF generator | UPL-1.0 | `roc-pdf-LICENSE.txt` |
-| RocPdfSans Regular, in roc-pdf | 0.5.0 | roc-pdf's built-in face, generated from Inter 4.1 | SIL Open Font License 1.1 | `Inter-OFL.txt` |
+| [roc-pdf](https://github.com/lukewilliamboswell/roc-pdf) | 0.6.0 | The PDF generator | UPL-1.0 | `roc-pdf-LICENSE.txt` |
+| RocPdfSans Regular, in roc-pdf | 0.6.0 | roc-pdf's built-in face, generated from Inter 4.1 | SIL Open Font License 1.1 | `Inter-OFL.txt` |
 | ICC sRGB2014 profile, in roc-pdf | sRGB2014 (v2) | The profile embedded in every PDF, unmodified | ICC profile licence | `sRGB2014-ICC-LICENSE.txt` |
 | [roc-font](https://github.com/lukewilliamboswell/roc-font) | 0.2.0 | Font parsing, subsetting and shaping, and its Unicode tables | UPL-1.0 | `roc-font-LICENSE.txt` |
 | Inter, in roc-font | 4.1 | Four packaged faces, unmodified | SIL Open Font License 1.1 | `Inter-OFL.txt` |

@@ -1,0 +1,10 @@
+{
+  "name": "huge-negative-cell-padding",
+  "target": "render",
+  "seed": 7,
+  "iteration": 0,
+  "outcome": "internal pipeline.lines.tables.arithmetic_overflow",
+  "request_base64": "eyJzY2hlbWEiOiAxLCAib3B0aW9ucyI6IHsidGhlbWUiOiB7InRhYmxlIjogeyJjZWxsX3BhZGRpbmciOiB7InBvaW50cyI6IC0xODg3NjA1MzE3fX19fSwgImRvY3VtZW50IjogeyJsYW5ndWFnZSI6ICJlbiIsICJ0aXRsZSI6ICJUIiwgImNvbnRlbnRzIjogW3sidHlwZSI6ICJ0YWJsZSIsICJjYXB0aW9uIjogIm5vX2NhcHRpb24iLCAiY29sdW1ucyI6IFt7IndpZHRoIjogImNvbnRlbnQiLCAiYWxpZ24iOiAic3RhcnQifV0sICJoZWFkZXJfcm93cyI6IFt7ImNlbGxzIjogW3sidHlwZSI6ICJoZWFkZXIiLCAic2NvcGUiOiAiY29sdW1uIiwgImlubGluZXMiOiBbeyJ0eXBlIjogInRleHQiLCAidGV4dCI6ICJoIn1dfV19XSwgImJvZHlfcm93cyI6IFt7ImNlbGxzIjogW3sidHlwZSI6ICJkYXRhIiwgImlubGluZXMiOiBbeyJ0eXBlIjogInRleHQiLCAidGV4dCI6ICJhIn1dfV19XX1dfX0=",
+  "resources": {},
+  "limits": {}
+}

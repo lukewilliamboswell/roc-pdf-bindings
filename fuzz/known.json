@@ -1,65 +1,39 @@
 {
   "internal": {
-    "pipeline.scenes.scene.invalid_path_order": {
-      "reproducer": "fuzz/known/path-segments-out-of-order.json",
-      "note": "roc-pdf#124: drawing path segments out of order are an internal error, not an authoring diagnostic"
-    },
-    "pipeline.scenes.scene.no_path_paint": {
-      "reproducer": "fuzz/known/path-of-a-lone-move.json",
-      "note": "roc-pdf#124: a path of one move_to is an internal error, not an authoring diagnostic"
+    "pipeline.semantics.source.empty_source": {
+      "reproducer": "fuzz/known/empty-title-block.json",
+      "note": "roc-pdf 0.6.0: a title block with empty text is an internal error, where an empty link now gets semantics.link_text_empty; a bibliography entry with empty target and text is the same"
     },
     "pipeline.columns.position": {
-      "reproducer": "fuzz/known/zero-leading-in-columns.json",
-      "note": "roc-pdf#126: a body leading of 0 inside multi_column is an internal error"
-    },
-    "pipeline.furniture.arithmetic_overflow": {
-      "reproducer": "fuzz/known/min-leading-furniture-overflow.json",
-      "note": "roc-pdf#125: an extreme negative body leading overflows furniture arithmetic as an internal error"
-    },
-    "pipeline.furniture.shape.analysis_mismatch": {
-      "reproducer": "fuzz/known/zero-reserved-width-furniture.json",
-      "note": "roc-pdf#127: a combining sequence (e + U+0301) in a zero-width furniture reserved_width is an internal error, where a precomposed letter gets layout.template_region_overflow"
+      "reproducer": "fuzz/known/small-title-leading-in-columns.json",
+      "note": "roc-pdf 0.6.0: a title leading of 1 point inside multi_column is an internal error, where a zero leading now gets layout.theme_text_leading; a body size of 100 points in columns is the same"
     },
     "pipeline.lines.invalid_geometry": {
-      "reproducer": "fuzz/known/zero-bullet-indent.json",
-      "note": "roc-pdf#126: Theme.bullet_indent 0 is an internal error even with no list"
-    },
-    "pipeline.lines.line_layout.unbreakable": {
-      "reproducer": "fuzz/known/unbreakable-figure-caption.json",
-      "note": "roc-pdf#127: an unbreakable figure caption is an internal error, where body text gets layout.unbreakable_token"
-    },
-    "pipeline.lines.tables.arithmetic_overflow": {
-      "reproducer": "fuzz/known/negative-fixed-column.json",
-      "note": "roc-pdf#125: a negative Fixed column width overflows table arithmetic as an internal error"
+      "reproducer": "fuzz/known/wide-bullet-indent.json",
+      "note": "roc-pdf 0.6.0: Theme.bullet_indent of 1000 points, wider than the page, is an internal error even with no list, where 0 now gets layout.theme_bullet_indent"
     },
     "pipeline.pages.page_layout.invalid_block": {
-      "reproducer": "fuzz/known/zero-heading-leading.json",
-      "note": "roc-pdf#126: a heading leading of 0 is an internal error"
+      "reproducer": "fuzz/known/large-heading-size.json",
+      "note": "roc-pdf 0.6.0: a heading size of 100 points is an internal error"
     },
-    "pipeline.scenes.scene.non_positive_rect": {
-      "reproducer": "fuzz/known/zero-height-path-rectangle.json",
-      "note": "roc-pdf#124: a zero-height path rectangle in an anchored figure is an internal error"
-    },
-    "pipeline.semantics.source.empty_source": {
-      "reproducer": "fuzz/known/empty-link.json",
-      "note": "roc-pdf#127: Pdf.link with empty text is an internal error"
-    },
-    "pipeline.output.images.arithmetic_overflow": {
-      "reproducer": "fuzz/known/huge-row-stride.json",
-      "note": "roc-pdf#125: a packed image row_stride near the U64 range overflows image output as an internal error"
+    "pipeline.semantics.invalid_list": {
+      "reproducer": "fuzz/known/empty-bullets-before-bullets.json",
+      "note": "roc-pdf 0.6.0: an empty bullets list followed by another bullets list is an internal error"
     },
     "pipeline.pages.invalid_block": {
-      "reproducer": "fuzz/known/negative-paragraph-spacing.json",
-      "note": "roc-pdf#126: a large negative Theme.paragraph_spacing is an internal error"
+      "reproducer": "fuzz/known/huge-negative-frame-rule.json",
+      "note": "roc-pdf 0.6.0: a table frame rule width of -2147483648 points is an internal error at an empty source block, even with no table"
     },
-    "pipeline.pages.page_layout.invalid_constraints": {
-      "reproducer": "fuzz/known/negative-page-margin.json",
-      "note": "roc-pdf#126: a large negative page margin is an internal error"
+    "pipeline.pages.page_layout.arithmetic_overflow": {
+      "reproducer": "fuzz/known/huge-source-leading.json",
+      "note": "roc-pdf 0.6.0: a two-line source block with leading near the I64 range overflows page layout as an internal error; one line gets source.oversize"
+    },
+    "pipeline.lines.tables.arithmetic_overflow": {
+      "reproducer": "fuzz/known/huge-negative-cell-padding.json",
+      "note": "roc-pdf 0.6.0: a table cell_padding of -1887605317 points overflows table arithmetic as an internal error"
     }
   },
   "traps": {
-    "fuzz/known/template-gap-overflow-crash.json": "roc-pdf#125: a continuation template gap near the I64 range with a header and footer overflows and crashes (trap kind 3) instead of reporting a diagnostic",
-    "fuzz/known/underline-thickness-overflow-crash.json": "roc-pdf#125: a link underline thickness near the I64 range crashes (trap kind 3), even with no link in the document, instead of reporting a diagnostic",
-    "fuzz/known/backdrop-height-overflow-crash.json": "roc-pdf#125: a template backdrop rectangle of height I64 minimum crashes (trap kind 3) instead of reporting a diagnostic"
+    "fuzz/known/arabic-latin-without-arabic-face-crash.json": "roc-pdf 0.6.0: international_text arabic_latin with a font policy of only Inter crashes (trap kind 3, \"normalized leaf path escaped\") on a document of one page_break, instead of reporting a policy diagnostic"
   }
 }

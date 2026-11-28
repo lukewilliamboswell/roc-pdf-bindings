@@ -1,7 +1,7 @@
 import pdf.Document
 import pdf.Pdf
 
-## roc-pdf 0.5.0 `examples/font-families/main.roc`, whose document and
+## roc-pdf 0.6.0 `examples/font-families/main.roc`, whose document and
 ## options are written inline in its `main!`; they are copied here unchanged.
 ## It must describe the same document as `corpus/font-families/request.json`.
 FontFamilies :: [].{

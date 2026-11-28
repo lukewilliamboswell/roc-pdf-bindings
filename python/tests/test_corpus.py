@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from helpers import CORPUS, SKELETON_HASH, corpus_entries, corpus_limits, corpus_resources, expected_hash, limit_request, load, request_bytes, sha256
+from helpers import CORPUS, corpus_entries, corpus_limits, corpus_resources, expected_hash, limit_request, load, request_bytes, sha256
 from typed import build
 
 import roc_pdf as pdf
@@ -50,7 +50,7 @@ ACCEPTANCES = load("acceptances.json")
 
 @pytest.mark.parametrize("case", ACCEPTANCES, ids=[case["name"] for case in ACCEPTANCES])
 def test_acceptance(case: dict[str, Any]) -> None:
-    assert sha256(pdf.render_json(case["request"])) == SKELETON_HASH
+    assert sha256(pdf.render_json(case["request"])) == expected_hash(CORPUS / case.get("pdf", "skeleton"))
 
 
 REJECTIONS = load("rejections.json")

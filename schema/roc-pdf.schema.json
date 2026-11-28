@@ -1563,7 +1563,7 @@
             "type": {
               "const": "path"
             },
-            "path": {
+            "segments": {
               "type": "array",
               "items": {
                 "$ref": "#/$defs/PathSegment"
@@ -1573,7 +1573,7 @@
               "$ref": "#/$defs/PathStyle"
             }
           },
-          "required": ["type", "path", "style"],
+          "required": ["type", "segments", "style"],
           "additionalProperties": false
         },
         {

@@ -1,5 +1,5 @@
 {
-  "source": "roc-pdf 0.5.0, examples/furniture-typography",
+  "source": "roc-pdf 0.6.0, examples/furniture-typography",
   "native": "native/FurnitureTypography.roc",
   "copied_from": {
     "path": "examples/furniture-typography/main.roc",

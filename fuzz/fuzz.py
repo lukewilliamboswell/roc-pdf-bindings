@@ -72,9 +72,10 @@ REPLACE_ABOVE = 128 * 1024 * 1024
 # laptop.
 CI_SEED = 20261128
 CI_ITERATIONS = {"bytes": 30000, "render": 6000}
-# roc-pdf 0.5.0 crashes on lengths near the I64 range (fuzz/known.json,
-# "traps"), so the CI run keeps generated lengths within a million points of
-# zero, far beyond any page. A run without --ci does not, and finds them.
+# roc-pdf 0.6.0 reports some lengths near the I64 range as internal errors
+# (fuzz/known.json), so the CI run keeps generated lengths within a million
+# points of zero, far beyond any page. A run without --ci does not, and
+# finds them.
 CI_LENGTH_BOUND = 1_000_000
 
 

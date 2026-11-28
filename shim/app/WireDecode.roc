@@ -1113,10 +1113,10 @@ decode_drawing_command = |value, path| {
 			Ok(Image({ image: f_image, placement: f_placement }))
 		}
 		"path" => {
-			Decode.only(members, path, ["path", "style", "type"])?
-			f_path = Decode.required(members, path, "path", |v1, p1| Decode.list(v1, p1, decode_path_segment))?
+			Decode.only(members, path, ["segments", "style", "type"])?
+			f_segments = Decode.required(members, path, "segments", |v1, p1| Decode.list(v1, p1, decode_path_segment))?
 			f_style = Decode.required(members, path, "style", decode_path_style)?
-			Ok(Path({ path: f_path, style: f_style }))
+			Ok(Path({ segments: f_segments, style: f_style }))
 		}
 		"rectangle" => {
 			Decode.only(members, path, ["bounds", "color", "type"])?

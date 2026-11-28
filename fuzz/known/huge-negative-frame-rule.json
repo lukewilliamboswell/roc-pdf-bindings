@@ -1,0 +1,10 @@
+{
+  "name": "huge-negative-frame-rule",
+  "target": "render",
+  "seed": 7,
+  "iteration": 0,
+  "outcome": "internal pipeline.pages.invalid_block",
+  "request_base64": "eyJzY2hlbWEiOiAxLCAib3B0aW9ucyI6IHsidGhlbWUiOiB7InRhYmxlIjogeyJmcmFtZSI6IHsicnVsZSI6IHsiY29sb3IiOiB7InR5cGUiOiAiZ3JheTE2IiwgImxldmVsIjogMH0sICJ3aWR0aCI6IHsicG9pbnRzIjogLTIxNDc0ODM2NDh9fX19fX0sICJkb2N1bWVudCI6IHsibGFuZ3VhZ2UiOiAiZW4iLCAidGl0bGUiOiAiVCIsICJjb250ZW50cyI6IFt7InR5cGUiOiAic291cmNlX2Jsb2NrIiwgInRleHQiOiAiIn1dfX0=",
+  "resources": {},
+  "limits": {}
+}

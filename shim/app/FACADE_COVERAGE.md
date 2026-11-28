@@ -97,14 +97,14 @@ Counts, by row: 77 covered, 4 deferred, 18 excluded.
 | Item | Status | Wire |
 | --- | --- | --- |
 | `Scene.Drawing.empty`, `path`, `image`, `group`, `text`, `text_in`, `rectangle` | covered | `Drawing`, `DrawingCommand` |
-| `Scene.PathBuilder` (`move_to`, `line_to`, `cubic_to`, `rectangle`, `close`, `finish`), `Scene.PathSegment` | covered | `PathSegment`, `CubicTo`. Out-of-order segments currently fail as `internal` rather than an authoring error ([roc-pdf#124](https://github.com/lukewilliamboswell/roc-pdf/issues/124)) |
+| `Scene.PathBuilder` (`move_to`, `line_to`, `cubic_to`, `rectangle`, `close`, `finish`), `Scene.PathSegment` | covered | `PathSegment`, `CubicTo`; a path command's segments are `segments`, the package's path segment |
 | `Scene.AuthorPathStyle`, `solid_fill`, `solid_stroke` | covered | `PathStyle` |
 | `Scene.Label`, `LabelAlign`, `LabelFace` | covered | `Label`, `Align`, `InlineRole` |
 | `Scene.AuthorGroupKind` (clip, opacity, soft mask) | excluded | No `Drawing` constructor produces them; the package reports them unavailable |
 | `Scene.Drawing.command_count`, `commands` | excluded | Inspection of a drawing, not authoring |
 | `Image.Source.jpeg_srgb`, `gray8`, `rgb8`, `AlphaPlane`, `Dimensions`, `OrientationPolicy` | covered | `ImageSource`, `PackedImage`, `JpegImage`, `AlphaPlane`, `Dimensions`, `OrientationPolicy` |
 | `Image.Source.inspect`, `SourceView` | excluded | Inspection, not authoring |
-| `Color.srgb8`, `srgb16`, `gray8`, `gray16`, `SourceValue` | covered | `Color`. roc-pdf 0.5.0 paints no gray source color: a `gray8` or `gray16` paint is `color.unsupported` (`unsupported_feature`) ([roc-pdf#128](https://github.com/lukewilliamboswell/roc-pdf/issues/128)) |
+| `Color.srgb8`, `srgb16`, `gray8`, `gray16`, `SourceValue` | covered | `Color`. Gray paint is neutral sRGB, the same output as three equal channels |
 | ICC profiles | excluded | The facade takes no caller ICC profile; output uses the packaged sRGB profile |
 | `Layout.Unit.points`, `millipoints`, `Layout.Point`, `Size`, `Rect`, `Layout.rect` | covered | `Length`, `Point`, `Size`, `Rect` |
 

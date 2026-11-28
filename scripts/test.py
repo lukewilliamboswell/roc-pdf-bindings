@@ -31,12 +31,30 @@ Suites:
 - fuzz:   the short deterministic run of both fuzz targets through the raw
           module from Python (fuzz/fuzz.py), after rendering every corpus
           document on one instance with nothing live after each reset.
+- pypkg:  the Python package: builds the wheel around `--module` with
+          python/build_wheel.py (or takes `--wheel`), checks its files,
+          installs it into a scratch directory and runs python/tests
+          (pytest) against it with this interpreter: the corpus, rejection
+          and limit cases, instances, threads, the compilation cache, the
+          wrapper's validation, and `mypy --strict` on the package and the
+          README examples. Needs pins.json's `python_tools`.
 - host:   the raw ABI test from Node and Python on the safety-checked
           build (`--debug-dir`, default build/debug/, written by
           `scripts/build.py --debug-host`), whose rp_reset traps on a live
           allocation, and on its probe app (a Roc crash, dbg, expect).
+- npm:    builds the npm package (npm/scripts/build.mjs) around `--module`,
+          type-checks its README examples and type tests under strict
+          (npm/test/types.mjs), checks the `npm pack` file list and renders
+          through an installed tarball (npm/test/pack.mjs), then runs
+          npm/test/suite.mjs (the corpus, acceptance, rejection and limit
+          cases through the package, its own validation, and instance reuse
+          and replacement) on each `--npm-runtime`: node, deno, bun and
+          chrome (headless, through npm/test/browser.mjs). Without
+          `--npm-runtime` it runs node and every other runtime it finds, and
+          names those it skips. Runs `npm ci` in npm/ when node_modules is
+          missing or older than package-lock.json.
 
-The node, python and fuzz suites test `--module` (default
+The node, python, npm and fuzz suites test `--module` (default
 dist/roc_pdf.wasm), which scripts/build.py produces; no suite builds a
 module. The python, schema, fuzz and host suites need `wasmtime` and
 `jsonschema` (pins.json) in this interpreter.
@@ -47,7 +65,9 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -57,7 +77,9 @@ import wire_coverage
 import regenerate
 from toolchain import PINS, ROOT, Failure, check_roc_clean, log, main_guard, roc, run, sha256_file, tool
 
-SUITES = ["roc", "native", "node", "python", "schema", "coverage", "fuzz", "host"]
+SUITES = ["roc", "native", "node", "python", "schema", "coverage", "fuzz", "host", "npm", "pypkg"]
+NPM_RUNTIMES = ["node", "deno", "bun", "chrome"]
+NPM = ROOT / "npm"
 # Renders of one instance in the raw ABI reuse test.
 ABI_RENDERS = 1000
 CORPUS = ROOT / "corpus"
@@ -390,6 +412,45 @@ def suite_abi(name: str, command: list[str], module: Path, renders: int, probe: 
     log(f"{name} abi {module.relative_to(ROOT) if module.is_relative_to(ROOT) else module}: {json.dumps(summary)}")
 
 
+def npm_runtimes_found(node: str) -> list[str]:
+    """node, and each other npm runtime this machine has."""
+    found = ["node"]
+    for runtime in ("deno", "bun"):
+        if os.environ.get(runtime.upper()) or shutil.which(runtime):
+            found.append(runtime)
+        else:
+            log(f"npm: skipping {runtime}: not on PATH (set {runtime.upper()} or pass --npm-runtime {runtime})")
+    chrome = subprocess.run([node, "test/browser.mjs", "--find-chrome"], cwd=NPM, text=True, capture_output=True)
+    if chrome.returncode == 0:
+        found.append("chrome")
+    else:
+        log(f"npm: skipping chrome: {chrome.stderr.strip()}")
+    return found
+
+
+def suite_npm(module: Path, runtimes: list[str] | None) -> None:
+    if not module.exists():
+        raise Failure(f"{module} does not exist; run scripts/build.py first")
+    node = tool("NODE", "node")
+    npm = tool("NPM", "npm")
+    installed = NPM / "node_modules" / ".package-lock.json"
+    if not installed.exists() or installed.stat().st_mtime < (NPM / "package-lock.json").stat().st_mtime:
+        run([npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund"], cwd=NPM)
+    run([node, "scripts/build.mjs", "--module", str(module)], cwd=NPM)
+    run([node, "test/types.mjs"], cwd=NPM)
+    run([node, "test/pack.mjs"], cwd=NPM)
+    commands = {
+        "node": lambda: [node, "test/node.mjs"],
+        "deno": lambda: [tool("DENO", "deno"), "run", "--allow-read", "test/node.mjs"],
+        "bun": lambda: [tool("BUN", "bun"), "test/node.mjs"],
+        "chrome": lambda: [node, "test/browser.mjs"],
+    }
+    selected = runtimes or npm_runtimes_found(node)
+    for runtime in selected:
+        run(commands[runtime](), cwd=NPM)
+    log(f"npm: passed on {', '.join(selected)}")
+
+
 def version_tuple(text: str) -> tuple[int, ...]:
     return tuple(int(part) for part in re.findall(r"\d+", text)[:3])
 
@@ -407,13 +468,60 @@ def check_package(name: str) -> None:
         raise Failure(f"{name} {installed} is outside the pinned range {PINS[name]}")
 
 
+def check_tool(name: str) -> None:
+    """Fails unless the Python tool `name` is installed at the exact version
+    pins.json's `python_tools` gives."""
+    from importlib.metadata import PackageNotFoundError, version
+
+    pinned = PINS["python_tools"][name].removeprefix("==")
+    try:
+        installed = version(name)
+    except PackageNotFoundError as error:
+        raise Failure(f"this suite needs {name}=={pinned} in {sys.executable}: {error}")
+    if installed != pinned:
+        raise Failure(f"{name} {installed} is installed; pins.json pins {pinned}")
+
+
+def suite_pypkg(module: Path, wheel: Path | None) -> None:
+    """Builds (or takes) the wheel, checks its files, installs it into a
+    scratch directory and runs python/tests against the installed copy."""
+    check_package("wasmtime")
+    for name in PINS["python_tools"]:
+        check_tool(name)
+    sys.path.insert(0, str(ROOT / "python"))
+    import build_wheel
+
+    if not module.exists():
+        raise Failure(f"{module} does not exist; run scripts/build.py first")
+    if wheel is None:
+        wheel = build_wheel.build(module, ROOT / "build" / "python" / "dist")
+    else:
+        names = build_wheel.check_wheel(wheel, module)
+        log(f"{wheel.name}: {wheel.stat().st_size} bytes, {len(names)} files")
+    with tempfile.TemporaryDirectory(prefix="roc-pdf-pypkg-") as temp:
+        site = Path(temp) / "site"
+        run([sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--no-deps", "--no-index", "--target", str(site), str(wheel)])
+        env = dict(os.environ, PYTHONPATH=str(site), ROC_PDF_TEST_MODULE=str(module))
+        env.pop("ROC_PDF_COMPILATION_CACHE", None)
+        for args in (
+            [sys.executable, "-m", "mypy", "--strict", "--no-incremental", "--python-version", "3.11", "-p", "roc_pdf"],
+            [sys.executable, "-m", "pytest", "python/tests", "-q", "-rs"],
+        ):
+            log(" ".join(args))
+            if subprocess.run(args, cwd=ROOT, env=env).returncode != 0:
+                raise Failure(f"pypkg: {' '.join(args[2:4])} failed against {wheel.name}")
+    log(f"pypkg: {wheel.name} passed on Python {sys.version.split()[0]}")
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--suite", action="append", choices=SUITES, help="run only this suite (repeatable)")
-    parser.add_argument("--module", type=Path, default=ROOT / "dist" / "roc_pdf.wasm", help="module for the node and python suites")
+    parser.add_argument("--module", type=Path, default=ROOT / "dist" / "roc_pdf.wasm", help="module for the node, python and npm suites")
+    parser.add_argument("--npm-runtime", action="append", choices=NPM_RUNTIMES, help="npm suite: run on this runtime (repeatable; default: node and every other one found)")
     parser.add_argument("--debug-dir", type=Path, default=ROOT / "build" / "debug", help="host suite: where build.py --debug-host wrote its modules")
     parser.add_argument("--renders", type=int, default=ABI_RENDERS, help="renders of one instance in the reuse test")
     parser.add_argument("--update-hashes", action="store_true", help="native suite: rewrite corpus/*/expected.sha256")
+    parser.add_argument("--wheel", type=Path, help="pypkg suite: test this wheel instead of building one around --module")
     args = parser.parse_args(argv)
     suites = args.suite or SUITES
     module = args.module.resolve()
@@ -434,6 +542,8 @@ def main(argv: list[str]) -> int:
             _, responses = schema_validators()
             suite_runtime("python", [sys.executable, "scripts/raw_render.py"], module, responses)
             suite_abi("python", [sys.executable, "scripts/raw_abi.py"], module, args.renders)
+        elif suite == "pypkg":
+            suite_pypkg(module, args.wheel.resolve() if args.wheel else None)
         elif suite == "host":
             check_package("wasmtime")
             debug_module = args.debug_dir.resolve() / "roc_pdf.wasm"
@@ -450,6 +560,8 @@ def main(argv: list[str]) -> int:
             if not module.exists():
                 raise Failure(f"{module} does not exist; run scripts/build.py first")
             run([sys.executable, "fuzz/fuzz.py", "--ci", "--module", str(module)])
+        elif suite == "npm":
+            suite_npm(module, args.npm_runtime)
     log(f"passed: {', '.join(suites)}")
     return 0
 

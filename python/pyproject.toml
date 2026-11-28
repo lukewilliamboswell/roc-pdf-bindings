@@ -1,0 +1,40 @@
+[build-system]
+# PEP 639 licence metadata needs hatchling 1.27; pins.json pins the version
+# python/build_wheel.py builds with.
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "roc-pdf"
+version = "0.1.0.dev0"
+description = "Accessible, archival PDF 2.0 documents from Python, rendered by roc-pdf compiled to WebAssembly (experimental)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "UPL-1.0"
+license-files = ["LICENSE", "licenses/*"]
+# Must equal "wasmtime" + pins.json's "wasmtime"; build_wheel.py checks.
+dependencies = ["wasmtime>=51,<52"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Printing",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Source = "https://github.com/lukewilliamboswell/roc-pdf-bindings"
+"roc-pdf" = "https://github.com/lukewilliamboswell/roc-pdf"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/roc_pdf"]
+# The staged module and build record are not source files.
+artifacts = ["src/roc_pdf/roc_pdf.wasm", "src/roc_pdf/_build_info.json"]
+
+[tool.mypy]
+strict = true
+python_version = "3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-p no:cacheprovider"

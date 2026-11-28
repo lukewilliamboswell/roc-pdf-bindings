@@ -35,5 +35,11 @@
     "url": "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst"
   },
   "wasmtime": ">=51,<52",
-  "jsonschema": ">=4.23,<5"
+  "jsonschema": ">=4.23,<5",
+  "python_tools": {
+    "build": "==1.6.1",
+    "hatchling": "==1.33.0",
+    "mypy": "==2.4.1",
+    "pytest": "==9.2.0"
+  }
 }

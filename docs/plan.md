@@ -83,18 +83,18 @@ The module performs no I/O and imports nothing from its embedder. All effects st
 
 ## Repository layout
 
-WP0 and WP1 built the repository: its layout, `pins.json`, the scripts and CI
-are described in [contributing.md](contributing.md). Still to come:
+WP0 and WP1 built the repository, and WP7 the npm package: the layout,
+`pins.json`, the scripts and CI are described in
+[contributing.md](contributing.md). Still to come:
 
 ```text
-  npm/                         package.json, src/, src/generated/ (GENERATED), test/ (WP7)
   python/                      pyproject.toml, src/roc_pdf/, _generated.py (GENERATED), tests/ (WP8)
   fuzz/                        decoder fuzz targets (WP6)
 ```
 
 Rules still to implement:
 
-- **One built module.** Both packages copy the exact `dist/roc_pdf.wasm` from the CI `build` job, and its SHA-256 is recorded in each package's metadata.
+- **One built module.** The Python package copies the exact `dist/roc_pdf.wasm` from the CI `build` job and records its SHA-256 in its metadata, as the npm package does (`npm/scripts/build.mjs`).
 - **roc-pdf documentation.** After the bindings are published, add one short pointer from the roc-pdf README to the bindings. No architecture change is needed, because the package boundary is untouched.
 
 ## Wire types
@@ -144,26 +144,26 @@ The JSON stays strict: a list of inline content is always an array. The wrappers
 
 ## Glue spec
 
-The glue spec, its intermediate model, the emitter contract and the two
-emitters that exist (the Roc decoder and the JSON Schema) are described in
-[contributing.md](contributing.md#glue-spec). Still to come, each a new
-emitter over the same model:
+The glue spec, its intermediate model, the emitter contract and the three
+emitters that exist (the Roc decoder, the JSON Schema and the TypeScript
+types of the npm package) are described in
+[contributing.md](contributing.md#glue-spec). Still to come, a new emitter
+over the same model:
 
 | File | Contents | Consumed by |
 | --- | --- | --- |
-| `npm/src/generated/types.ts` | A TypeScript type per wire type and a constructor function per block, inline and cell variant | The npm package (WP7) |
 | `python/src/roc_pdf/_generated.py` | A frozen keyword-only dataclass per record, an enum or union per tag union, and `to_json` | The Python package (WP8) |
 
-The constructor functions give the idiomatic feel in each language. Hand-written code in the wrappers stays limited to loading the module, calling it, and mapping errors. Constructors take named arguments, because the type table carries no source order; positional shorthand is only for single-field payloads. The emitters follow the union encodings in [contributing.md](contributing.md#the-model): a payload-free tag is a string in an `Enum` or `Keyed` union and `{ "type": ... }` in a `Tagged` one, so `Inline` constructors such as `lineBreak()` and `text("a")` build objects.
+The constructor functions give the idiomatic feel in each language. Hand-written code in the wrappers stays limited to loading the module, calling it, and mapping errors. Constructors take named arguments, because the type table carries no source order; positional shorthand is only for single-field payloads. The emitters follow the union encodings in [contributing.md](contributing.md#the-model): a payload-free tag is a string in an `Enum` or `Keyed` union and `{ "type": ... }` in a `Tagged` one, so `Inline` constructors such as `lineBreak()` and `text("a")` build objects. The TypeScript emitter's naming, shorthand and inline-content rules ([contributing.md](contributing.md#generated-files)) are the model for the Python one, so the two packages read alike.
 
 ## WASM module
 
 The module is done (WP5). Its ABI (version 4), call protocol, trap kinds,
 memory accounting and the lifecycle rules wrappers follow are in
 [contributing.md](contributing.md#module-abi); the memory, stack and 4 GiB
-limits are in [limits.md](limits.md). A response whose `error` is
-`internal` is what WP7 and WP8 report as their internal error. Open for
-later packages:
+limits are in [limits.md](limits.md). The npm package reports a response
+whose `error` is `internal` as its internal error, and WP8 does the same.
+Open for later packages:
 
 - **Depth at the ceiling.** The raw ABI tests already decode sections
   nested to `max_json_depth` 256 on both runtimes' default stacks, ending in
@@ -172,45 +172,6 @@ later packages:
   from both runtimes on their default stacks.
 
 **Build facts.** `--opt=speed` renders about eight times faster than `--opt=size` at the same module size. The module is about 22.5 MB and builds in about two and a half minutes.
-
-## npm package
-
-The npm package is an ES module with bundled types, no runtime dependencies, and the `.wasm` file shipped inside it.
-
-```ts
-import { render, document, title, paragraph, table, row, cell, headerCell } from "roc-pdf";
-
-const doc = document({
-  language: "en-AU",
-  title: "Tax invoice HF-2026-0417",
-  contents: [
-    title("Tax invoice HF-2026-0417"),
-    paragraph("Harbour & Finch Pty Ltd"),
-  ],
-});
-
-const pdf: Uint8Array = await render(doc, {
-  profile: "accessible_archive",
-  resources: { "invoice.xml": xmlBytes },
-});
-```
-
-API surface:
-
-- `render(document, options?) => Promise<Uint8Array>` loads the module on first use.
-- `init(source?)` loads the module explicitly, optionally from a caller-supplied URL, `Response` or `WebAssembly.Module`. After it resolves, `renderSync` is available.
-- `renderJson(json, resources?, options?)` accepts a request the caller serialised, for users who generate the JSON elsewhere.
-- Errors are `PdfDiagnosticsError` (with `.error` and `.diagnostics`), `PdfLimitError`, and `PdfInternalError`.
-- Constructor names are the camelCase form of the wire tag names, generated. Strings are accepted wherever a list of inline content is expected.
-
-Packaging requirements:
-
-- **Targets.** Node 20 and later, current evergreen browsers, Deno and Bun. Each is a CI job that renders the corpus and compares hashes.
-- **Loading.** Node reads the file beside the module. Browsers and bundlers resolve it with `new URL("./roc_pdf.wasm", import.meta.url)`. Runtimes that forbid compiling bytes at run time, such as some edge workers, pass a precompiled module to `init`.
-- **Blocking.** A render blocks the thread it runs on. The user guide recommends a Worker in browsers and shows the few lines needed; the package does not spawn one itself.
-- **Types.** `src/generated/types.ts` is generated. The hand-written files are the loader, `render`, and the error classes.
-- **Tests.** Corpus hash equality, each error class, each limit with and without an override, instance reuse and replacement after a trap, and a type-level test that the examples compile under `strict`.
-- **Name.** Confirm that `roc-pdf` is the working name. Checking availability on npm belongs to the publishing follow-up.
 
 ## Python package
 
@@ -249,7 +210,7 @@ Packaging requirements:
 - **Cold start.** wasmtime took 1.5 s to compile the 20 MB module on an Apple Silicon laptop, where Node took about 10 ms. Enable wasmtime's on-disk compilation cache by default, with an option to disable it.
 - **Concurrency.** A wasmtime store is not shared across threads. Keep one instance per thread, created lazily. Check whether the wasmtime call releases the GIL and document the result; if it does not, recommend processes for parallel rendering.
 - **Versions.** Support the CPython versions that are not end-of-life at release time.
-- **Tests.** The same corpus and the same cases as the npm package, run on Linux, macOS and Windows.
+- **Tests.** The same corpus and the same cases as the npm package (`npm/test/suite.mjs`, [contributing.md](contributing.md#tests-1)), run on Linux, macOS and Windows.
 - **Name.** Confirm that `roc-pdf` is the working name. Checking availability on PyPI belongs to the publishing follow-up.
 
 ## Testing and evidence
@@ -284,18 +245,17 @@ Three version numbers exist, and each wrapper release bundles one exact module, 
 - **Updating roc-pdf.** Changing the pinned bundle is a normal change: update the pin, fix `ToDocument.roc` until it compiles, extend the wire types for new capabilities, regenerate, and refresh the expected hashes with an explanation of why bytes changed.
 - **Publishing.** Out of scope for this work. CI builds the module once and produces the npm tarball and the Python wheel from it as downloadable artifacts. Registry publishing, with npm provenance and PyPI trusted publishing, is the follow-up.
 - **Release notes.** Describe user-visible changes and migration only, and link to the roc-pdf release notes for changes in output.
-- **Licences.** Ship the roc-pdf licence and the licences of any fonts or ICC profiles embedded in the module inside both packages.
+- **Licences.** Ship the roc-pdf licence and the licences of any fonts or ICC profiles embedded in the module inside both packages. They are in `licenses/` (roc-pdf, Inter, Merriweather and Fira Code, the ICC sRGB profile), which the npm package ships; the Python package ships the same directory. The module also compiles in roc-deflate (Apache-2.0); decide whether its licence ships too.
 
 ## Work packages
 
-Ten packages. WP0 (walking skeleton), WP1 (repository and build), WP2 (wire types and mapping), WP3 (JSON parser, diagnostics and shim limits), WP4 (glue spec, schema and decoder) and WP5 (host) are done; their results are described in [contributing.md](contributing.md), [wire-format.md](wire-format.md) and [limits.md](limits.md).
+Ten packages. WP0 (walking skeleton), WP1 (repository and build), WP2 (wire types and mapping), WP3 (JSON parser, diagnostics and shim limits), WP4 (glue spec, schema and decoder), WP5 (host) and WP7 (TypeScript emitter and npm package) are done; their results are described in [contributing.md](contributing.md), [wire-format.md](wire-format.md), [limits.md](limits.md) and [npm/README.md](../npm/README.md).
 
 | WP | Outcome | Depends on | Can run beside |
 | --- | --- | --- | --- |
-| 6 | Corpus, native hash generator, fuzz targets |  | 7, 8 |
-| 7 | TypeScript emitter and npm package |  | 6, 8 |
-| 8 | Python emitter and Python package |  | 6, 7 |
-| 9 | User guide and release-ready package artifacts | 6, 7, 8 |  |
+| 6 | Corpus, native hash generator, fuzz targets |  | 8 |
+| 8 | Python emitter and Python package |  | 6 |
+| 9 | User guide and release-ready package artifacts | 6, 8 |  |
 
 Every agent reads this document, roc-pdf's `AGENTS.md` and `docs/architecture.adoc`, and the Roc compiler's `src/glue/README.md` before starting. Roc code follows the same rules as roc-pdf: current syntax, uniquely owned accumulators, finite limits with overrides, no silent fallback.
 
@@ -305,11 +265,6 @@ Every agent reads this document, roc-pdf's `AGENTS.md` and `docs/architecture.ad
 - Add the two fuzz targets and a short CI fuzz run.
 - Done when the corpus passes against the raw harness and the mapping-coverage test passes.
 
-### WP7: npm package
-
-- Add the TypeScript emitter to the glue spec under the emitter contract in [contributing.md](contributing.md#emitters), then the loader, `render`, `renderSync`, `renderJson`, `init` and the error classes.
-- Done when the corpus, rejection and limit tests pass on Node, a headless browser, Deno and Bun, and `npm pack` output contains only the intended files.
-
 ### WP8: Python package
 
 - Add the Python emitter to the glue spec under the emitter contract in [contributing.md](contributing.md#emitters), then the loader, `render`, `render_json`, the exceptions, per-thread instances and the compilation cache.
@@ -317,9 +272,9 @@ Every agent reads this document, roc-pdf's `AGENTS.md` and `docs/architecture.ad
 
 ### WP9: documentation and release readiness
 
-- Write a task-oriented user guide per language: install, first document, tables, images and fonts, profiles, errors, limits, running in a worker or across processes.
+- Write a task-oriented user guide per language: install, first document, tables, images and fonts, profiles, errors, limits, running in a worker or across processes. For npm, expand `npm/README.md`, which is marked experimental and whose `ts` examples `npm/test/types.mjs` compiles.
 - Include the JSON Schema and a generated reference of every type in the documentation.
-- Set up tag-driven publishing and cut `0.1.0` of both packages.
+- Set up tag-driven publishing and cut `0.1.0` of both packages (`npm/package.json` is at `0.0.0`). CI already runs `npm pack` checks on the built artifact; uploading the tarball as an artifact belongs here.
 - Done when a fresh machine can follow each guide to a rendered PDF using only packages installed from the CI artifacts. Nothing is published.
 
 ### After this work
@@ -362,9 +317,10 @@ Everything an implementing agent needs that is not in the sections above.
 
 ### State of this repository
 
-WP0 to WP5 are done. `corpus/skeleton` renders from Node and Python
-through the glue-generated decoder, byte-identical to the native facade
-build, and validates against the generated JSON Schema.
+WP0 to WP5 and WP7 are done. `corpus/skeleton` renders from Node and Python
+through the glue-generated decoder, and through the npm package on Node,
+Deno, Bun and headless Chrome, byte-identical to the native facade build,
+and validates against the generated JSON Schema.
 Toolchain, commands and CI are in [contributing.md](contributing.md). The
 toolchain table below describes the evidence runs only; `pins.json` is the
 pin.
@@ -401,7 +357,7 @@ The Roc compiler checkout used was at commit `3ff191391f` (2026-11-19).
   accumulators in the JSON parser and decoder; violating them turns linear work
   into quadratic copying.
 - **Generated files.** Never edit `WireDecode.roc`, `roc_platform_abi.zig`,
-  `types.ts`, `_generated.py` or the schema by hand. Change `Wire.roc` or the
+  `npm/src/generated/types.ts`, `_generated.py` or the schema by hand. Change `Wire.roc` or the
   glue spec and run `scripts/regenerate.py`.
 - **`roc build` succeeds with errors.** It prints problems, exits 0 and
   writes a binary that crashes at the faulty code. The scripts fail on Roc's
@@ -413,5 +369,5 @@ The Roc compiler checkout used was at commit `3ff191391f` (2026-11-19).
 
 ### Order of work
 
-WP6, WP7 and WP8 can run now, in parallel. Publishing to npm and PyPI is not part of this
+WP6 and WP8 can run now, in parallel. Publishing to npm and PyPI is not part of this
 work and needs the owner's approval.

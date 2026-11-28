@@ -28,8 +28,19 @@ Suites:
           build (`--debug-dir`, default build/debug/, written by
           `scripts/build.py --debug-host`), whose rp_reset traps on a live
           allocation, and on its probe app (a Roc crash, dbg, expect).
+- npm:    builds the npm package (npm/scripts/build.mjs) around `--module`,
+          type-checks its README examples and type tests under strict
+          (npm/test/types.mjs), checks the `npm pack` file list and renders
+          through an installed tarball (npm/test/pack.mjs), then runs
+          npm/test/suite.mjs (the corpus, acceptance, rejection and limit
+          cases through the package, its own validation, and instance reuse
+          and replacement) on each `--npm-runtime`: node, deno, bun and
+          chrome (headless, through npm/test/browser.mjs). Without
+          `--npm-runtime` it runs node and every other runtime it finds, and
+          names those it skips. Runs `npm ci` in npm/ when node_modules is
+          missing or older than package-lock.json.
 
-The node and python suites test `--module` (default dist/roc_pdf.wasm),
+The node, python and npm suites test `--module` (default dist/roc_pdf.wasm),
 which scripts/build.py produces; no suite builds a module. The python,
 schema and host suites need `wasmtime` and `jsonschema` (pins.json) in this
 interpreter.
@@ -40,7 +51,9 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -49,7 +62,9 @@ from pathlib import Path
 import regenerate
 from toolchain import PINS, ROOT, Failure, check_roc_clean, log, main_guard, roc, run, sha256_file, tool
 
-SUITES = ["roc", "native", "node", "python", "schema", "host"]
+SUITES = ["roc", "native", "node", "python", "schema", "host", "npm"]
+NPM_RUNTIMES = ["node", "deno", "bun", "chrome"]
+NPM = ROOT / "npm"
 # Renders of one instance in the raw ABI reuse test.
 ABI_RENDERS = 1000
 CORPUS = ROOT / "corpus"
@@ -368,6 +383,45 @@ def suite_abi(name: str, command: list[str], module: Path, renders: int, probe: 
     log(f"{name} abi {module.relative_to(ROOT) if module.is_relative_to(ROOT) else module}: {json.dumps(summary)}")
 
 
+def npm_runtimes_found(node: str) -> list[str]:
+    """node, and each other npm runtime this machine has."""
+    found = ["node"]
+    for runtime in ("deno", "bun"):
+        if os.environ.get(runtime.upper()) or shutil.which(runtime):
+            found.append(runtime)
+        else:
+            log(f"npm: skipping {runtime}: not on PATH (set {runtime.upper()} or pass --npm-runtime {runtime})")
+    chrome = subprocess.run([node, "test/browser.mjs", "--find-chrome"], cwd=NPM, text=True, capture_output=True)
+    if chrome.returncode == 0:
+        found.append("chrome")
+    else:
+        log(f"npm: skipping chrome: {chrome.stderr.strip()}")
+    return found
+
+
+def suite_npm(module: Path, runtimes: list[str] | None) -> None:
+    if not module.exists():
+        raise Failure(f"{module} does not exist; run scripts/build.py first")
+    node = tool("NODE", "node")
+    npm = tool("NPM", "npm")
+    installed = NPM / "node_modules" / ".package-lock.json"
+    if not installed.exists() or installed.stat().st_mtime < (NPM / "package-lock.json").stat().st_mtime:
+        run([npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund"], cwd=NPM)
+    run([node, "scripts/build.mjs", "--module", str(module)], cwd=NPM)
+    run([node, "test/types.mjs"], cwd=NPM)
+    run([node, "test/pack.mjs"], cwd=NPM)
+    commands = {
+        "node": lambda: [node, "test/node.mjs"],
+        "deno": lambda: [tool("DENO", "deno"), "run", "--allow-read", "test/node.mjs"],
+        "bun": lambda: [tool("BUN", "bun"), "test/node.mjs"],
+        "chrome": lambda: [node, "test/browser.mjs"],
+    }
+    selected = runtimes or npm_runtimes_found(node)
+    for runtime in selected:
+        run(commands[runtime](), cwd=NPM)
+    log(f"npm: passed on {', '.join(selected)}")
+
+
 def version_tuple(text: str) -> tuple[int, ...]:
     return tuple(int(part) for part in re.findall(r"\d+", text)[:3])
 
@@ -388,7 +442,8 @@ def check_package(name: str) -> None:
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--suite", action="append", choices=SUITES, help="run only this suite (repeatable)")
-    parser.add_argument("--module", type=Path, default=ROOT / "dist" / "roc_pdf.wasm", help="module for the node and python suites")
+    parser.add_argument("--module", type=Path, default=ROOT / "dist" / "roc_pdf.wasm", help="module for the node, python and npm suites")
+    parser.add_argument("--npm-runtime", action="append", choices=NPM_RUNTIMES, help="npm suite: run on this runtime (repeatable; default: node and every other one found)")
     parser.add_argument("--debug-dir", type=Path, default=ROOT / "build" / "debug", help="host suite: where build.py --debug-host wrote its modules")
     parser.add_argument("--renders", type=int, default=ABI_RENDERS, help="renders of one instance in the reuse test")
     parser.add_argument("--update-hashes", action="store_true", help="native suite: rewrite corpus/*/expected.sha256")
@@ -420,6 +475,8 @@ def main(argv: list[str]) -> int:
             suite_abi("python", [sys.executable, "scripts/raw_abi.py"], debug_module, args.renders, probe)
         elif suite == "schema":
             suite_schema()
+        elif suite == "npm":
+            suite_npm(module, args.npm_runtime)
     log(f"passed: {', '.join(suites)}")
     return 0
 

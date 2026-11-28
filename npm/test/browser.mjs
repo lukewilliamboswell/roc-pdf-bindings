@@ -4,6 +4,7 @@
 // and relays the page's output.
 //
 //   node test/browser.mjs [--chrome /path/to/chrome]
+//   node test/browser.mjs --find-chrome      # print the Chrome it would use
 //
 // Chrome is `--chrome`, else $CHROME, else the usual install location for
 // the platform. Exits 0 when every test passes.
@@ -38,6 +39,17 @@ async function findChrome() {
     }
   }
   throw new Error("Chrome not found: pass --chrome or set CHROME");
+}
+
+// `--find-chrome` prints the Chrome this script would use, or fails.
+if (process.argv.includes("--find-chrome")) {
+  try {
+    console.log(await findChrome());
+    process.exit(0);
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
 }
 
 const manifest = JSON.stringify(await corpusManifest(new URL("../../", import.meta.url)));

@@ -97,7 +97,7 @@ Counts, by row: 77 covered, 5 deferred, 17 excluded.
 | Item | Status | Wire |
 | --- | --- | --- |
 | `Scene.Drawing.empty`, `path`, `image`, `group`, `text`, `text_in`, `rectangle` | covered | `Drawing`, `DrawingCommand` |
-| `Scene.PathBuilder` (`move_to`, `line_to`, `cubic_to`, `rectangle`, `close`, `finish`), `Scene.PathSegment` | covered | `PathSegment`, `CubicTo` |
+| `Scene.PathBuilder` (`move_to`, `line_to`, `cubic_to`, `rectangle`, `close`, `finish`), `Scene.PathSegment` | covered | `PathSegment`, `CubicTo`. Out-of-order segments currently fail as `internal` rather than an authoring error ([roc-pdf#124](https://github.com/lukewilliamboswell/roc-pdf/issues/124)) |
 | `Scene.AuthorPathStyle`, `solid_fill`, `solid_stroke` | covered | `PathStyle` |
 | `Scene.Label`, `LabelAlign`, `LabelFace` | covered | `Label`, `Align`, `InlineRole` |
 | `Scene.AuthorGroupKind` (clip, opacity, soft mask) | excluded | No `Drawing` constructor produces them; the package reports them unavailable |

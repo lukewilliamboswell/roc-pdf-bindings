@@ -1,0 +1,33 @@
+{
+  "roc": {
+    "nightly": "nightly-2026-11-25-d5a4f1e",
+    "commit": "d5a4f1e9e128359a8d4d3caea40fe3ba7e6eb1e2",
+    "zig_glue": {
+      "url": "https://raw.githubusercontent.com/roc-lang/roc/d5a4f1e9e128359a8d4d3caea40fe3ba7e6eb1e2/src/glue/src/ZigGlue.roc",
+      "sha256": "e32e682a3e64c4c73302f177ed110e98f1eda5e1689da8a2b2315af2776f1263"
+    }
+  },
+  "zig": {
+    "version": "0.17.1",
+    "downloads": {
+      "x86_64-linux": {
+        "url": "https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz",
+        "sha256": "3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a"
+      },
+      "aarch64-macos": {
+        "url": "https://ziglang.org/download/0.17.1/zig-aarch64-macos-0.17.1.tar.xz",
+        "sha256": "75f1bc7a1e9852f17ec9a0c1895f767c4ec56d46bc8a834920eece1d0359dd8d"
+      }
+    }
+  },
+  "roc_pdf": {
+    "version": "0.5.0",
+    "url": "https://github.com/lukewilliamboswell/roc-pdf/releases/download/0.5.0/GVRPsFRjhn7Z2vXnrWK9ietEkHGtjFP3b69R5ma792XY.tar.zst",
+    "sha256": "6b8e3b3d6f7520571369a3de1bfba82a3db07d54f12163ac72150041b027e64a"
+  },
+  "basic_cli": {
+    "version": "0.28.1",
+    "url": "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst"
+  },
+  "wasmtime": ">=51,<52"
+}

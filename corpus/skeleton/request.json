@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "options": { "profile": "accessible_archive" },
+  "document": {
+    "language": "en-AU",
+    "title": "Tax invoice HF-2026-0417",
+    "contents": [
+      { "type": "title", "text": "Tax invoice HF-2026-0417" },
+      { "type": "paragraph", "inlines": [
+        { "strong": [{ "text": "Harbour & Finch Pty Ltd" }] },
+        { "text": " · ABN 00 123 456 789" }
+      ] },
+      { "type": "heading", "level": 1, "text": "Items" },
+      {
+        "type": "table",
+        "caption": { "caption": "Items supplied under purchase order PO 88213" },
+        "columns": [
+          { "width": { "share": 1 }, "align": "start" },
+          { "width": { "fixed": 90 }, "align": "end" },
+          { "width": "content", "align": "end" }
+        ],
+        "header_rows": [
+          { "cells": [
+            { "type": "header", "scope": "column", "inlines": [{ "text": "Item" }] },
+            { "type": "header", "scope": "column", "inlines": [{ "text": "Quantity" }] },
+            { "type": "header", "scope": "column", "inlines": [{ "text": "Amount (AUD)" }] }
+          ] }
+        ],
+        "body_rows": [
+          { "cells": [
+            { "type": "header", "scope": "row", "inlines": [{ "text": "Standing desk frame" }] },
+            { "type": "data", "inlines": [{ "text": "4 × 689.00" }] },
+            { "type": "data", "inlines": [{ "text": "2,756.00" }] }
+          ] },
+          { "cells": [
+            { "type": "header", "scope": "row", "inlines": [{ "text": "Metropolitan delivery" }] },
+            { "type": "data", "inlines": [{ "text": "1 × 180.00" }] },
+            { "type": "data", "inlines": [{ "strong": [{ "text": "180.00" }] }] }
+          ] }
+        ],
+        "footer_rows": [
+          { "cells": [
+            { "type": "header", "scope": "row", "inlines": [{ "text": "Total due (AUD)" }] },
+            { "type": "data", "inlines": [] },
+            { "type": "data", "inlines": [{ "text": "2,936.00" }] }
+          ] }
+        ]
+      },
+      { "type": "heading", "level": 2, "text": "Payment" },
+      { "type": "paragraph", "inlines": [{ "text": "Please pay by 14 October 2026." }] }
+    ]
+  }
+}

@@ -44,7 +44,8 @@ Suites:
           allocation, and on its probe app (a Roc crash, dbg, expect).
 - npm:    builds the npm package (npm/scripts/build.mjs) around `--module`,
           type-checks its README examples and type tests under strict
-          (npm/test/types.mjs), checks the `npm pack` file list and renders
+          (npm/test/types.mjs), runs the README examples on Node
+          (npm/test/examples.mjs), checks the `npm pack` file list and renders
           through an installed tarball (npm/test/pack.mjs), then runs
           npm/test/suite.mjs (the corpus, acceptance, rejection and limit
           cases through the package, its own validation, and instance reuse

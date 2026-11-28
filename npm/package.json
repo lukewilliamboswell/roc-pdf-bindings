@@ -1,0 +1,41 @@
+{
+  "name": "roc-pdf",
+  "version": "0.0.0",
+  "description": "Accessible, archival PDF 2.0 documents from JavaScript, rendered by roc-pdf compiled to WebAssembly. Experimental.",
+  "license": "UPL-1.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lukewilliamboswell/roc-pdf-bindings.git",
+    "directory": "npm"
+  },
+  "keywords": ["pdf", "pdf-2.0", "pdf/a", "pdf/ua", "accessibility", "webassembly"],
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./roc_pdf.wasm": "./dist/roc_pdf.wasm",
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist/**/*.js",
+    "dist/**/*.d.ts",
+    "dist/roc_pdf.wasm",
+    "LICENSE",
+    "licenses/"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node test/node.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.1",
+    "typescript": "5.9.3"
+  }
+}

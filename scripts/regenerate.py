@@ -30,6 +30,7 @@ from toolchain import ROOT, Failure, log, main_guard, roc, run, zig_glue
 BINDINGS_FILES = [
     "schema/roc-pdf.schema.json",
     "shim/app/WireDecode.roc",
+    "npm/src/generated/types.ts",
     "python/src/roc_pdf/_generated.py",
 ]
 

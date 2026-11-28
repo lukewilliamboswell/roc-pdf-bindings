@@ -11,7 +11,7 @@ description = "Accessible, archival PDF 2.0 documents from Python, rendered by r
 readme = "README.md"
 requires-python = ">=3.11"
 license = "UPL-1.0"
-license-files = ["LICENSES/*"]
+license-files = ["LICENSE", "licenses/*"]
 # Must equal "wasmtime" + pins.json's "wasmtime"; build_wheel.py checks.
 dependencies = ["wasmtime>=51,<52"]
 classifiers = [

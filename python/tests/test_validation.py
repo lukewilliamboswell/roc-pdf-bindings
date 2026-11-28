@@ -39,9 +39,23 @@ def test_constructors_build_the_wire_json() -> None:
 def test_a_string_is_one_text_inline() -> None:
     assert pdf.strong("bold").to_json() == {"type": "strong", "inlines": [{"type": "text", "text": "bold"}]}
     assert pdf.data(inlines="x").to_json() == {"type": "data", "inlines": [{"type": "text", "text": "x"}]}
-    # Only a whole list may be a string; inside a list each item is an Inline.
-    with pytest.raises(TypeError, match=r"inlines\[0\]: expected Inline, got str"):
-        pdf.rich_paragraph(bad(["a ", pdf.emphasis("b")])).to_json()
+    # A string is also one text inline as an item of an inline list.
+    assert pdf.rich_paragraph(["a ", pdf.emphasis("b")]).to_json() == {
+        "type": "rich_paragraph",
+        "inlines": [{"type": "text", "text": "a "}, {"type": "emphasis", "inlines": [{"type": "text", "text": "b"}]}],
+    }
+    with pytest.raises(TypeError, match=r"inlines\[1\]: expected Inline, got int"):
+        pdf.rich_paragraph(bad(["a", 1])).to_json()
+
+
+def test_constructor_names_follow_the_npm_package() -> None:
+    """A tag name two tagged unions share is plain in Block, Cell, Color and
+    Inline and qualified elsewhere."""
+    assert isinstance(pdf.text("a"), pdf.TextInline)
+    assert pdf.drawing_command_text(label=pdf.Label(origin=pdf.Point(x=pdf.PointsLength(0), y=pdf.PointsLength(0)), size=pdf.PointsLength(9), text="x")).to_json()["type"] == "text"
+    assert pdf.gray8(level=1).to_json() == {"type": "gray8", "level": 1}
+    assert isinstance(pdf.image_source_gray8(dimensions=pdf.Dimensions(height=1, width=1), pixels="p", row_stride=1), pdf.PackedImage)
+    assert isinstance(pdf.furniture_text("page"), pdf.FurnitureTextFurniture)
 
 
 def test_optional_fields_are_omitted() -> None:

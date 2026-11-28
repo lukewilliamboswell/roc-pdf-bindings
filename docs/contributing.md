@@ -17,7 +17,6 @@ generated API, the WebAssembly module and native roc-pdf in agreement.
 | `basic_cli` | The platform of the native reference renderer. |
 | `wasmtime` | The supported range of the Python `wasmtime` package. |
 | `jsonschema` | The Python validator the `schema` and `python` test suites check the generated JSON Schema with. |
-| `roc_pdf_license` | roc-pdf's licence at the pinned release, by URL and SHA-256, shipped in the Python wheel. |
 | `python_tools` | The exact `build`, `hatchling`, `mypy` and `pytest` that build the wheel and run the `pypkg` suite. |
 
 The scripts use `$ROC` or `roc` on `PATH`, and `$ZIG` or `zig` on `PATH`, and
@@ -39,12 +38,13 @@ python3 -m venv .venv && .venv/bin/pip install "wasmtime>=51,<52" "jsonschema>=4
 | `python3 scripts/build.py` | From a clean checkout: checks the pins and generated files, compiles `shim/host/host.zig` to `shim/platform/targets/wasm32/host.wasm`, builds `dist/roc_pdf.wasm` (about two minutes) and writes its `.sha256`. |
 | `python3 scripts/build.py --debug-host` | Builds the same app on a safety-checked host (Zig `-O safe`, whose `rp_reset` traps on a live allocation) into `build/debug/roc_pdf.wasm`, and the probe app `shim/probe/main.roc` into `build/debug/probe.wasm`. Never shipped. |
 | `python3 scripts/regenerate.py` | Rewrites every generated file. `--check` fails, with a diff, if any is stale. Output is byte-stable. |
-| `python3 scripts/test.py` | Runs every suite: `roc` (Roc tests, checks, drift), `native` (native renders against `corpus/*/expected.sha256`), `node` and `python` (the built module through the raw ABI), `pypkg` (the Python package, [below](#python-package)), `schema` (the generated JSON Schema against the corpus), and `host` (the raw ABI tests on the `--debug-host` build and the probe). `--suite NAME` selects one; `--renders N` sets the reuse test's renders (default 1,000); `--update-hashes` rewrites the expected hashes from the native renderer; `--wheel PATH` makes `pypkg` test that wheel instead of building one. |
+| `python3 scripts/test.py` | Runs every suite: `roc` (Roc tests, checks, drift), `native` (native renders against `corpus/*/expected.sha256`), `node` and `python` (the built module through the raw ABI), `schema` (the generated JSON Schema against the corpus), `host` (the raw ABI tests on the `--debug-host` build and the probe), `npm` (the npm package on Node, Deno, Bun and headless Chrome; [npm package](#npm-package)), and `pypkg` (the Python package; [Python package](#python-package)). `--suite NAME` selects one; `--npm-runtime NAME` selects the npm suite's runtimes; `--renders N` sets the reuse test's renders (default 1,000); `--update-hashes` rewrites the expected hashes from the native renderer; `--wheel PATH` makes `pypkg` test that wheel instead of building one. |
 | `python3 python/build_wheel.py [--module dist/roc_pdf.wasm] [--out build/python/dist]` | Builds the Python wheel around an already built module and checks its files. Needs `build` and `hatchling` from `python_tools`. |
 | `python3 scripts/install_zig.py` | Downloads and verifies the pinned Zig (used by CI). |
 | `node scripts/raw_render.mjs <wasm> <request.json> <out> [--limit name=value ...] [name=path \| name=zeros:N ...]` | Renders one request from Node with no wrapper. Exit 0: PDF, 3: diagnostics, 4: memory-cap trap, 5: any other trap (by `rp_last_trap`). |
 | `.venv/bin/python scripts/raw_render.py <wasm> <request.json> <out> [...]` | The same from Python with wasmtime. |
 | `node scripts/raw_abi.mjs --module <wasm> --skeleton corpus/skeleton [--renders N] [--probe <wasm>]` | The raw ABI test from Node ([Module ABI](#tests)); `.venv/bin/python scripts/raw_abi.py` takes the same arguments. |
+| `npm ci && node scripts/build.mjs [--module <wasm>]` (in `npm/`) | Builds the npm package into `npm/dist` around an already built module ([npm package](#npm-package)). |
 
 Run the python, pypkg and schema suites with an interpreter that has the
 packages above: `.venv/bin/python scripts/test.py --suite python --suite pypkg --suite schema`.
@@ -67,6 +67,12 @@ warning.
   that artifact, render the corpus, rejection and limit cases, and run the
   raw ABI test. They never rebuild the module. The python jobs also validate every rejection response
   against the generated JSON Schema.
+- `npm` (Linux, macOS, Windows; Node 20 and 24) and `npm-runtimes` (Linux;
+  Deno, Bun and the runner's Google Chrome, headless) download the same
+  artifact and run `scripts/test.py --suite npm` with one `--npm-runtime`
+  each: they build the package around the module, type-check it, check the
+  `npm pack` contents and run the package suite. The Deno and Bun versions
+  are set in the workflow, as the Node and Python versions are.
 - `python-wheel` (Linux) builds the wheel around that artifact with
   `python/build_wheel.py` and uploads it as `roc_pdf-wheel`.
 - `python-package` (Linux, macOS, Windows; every CPython that is not at end
@@ -106,6 +112,10 @@ warning.
 | `corpus/acceptances.json` | Requests written differently from `corpus/skeleton/request.json` (escapes, an exact U64) that must render its PDF exactly | hand-written |
 | `corpus/limits.json` | Limit cases: a generated request, resources and limits, and the expected outcome | hand-written |
 | `scripts/` | build, regenerate, test, toolchain helpers, raw harnesses (`raw_render.*` render one request, `raw_abi.*` test the ABI) | hand-written |
+| `npm/src/generated/types.ts` | The npm package's wire types, constructors and request encoder | GENERATED by `glue/BindingsGlue.roc` |
+| `npm/src/` (the rest) | The npm package's loader, render functions, options and resources, and errors | hand-written |
+| `npm/scripts/build.mjs`, `npm/test/` | The package build, and its tests ([npm package](#npm-package)) | hand-written |
+| `licenses/` | roc-pdf's licence, and those of the fonts and ICC profile compiled into the module; both packages ship it | copied from roc-pdf |
 
 Never edit a generated file. Change `Wire.roc` or the glue spec and run
 `scripts/regenerate.py`.
@@ -397,6 +407,51 @@ gets a fixed `Response`, `Diagnostic` and `ErrorKind` from the spec
 (`fallback_response`); a table with one of those names but no
 `Wire.Response` is an error.
 
+**`npm/src/generated/types.ts`** (`emit_types_ts`). Three sections, each in
+model order:
+
+| Model | TypeScript |
+| --- | --- |
+| Record | `export interface`; an optional field is an optional property |
+| `Enum` union | A union of string literals |
+| `Tagged` union | A union discriminated on `type`: `{ type: "<json>"; ...fields }`, `({ type: "<json>" } & <Record>)` for a nominal record, `{ type: "<json>" }` for a payload-free tag |
+| `Keyed` union | String literals for payload-free tags, `{ <json>: T }` for the others |
+| `List(T)` | `readonly T[]` |
+| Integer | `number`; `U64` and `I64` are `number \| bigint` |
+| `Dec`, `Str`, `Bool` | `number`, `string`, `boolean` |
+
+- **Constructors.** Every tag of every `Tagged` union gets a function, named
+  in camelCase after the tag (`pageBreak`, `richParagraph`), that returns
+  the union type. A tag name another tagged union shares is qualified with
+  its union name (`drawingCommandText`, `imageSourceGray8`) unless its union
+  is one of `ts_primary_unions` (`Block`, `Cell`, `Color`, `Inline`). A name
+  in `ts_reserved` (JavaScript reserved words and the package's own exports)
+  or one two constructors would share is an error. A constructor takes the
+  payload's fields as one object; a single required field whose JSON value
+  is never an object (a scalar, a list or an `Enum`) may also be passed
+  alone (`title("x")`, `pageNumber("decimal")`). The result is the
+  argument's own properties plus `type`, so an extra key reaches the module
+  and is rejected there.
+- **Inline content.** Where a constructor field is a `List(Inline)` it takes
+  `InlineContent`, a string or a list of inlines and strings, and
+  `toInlines` turns each string into `Inline`'s `text` variant. The spec
+  requires `Inline` to be tagged with a `text` tag carrying exactly
+  `{ text : Str }`, or has no such expansion when there is no `Inline`.
+- **Encoder.** `encodeRequest(request)` writes JSON text, walking the value
+  by wire type. It refuses, with a `RangeError` or `TypeError` naming the
+  JSON Pointer, only what JSON text cannot carry exactly: an integer that is
+  not a safe integer number, or a `bigint` outside a 64-bit field, or outside
+  its kind's `int_range`; a number that is not finite; and anything that is
+  not JSON data (`undefined` in a list, a function, an object that is not
+  plain). A property whose value is `undefined` is absent. Everything else,
+  including unknown keys, unknown tags and wrong types, is written as it is,
+  for the module to diagnose with its own `wire.*` feature and path. `Dec`
+  is written with JavaScript's shortest round-trip number text, which the
+  decoder converts exactly.
+
+The generated file compiles under `strict` and `noUncheckedIndexedAccess`
+in the package's build.
+
 The schema cannot express every decoder rule: integer text (JSON Schema
 counts `1.0` as an integer; the decoder rejects it), `Dec` precision and
 range, duplicate keys, the accepted schema version, and resources. The
@@ -417,7 +472,7 @@ runtime `python/src/roc_pdf/_wire.py`:
 | `Enum` union `U` | `U = Literal[...]` of the JSON names |
 | `Tagged` union `U`, tag `T` | A frozen, keyword-only dataclass `TU` whose class variable `type` is the JSON name: a `Fields` payload's fields, a `RecordRef` payload's record as its base class, or no fields. `U` is the union of the classes. |
 | `Keyed` union `U`, tag `T` with a `Value` | `@dataclass(frozen=True, slots=True) class TU` with one positional field `value` and the class variable `key`. `U` is `Literal[...]` of the payload-free tags' names, joined with the classes. |
-| `List(T)`, `List(Inline)` | `Sequence[T]`, refusing a string; `InlineContent` (`str \| Sequence[Inline]`), where a string is one `text` inline |
+| `List(T)`, `List(Inline)` | `Sequence[T]`, refusing a string; `InlineContent` (`str \| Sequence[Inline \| str]`), where each string is one `text` inline |
 | Integers, `Dec`, `Str`, `Bool`, `Named` | `int`, `int \| decimal.Decimal`, `str`, `bool`, the declaration's name |
 
 Each type has an encoder `_enc_<Name>(value, path)` that checks the value
@@ -426,14 +481,19 @@ is refused although Python counts it as an `int`), each literal, and a
 union's variant by its exact class. Each class exposes its encoder as
 `to_json()`. The path names the value for error messages
 (`document.contents[2].level`): a wrong type is a `TypeError` and a value
-out of range a `ValueError`, raised before the module is called. The tags of
-`Block`, `Inline` and `Cell` get constructor functions named by their JSON
-name, as `pdf.title("...")` and `pdf.line_break()`; a constructor takes its
+out of range a `ValueError`, raised before the module is called. (The npm
+encoder leaves wrong types to the module; Python checks them because its
+dataclasses are not checked at construction.) Every tag of every `Tagged`
+union gets a constructor function named as the npm package names it, in
+snake_case (`py_constructors`): the tag's JSON name (`pdf.title("...")`,
+`pdf.line_break()`), qualified with the union name when another tagged
+union shares the tag and its own union is not one of `ts_primary_unions`
+(`drawing_command_text`, `image_source_gray8`). A constructor takes its
 field positionally when the payload has exactly one field and by keyword
 otherwise. `OptionsArgs` is a `TypedDict` of `Options`' fields, the type of
-`render`'s keyword arguments. The three name lists the emitter reads
-(`py_constructor_unions`, `py_inline_union` with `py_inline_text_tag`,
-`py_kwargs_records`) are Python API choices, not wire rules.
+`render`'s keyword arguments. The name lists the emitter reads
+(`ts_primary_unions`, `py_inline_union` with `py_inline_text_tag`,
+`py_kwargs_records`) are API choices, not wire rules.
 
 Why these shapes:
 
@@ -457,109 +517,6 @@ Why these shapes:
 keyword or `to_json`, on a generated name that is a keyword or a name the
 module itself uses, and on two equal generated names. The output passes
 `mypy --strict` (the `pypkg` suite checks it) and pyright's strict mode.
-
-## Python package
-
-`python/` is the `roc-pdf` distribution (import `roc_pdf`), version
-`0.1.0.dev0` until the first release: a `py3-none-any` wheel whose only
-runtime dependency is `wasmtime` in the range `pins.json` gives, for
-CPython 3.11 and later. It supports the CPython versions that are not at
-end of life; 3.10 reached it in October 2026, and `requires-python` refuses
-it. wasmtime is the only runtime because it compiles to native code; there
-is no interpreter-only fallback, since a silent tenfold slowdown is worse
-than a clear install error on a platform wasmtime does not support.
-
-### The wheel
-
-`python/build_wheel.py` stages `python/` with the built module as
-`roc_pdf/roc_pdf.wasm`, its build record `roc_pdf/_build_info.json` (the
-package, roc-pdf and Roc versions and the module's SHA-256, which
-`versions()` returns), this repository's licence and roc-pdf's
-(`roc_pdf_license`), and builds the wheel with `python -m build --wheel
---no-isolation`. `check_wheel` then requires exactly these files, the
-`py3-none-any` tag, `wasmtime` as the only `Requires-Dist`, and the bundled
-module equal to the one given:
-
-```text
-roc_pdf/__init__.py  _build_info.json  _errors.py  _generated.py  _render.py  _wire.py  py.typed  roc_pdf.wasm
-roc_pdf-0.1.0.dev0.dist-info/METADATA  RECORD  WHEEL  licenses/LICENSES/LICENSE  licenses/LICENSES/roc-pdf-LICENSE
-```
-
-The wheel is about 7.2 MB, the deflated 22.5 MB module.
-
-### Lifecycle
-
-`_render.py` follows [Lifecycle for wrapper authors](#lifecycle-for-wrapper-authors):
-
-- **Compile once.** The first render, or `init()`, compiles the module under
-  a lock for the whole process. wasmtime's on-disk compilation cache is on in
-  its default location unless `init(compilation_cache=False)` or
-  `ROC_PDF_COMPILATION_CACHE=0`; `init` also takes the path of a wasmtime
-  cache configuration file. A second `init` with a different setting is an
-  error. On an Apple Silicon laptop with other builds running, compiling
-  took 3.9 to 6.3 s without the cache and 0.17 to 0.18 s from it.
-- **One instance per thread.** A `threading.local` holds each thread's store
-  and instance, created on its first render, with `rp_abi_version` checked.
-- **Drop and replace.** After any `wasmtime.Trap` the wrapper reads
-  `rp_last_trap` and drops the instance; it also drops it after any other
-  exception during the call protocol, since buffers may be pending, and
-  after a render that leaves linear memory above `INSTANCE_MEMORY_THRESHOLD`
-  (128 MiB).
-- **Bytes.** Requests, resources and results are copied with `ctypes`
-  (`memmove`, `string_at`) at the address `Memory.data_ptr` gives, because
-  `Memory.write` copies its input twice. Arguments of 2³¹ or more are passed
-  as their two's complement and results masked with `& 0xFFFFFFFF`.
-- **Checks first.** Before any call the wrapper checks the document (the
-  generated encoders), the option names, each limit (an `int`, not a
-  `bool`, from 1 to 4,294,967,295 and at most 256 for `max_json_depth`), the
-  resources (a mapping of `str` to `bytes`, `bytearray` or `memoryview`) and
-  that the JSON text encodes as UTF-8.
-
-Outcomes map to exceptions, all subclasses of `PdfError` with `.error`,
-`.diagnostics` (the generated `Diagnostic` dataclass), `.truncated` and
-`.trap`:
-
-| Outcome | Exception |
-| --- | --- |
-| Diagnostics with `error` `invalid_request`, `invalid_resource`, `invalid_document` or `unsupported_feature` | `PdfDiagnosticsError` |
-| Diagnostics with `error` `limit_exceeded`; trap `memory_cap` or `out_of_memory` | `PdfLimitError` |
-| Diagnostics with `error` `internal`; any other trap; a response that is not a `Wire.Response` | `PdfInternalError` |
-
-### Threads and the GIL
-
-wasmtime-py calls wasmtime's C API through `ctypes`, which releases the GIL
-for each call, so renders on different threads run in parallel.
-`python/tests/bench_threads.py` measured, rendering the skeleton on an
-8-core Apple Silicon laptop with wasmtime 51: 296 renders/s on one thread,
-1.7 times that on 2 threads, 2.7 times on 4 and 4.0 times on 8. Threads are
-the recommended way to render in parallel; each holds its own instance
-(about 20 MB of linear memory, at most 128 MiB kept after a render).
-Processes work too, each compiling once from the cache.
-
-### Tests
-
-The `pypkg` suite builds the wheel (or takes `--wheel`), installs it into a
-scratch directory with `pip --no-deps --no-index --target`, runs `mypy
---strict` on the installed package, and runs `python/tests` with that
-directory on `PYTHONPATH`; `conftest.py` refuses to run against
-`python/src`. The tests compile the module with their own cache in
-`build/python/wasmtime-cache`. They cover:
-
-- every `corpus/*/` entry, from its JSON and from the typed API
-  (`tests/typed.py` builds the generated values from the request by reading
-  their annotations, and `to_json` must reproduce the request exactly), so a
-  new corpus entry is tested without a test change;
-- every acceptance, rejection and limit case of `corpus/`, each mapped to its
-  exception, feature, path and offset;
-- instance reuse, replacement after a memory-cap trap, a protocol trap (the
-  limit check bypassed), an interrupted call and the memory threshold, and
-  four threads rendering at once on their own instances;
-- the compilation cache on, off by option and by environment, warm faster
-  than cold, each in a new process;
-- the wrapper's checks, and limits at and above 2³¹;
-- the public names, `versions()` against `pins.json` and the module, and the
-  README's examples, which must run and pass `mypy --strict`, while a
-  wrongly typed call must fail it.
 
 ## Module ABI
 
@@ -722,16 +679,236 @@ skeleton: linear memory 19,136,512 bytes after the first render and after the
 `rp_reset`, and about 2 ms per render in both runtimes. The checked build
 gives the same figures.
 
+## npm package
+
+`npm/` is the `roc-pdf` npm package (a working name): an ES module with
+bundled `.d.ts` types, no runtime dependencies, and `roc_pdf.wasm` inside
+it. Its user documentation is [`npm/README.md`](../npm/README.md). It
+targets Node 20 and later, Deno, Bun and current browsers, and stays at
+version `0.0.0` until the release work cuts `0.1.0`.
+
+### Sources
+
+| File | Contents |
+| --- | --- |
+| `src/generated/types.ts` | GENERATED ([Generated files](#generated-files)): the wire types, a constructor per tagged variant, `toInlines`, `encodeRequest` |
+| `src/loader.ts` | `init`, compilation, the one instance and its replacement, `versions()` |
+| `src/render.ts` | `render`, `renderSync`, `renderJson`; the limits, resources and options; the call protocol and the mapping of results to errors |
+| `src/errors.ts` | `PdfError` and its subclasses |
+| `src/metadata.d.ts` | The shape of `dist/metadata.js`, which the build writes |
+| `src/index.ts` | The public exports: all of the above |
+
+Hand-written code stays limited to the loader, the render functions,
+options and resources, and the errors. Anything derived from the wire types
+belongs in the emitter.
+
+### API decisions
+
+- **Options.** `render(document, options)` takes one options object: the
+  facade options (`Wire.Options`, snake\_case as on the wire), the six
+  limits ([limits.md](limits.md)) and `resources`. The wrapper takes out the
+  limits and `resources` and sends the rest as the request's `options`, so
+  a misspelt option is the module's `wire.unknown_field`. A type-level
+  assertion in `render.ts` fails the build if a facade option ever takes a
+  limit's name or `resources`. `renderJson(json, resources?, limits?)` takes
+  only limits, and refuses an unknown limit name.
+- **Wrapper validation** throws standard `RangeError` and `TypeError`, not a
+  `PdfError`, because it is a programming error in the caller and the
+  module is never called: a limit outside 1 to 4,294,967,295 (256 for
+  `max_json_depth`) or not a number, resources that are not an object of
+  `Uint8Array`, a resource name or JSON string with a lone surrogate (which
+  `TextEncoder` would replace silently), and everything `encodeRequest`
+  refuses.
+- **Errors.** A diagnostics response maps by its `error`, never by
+  diagnostic codes: `limit_exceeded` is `PdfLimitError`, `internal`
+  `PdfInternalError`, and the rest `PdfDiagnosticsError` (with `.error`).
+  Every `PdfError` has `.diagnostics` and `.truncated`. A trap maps by
+  `rp_last_trap` as [Traps](#traps) says: `memory_cap` and `out_of_memory`
+  are a `PdfLimitError` with `.trap`, every other kind a `PdfInternalError`
+  with `.trap`; a call that threw without a recorded trap is a
+  `PdfInternalError` with the error as its `cause`. A module whose
+  `rp_abi_version()` is not 4 is a `PdfInternalError` when instantiated.
+- **`versions()`** returns `rocPdf` and `roc` from `pins.json` and
+  `wasmSha256`, all written into `dist/metadata.js` by the build, plus the
+  `abi` and `schema` versions the package speaks.
+
+### Loading and the instance
+
+- `init(source?)` compiles once and instantiates, and resolves when an
+  instance is ready. Without a source it loads
+  `new URL("./roc_pdf.wasm", import.meta.url)`: a `file:` URL (Node, Deno,
+  Bun) is read with `node:fs/promises`, imported through a variable so
+  browser bundlers leave it alone; any other URL is fetched. A source may be
+  a URL, a `Response` or a promise of one, bytes, or a `WebAssembly.Module`
+  (for runtimes that cannot compile at run time). A `Response` with the
+  `application/wasm` media type is compiled streaming, any other from its
+  bytes. `render` calls `init` itself; `renderSync` throws until an `init`
+  has resolved.
+- One instance serves every render. After a render it is dropped if the
+  call trapped or `memory.buffer.byteLength` exceeds 128 MiB
+  (`MEMORY_THRESHOLD_BYTES`), and a replacement is instantiated in the
+  background at once.
+- Browsers refuse to instantiate a module over 8 MB synchronously on the
+  main thread. So `renderSync`, which instantiates synchronously when no
+  instance is ready, works on a browser main thread only once `init` has
+  resolved since the last dropped instance; it says so in its error.
+  Workers, Node, Deno and Bun instantiate synchronously.
+- Every pointer is read with `>>> 0`, `memory.buffer` is read afresh after
+  every call that can allocate, and the result is copied out before
+  `rp_reset`.
+
+### Build and packaging
+
+`npm/scripts/build.mjs` compiles `src/` with `tsc` (`strict`,
+`noUncheckedIndexedAccess`, `ES2022`, `NodeNext`) into `dist/`, copies the
+module given by `--module` (default `../dist/roc_pdf.wasm`, checked against
+its `.sha256` when present) to `dist/roc_pdf.wasm`, writes
+`dist/metadata.js`, and copies `LICENSE` and `licenses/` into the package.
+It never builds the module. TypeScript and `playwright-core` (for the
+browser test) are the only dependencies, both dev dependencies, pinned in
+the committed `package-lock.json`.
+
+The published files are exactly: `dist/**/*.js` and `dist/**/*.d.ts` for
+each module of `src/`, `dist/roc_pdf.wasm`, `README.md`, `LICENSE`,
+`licenses/*` and `package.json`. The tarball is about 7.2 MB (22.7 MB
+unpacked).
+
+### Tests
+
+`scripts/test.py --suite npm` runs, after the build:
+
+- `npm/test/types.mjs`: the README's `ts` examples and
+  `npm/test/types/api.ts` (including `@ts-expect-error` cases) compile under
+  `strict` against the built declarations, importing `roc-pdf` by name.
+- `npm/test/pack.mjs`: `npm pack --dry-run` lists exactly the published
+  files above; then the packed tarball is installed into an empty project,
+  which renders the skeleton through `import "roc-pdf"`.
+- `npm/test/suite.mjs` on each runtime (`test/node.mjs` for Node, Deno and
+  Bun; `test/browser.mjs` serves the repository and drives headless Chrome
+  through `test/browser.html`): every `corpus/*/` entry through
+  `renderJson` and through `render` of the parsed document, every
+  acceptance, rejection and limit case mapped to its error class with its
+  feature, path and offset, the skeleton built with the constructors,
+  bigint and the wrapper's own validation, instance reuse over 25 renders
+  with memory settled, replacement after a trap (asynchronous, synchronous
+  after `init`, and on-demand synchronous outside a browser) and past the
+  memory threshold, every kind of `init` source, and in the browser a
+  Worker using `renderSync` as the README shows.
+
+## Python package
+
+`python/` is the `roc-pdf` distribution (import `roc_pdf`), version
+`0.1.0.dev0` until the first release: a `py3-none-any` wheel whose only
+runtime dependency is `wasmtime` in the range `pins.json` gives, for
+CPython 3.11 and later. It supports the CPython versions that are not at
+end of life; 3.10 reached it in October 2026, and `requires-python` refuses
+it. wasmtime is the only runtime because it compiles to native code; there
+is no interpreter-only fallback, since a silent tenfold slowdown is worse
+than a clear install error on a platform wasmtime does not support.
+
+### The wheel
+
+`python/build_wheel.py` stages `python/` with the built module as
+`roc_pdf/roc_pdf.wasm`, its build record `roc_pdf/_build_info.json` (the
+package, roc-pdf and Roc versions and the module's SHA-256, which
+`versions()` returns), and `LICENSE` and `licenses/` as the npm package
+ships them, and builds the wheel with `python -m build --wheel
+--no-isolation`. `check_wheel` then requires exactly these files, the
+`py3-none-any` tag, `wasmtime` as the only `Requires-Dist`, and the bundled
+module equal to the one given:
+
+```text
+roc_pdf/__init__.py  _build_info.json  _errors.py  _generated.py  _render.py  _wire.py  py.typed  roc_pdf.wasm
+roc_pdf-0.1.0.dev0.dist-info/METADATA  RECORD  WHEEL  licenses/LICENSE
+roc_pdf-0.1.0.dev0.dist-info/licenses/licenses/FiraCode-OFL.txt  Inter-OFL.txt  Merriweather-OFL.txt  roc-pdf-LICENSE.txt  sRGB2014-ICC-LICENSE.txt
+```
+
+The wheel is about 7.2 MB, the deflated 22.5 MB module.
+
+### Lifecycle
+
+`_render.py` follows [Lifecycle for wrapper authors](#lifecycle-for-wrapper-authors):
+
+- **Compile once.** The first render, or `init()`, compiles the module under
+  a lock for the whole process. wasmtime's on-disk compilation cache is on in
+  its default location unless `init(compilation_cache=False)` or
+  `ROC_PDF_COMPILATION_CACHE=0`; `init` also takes the path of a wasmtime
+  cache configuration file. A second `init` with a different setting is an
+  error. On an Apple Silicon laptop with other builds running, compiling
+  took 3.9 to 6.3 s without the cache and 0.17 to 0.18 s from it.
+- **One instance per thread.** A `threading.local` holds each thread's store
+  and instance, created on its first render, with `rp_abi_version` checked.
+- **Drop and replace.** After any `wasmtime.Trap` the wrapper reads
+  `rp_last_trap` and drops the instance; it also drops it after any other
+  exception during the call protocol, since buffers may be pending, and
+  after a render that leaves linear memory above `INSTANCE_MEMORY_THRESHOLD`
+  (128 MiB).
+- **Bytes.** Requests, resources and results are copied with `ctypes`
+  (`memmove`, `string_at`) at the address `Memory.data_ptr` gives, because
+  `Memory.write` copies its input twice. Arguments of 2³¹ or more are passed
+  as their two's complement and results masked with `& 0xFFFFFFFF`.
+- **Checks first.** Before any call the wrapper checks the document (the
+  generated encoders), the option names, each limit (an `int`, not a
+  `bool`, from 1 to 4,294,967,295 and at most 256 for `max_json_depth`), the
+  resources (a mapping of `str` to `bytes`, `bytearray` or `memoryview`) and
+  that the JSON text encodes as UTF-8.
+
+Outcomes map to exceptions, all subclasses of `PdfError` with `.error`,
+`.diagnostics` (the generated `Diagnostic` dataclass), `.truncated` and
+`.trap`:
+
+| Outcome | Exception |
+| --- | --- |
+| Diagnostics with `error` `invalid_request`, `invalid_resource`, `invalid_document` or `unsupported_feature` | `PdfDiagnosticsError` |
+| Diagnostics with `error` `limit_exceeded`; trap `memory_cap` or `out_of_memory` | `PdfLimitError` |
+| Diagnostics with `error` `internal`; any other trap; a response that is not a `Wire.Response` | `PdfInternalError` |
+
+### Threads and the GIL
+
+wasmtime-py calls wasmtime's C API through `ctypes`, which releases the GIL
+for each call, so renders on different threads run in parallel.
+`python/tests/bench_threads.py` measured, rendering the skeleton on an
+8-core Apple Silicon laptop with wasmtime 51: 296 renders/s on one thread,
+1.7 times that on 2 threads, 2.7 times on 4 and 4.0 times on 8. Threads are
+the recommended way to render in parallel; each holds its own instance
+(about 20 MB of linear memory, at most 128 MiB kept after a render).
+Processes work too, each compiling once from the cache.
+
+### Tests
+
+The `pypkg` suite builds the wheel (or takes `--wheel`), installs it into a
+scratch directory with `pip --no-deps --no-index --target`, runs `mypy
+--strict` on the installed package, and runs `python/tests` with that
+directory on `PYTHONPATH`; `conftest.py` refuses to run against
+`python/src`. The tests compile the module with their own cache in
+`build/python/wasmtime-cache`. They cover:
+
+- every `corpus/*/` entry, from its JSON and from the typed API
+  (`tests/typed.py` builds the generated values from the request by reading
+  their annotations, and `to_json` must reproduce the request exactly), so a
+  new corpus entry is tested without a test change;
+- every acceptance, rejection and limit case of `corpus/`, each mapped to its
+  exception, feature, path and offset;
+- instance reuse, replacement after a memory-cap trap, a protocol trap (the
+  limit check bypassed), an interrupted call and the memory threshold, and
+  four threads rendering at once on their own instances;
+- the compilation cache on, off by option and by environment, warm faster
+  than cold, each in a new process;
+- the wrapper's checks, and limits at and above 2³¹;
+- the public names, `versions()` against `pins.json` and the module, and the
+  README's examples, which must run and pass `mypy --strict`, while a
+  wrongly typed call must fail it.
+
 ## Testing
 
 The central check is byte equality. `native/main.roc` builds each corpus
 document directly through the `Pdf` facade (`native/Skeleton.roc` for
 `corpus/skeleton`), independently of the JSON, and its SHA-256 is
-`expected.sha256`. Node and Python render `request.json` through the module
-and must produce the same bytes. `corpus/skeleton` currently renders to
-22,484 bytes with SHA-256
+`expected.sha256`. Node and Python render `request.json` through the module,
+and the npm package on Node, Deno, Bun and Chrome, and each must produce the
+same bytes. `corpus/skeleton` currently renders to 22,484 bytes with SHA-256
 `9cb1b764a02222ec81774e5531276466b14bf460147f8da83d98565c574c5f49` natively,
-from Node and from Python.
+from Node and Python, and through the npm package.
 
 `corpus/limits.json` holds, for each of the six limits, a case that exhausts
 the default, one that gets past it with an override, and for the JSON limits

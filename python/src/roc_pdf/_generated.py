@@ -254,6 +254,7 @@ __all__ = [
     "WtpdfDeclaration",
     "anchored_figure",
     "bibliography",
+    "built_in",
     "bullet_list",
     "bullets",
     "callout",
@@ -265,20 +266,30 @@ __all__ = [
     "destination_heading",
     "destination_paragraph",
     "division",
+    "drawing_command_text",
     "emphasis",
     "expansion",
     "figure",
+    "file",
     "flow_page_reference",
     "footnote_definition",
     "footnote_marker",
+    "furniture_image",
+    "furniture_text",
     "generated_contents",
+    "gray16",
+    "gray8",
+    "group",
     "header",
     "heading",
+    "image",
+    "image_source_gray8",
     "in_language",
     "index",
     "inline_internal_link",
     "inline_link",
     "internal_link",
+    "jpeg_srgb",
     "keep_together",
     "keep_with_next",
     "line_break",
@@ -292,14 +303,19 @@ __all__ = [
     "page_scope",
     "paragraph",
     "part",
+    "path",
     "quote",
+    "rectangle",
     "reserved_width",
+    "rgb8",
     "rich_paragraph",
     "running_label",
     "scoped",
     "section",
     "source_block",
     "spacer",
+    "srgb16",
+    "srgb8",
     "strong",
     "table",
     "text",
@@ -2867,7 +2883,7 @@ ValidationStage: TypeAlias = Literal["authoring_validation", "lowered_plan_valid
 
 WtpdfDeclaration: TypeAlias = Literal["declare_accessibility", "no_wtpdf_declaration"]
 
-InlineContent: TypeAlias = str | Sequence[Inline]
+InlineContent: TypeAlias = str | Sequence[Inline | str]
 
 
 class OptionsArgs(TypedDict, total=False):
@@ -3184,6 +3200,143 @@ def header(
 ) -> HeaderCell:
     """`HeaderCell`, one `Cell`: `{"type": "header", ...}`."""
     return HeaderCell(inlines=inlines, layout=layout, scope=scope)
+
+
+def gray16(level: int) -> Gray16Color:
+    """`Gray16Color`, one `Color`: `{"type": "gray16", ...}`."""
+    return Gray16Color(level=level)
+
+
+def gray8(level: int) -> Gray8Color:
+    """`Gray8Color`, one `Color`: `{"type": "gray8", ...}`."""
+    return Gray8Color(level=level)
+
+
+def srgb16(
+    *,
+    blue: int,
+    green: int,
+    red: int,
+) -> Srgb16Color:
+    """`Srgb16Color`, one `Color`: `{"type": "srgb16", ...}`."""
+    return Srgb16Color(blue=blue, green=green, red=red)
+
+
+def srgb8(
+    *,
+    blue: int,
+    green: int,
+    red: int,
+) -> Srgb8Color:
+    """`Srgb8Color`, one `Color`: `{"type": "srgb8", ...}`."""
+    return Srgb8Color(blue=blue, green=green, red=red)
+
+
+def group(
+    *,
+    drawing: Drawing,
+    offset: Point,
+) -> GroupDrawingCommand:
+    """`GroupDrawingCommand`, one `DrawingCommand`: `{"type": "group", ...}`."""
+    return GroupDrawingCommand(drawing=drawing, offset=offset)
+
+
+def image(
+    *,
+    image: ImageSource,
+    placement: Rect,
+) -> ImageDrawingCommand:
+    """`ImageDrawingCommand`, one `DrawingCommand`: `{"type": "image", ...}`."""
+    return ImageDrawingCommand(image=image, placement=placement)
+
+
+def path(
+    *,
+    path: Sequence[PathSegment],
+    style: PathStyle,
+) -> PathDrawingCommand:
+    """`PathDrawingCommand`, one `DrawingCommand`: `{"type": "path", ...}`."""
+    return PathDrawingCommand(path=path, style=style)
+
+
+def rectangle(
+    *,
+    bounds: Rect,
+    color: Color,
+) -> RectangleDrawingCommand:
+    """`RectangleDrawingCommand`, one `DrawingCommand`: `{"type": "rectangle", ...}`."""
+    return RectangleDrawingCommand(bounds=bounds, color=color)
+
+
+def drawing_command_text(
+    *,
+    label: Label,
+    role: InlineRole | None = None,
+) -> TextDrawingCommand:
+    """`TextDrawingCommand`, one `DrawingCommand`: `{"type": "text", ...}`."""
+    return TextDrawingCommand(label=label, role=role)
+
+
+def built_in(
+    *,
+    limits: FontLimits | None = None,
+    name: str,
+) -> BuiltInFont:
+    """`BuiltInFont`, one `Font`: `{"type": "built_in", ...}`."""
+    return BuiltInFont(limits=limits, name=name)
+
+
+def file(
+    *,
+    bytes: str,
+    limits: FontLimits | None = None,
+    name: str,
+    provision: ShapingProvision,
+    scripts: Sequence[str],
+) -> FileFont:
+    """`FileFont`, one `Font`: `{"type": "file", ...}`."""
+    return FileFont(bytes=bytes, limits=limits, name=name, provision=provision, scripts=scripts)
+
+
+def furniture_image(drawing: Drawing) -> FurnitureImageFurniture:
+    """`FurnitureImageFurniture`, one `Furniture`: `{"type": "furniture_image", ...}`."""
+    return FurnitureImageFurniture(drawing=drawing)
+
+
+def furniture_text(inlines: InlineContent) -> FurnitureTextFurniture:
+    """`FurnitureTextFurniture`, one `Furniture`: `{"type": "furniture_text", ...}`."""
+    return FurnitureTextFurniture(inlines=inlines)
+
+
+def image_source_gray8(
+    *,
+    alpha: AlphaPlane | None = None,
+    dimensions: Dimensions,
+    pixels: str,
+    row_stride: int,
+) -> Gray8ImageSource:
+    """`Gray8ImageSource`, one `ImageSource`: `{"type": "gray8", ...}`."""
+    return Gray8ImageSource(alpha=alpha, dimensions=dimensions, pixels=pixels, row_stride=row_stride)
+
+
+def jpeg_srgb(
+    *,
+    bytes: str,
+    orientation: OrientationPolicy,
+) -> JpegSrgbImageSource:
+    """`JpegSrgbImageSource`, one `ImageSource`: `{"type": "jpeg_srgb", ...}`."""
+    return JpegSrgbImageSource(bytes=bytes, orientation=orientation)
+
+
+def rgb8(
+    *,
+    alpha: AlphaPlane | None = None,
+    dimensions: Dimensions,
+    pixels: str,
+    row_stride: int,
+) -> Rgb8ImageSource:
+    """`Rgb8ImageSource`, one `ImageSource`: `{"type": "rgb8", ...}`."""
+    return Rgb8ImageSource(alpha=alpha, dimensions=dimensions, pixels=pixels, row_stride=row_stride)
 
 
 def citation(
@@ -5631,7 +5784,13 @@ def _enc_WtpdfDeclaration(value: object, path: str) -> str:
     return _w.literal(value, path, _WtpdfDeclaration_names, "WtpdfDeclaration")
 
 
+def _enc_InlineItem(value: object, path: str) -> JsonValue:
+    if isinstance(value, str):
+        return _enc_Inline(TextInline(text=value), path)
+    return _enc_Inline(value, path)
+
+
 def _enc_InlineContent(value: object, path: str) -> JsonValue:
     if isinstance(value, str):
-        return [_enc_Inline(TextInline(text=value), f"{path}[0]")]
-    return _w.list_(value, path, _enc_Inline)
+        return [_enc_InlineItem(value, f"{path}[0]")]
+    return _w.list_(value, path, _enc_InlineItem)

@@ -5,8 +5,8 @@
 
 Stages python/ into build/python/stage with the module, its build record
 (`_build_info.json`: the package, roc-pdf and Roc versions and the module's
-SHA-256) and the licences (this repository's and roc-pdf's, pinned in
-pins.json), then builds a `py3-none-any` wheel with the pinned `build` and
+SHA-256) and the licences (LICENSE and licenses/, as the npm package
+ships them), then builds a `py3-none-any` wheel with the pinned `build` and
 `hatchling` from this interpreter (no build isolation, so nothing is
 fetched). The module is never rebuilt here.
 
@@ -31,14 +31,20 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from toolchain import PINS, Failure, log, main_guard, pinned_download, sha256_file  # noqa: E402
+from toolchain import PINS, Failure, log, main_guard, sha256_file  # noqa: E402
 
 PYTHON = ROOT / "python"
 PACKAGE = PYTHON / "src" / "roc_pdf"
 # Files of the package that are not Python source: staged here, or shipped as is.
 STAGED = ["roc_pdf.wasm", "_build_info.json"]
 SHIPPED = ["py.typed"]
-LICENCES = ["LICENSE", "roc-pdf-LICENSE"]
+
+
+def licences() -> list[str]:
+    """This repository's LICENSE and licenses/ (roc-pdf's licence and those of
+    the fonts and ICC profile compiled into the module), as the npm package
+    ships them."""
+    return ["LICENSE"] + sorted(f"licenses/{path.name}" for path in (ROOT / "licenses").iterdir() if path.is_file())
 
 
 def project() -> dict:
@@ -77,11 +83,8 @@ def stage(module: Path, out: Path) -> Path:
         "module_sha256": sha256_file(module),
     }
     (package / "_build_info.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
-    licences = staging / "LICENSES"
-    licences.mkdir()
-    shutil.copy2(ROOT / "LICENSE", licences / "LICENSE")
-    pin = PINS["roc_pdf_license"]
-    shutil.copy2(pinned_download(pin["url"], pin["sha256"], f"roc-pdf-{PINS['roc_pdf']['version']}-LICENSE"), licences / "roc-pdf-LICENSE")
+    shutil.copy2(ROOT / "LICENSE", staging / "LICENSE")
+    shutil.copytree(ROOT / "licenses", staging / "licenses")
     return staging
 
 
@@ -92,7 +95,7 @@ def check_wheel(wheel: Path, module: Path) -> list[str]:
     expected = sorted(
         [f"roc_pdf/{name}" for name in source_files() + STAGED]
         + [f"{dist_info}/{name}" for name in ["METADATA", "WHEEL", "RECORD"]]
-        + [f"{dist_info}/licenses/LICENSES/{name}" for name in LICENCES]
+        + [f"{dist_info}/licenses/{name}" for name in licences()]
     )
     if not wheel.name.endswith("-py3-none-any.whl"):
         raise Failure(f"{wheel.name} is not tagged py3-none-any")

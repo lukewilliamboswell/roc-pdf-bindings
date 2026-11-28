@@ -9,8 +9,9 @@
 ## over that model and re-derives nothing. File names in the result are
 ## relative to the repository root.
 ##
-## Emitters: the Roc decoder (`emit_wire_decode`) and the JSON Schema
-## (`emit_schema`). The TypeScript and Python emitters are added beside them.
+## Emitters: the Roc decoder (`emit_wire_decode`), the JSON Schema
+## (`emit_schema`) and the TypeScript types, constructors and encoder of the
+## npm package (`emit_types_ts`). The Python emitter is added beside them.
 app [make_glue] { pf: platform glue }
 
 import pf.Types
@@ -29,10 +30,12 @@ make_glue = |types_list| {
 	model = build_model(rows)?
 	schema = emit_schema(model)?
 	wire_decode = emit_wire_decode(model)?
+	types_ts = emit_types_ts(model)?
 	Ok(
 		[
 			{ name: "schema/roc-pdf.schema.json", content: schema },
 			{ name: "shim/app/WireDecode.roc", content: wire_decode },
+			{ name: "npm/src/generated/types.ts", content: types_ts },
 		],
 	)
 }
@@ -844,6 +847,579 @@ emit_wire_decode = |model| {
 		.concat($exposed.drop_last(1))
 		.concat(["}", ""])
 		.concat($bodies)
+	Ok(Str.join_with(lines, "\n"))
+}
+
+# ---------------------------------------------------------------------------
+# Emitter: npm/src/generated/types.ts
+# ---------------------------------------------------------------------------
+#
+# Three sections, each in model order:
+#
+# - Types: an interface per record, a string literal union per `Enum`, a
+#   discriminated union on `type` per `Tagged` union, and string literals and
+#   single-key objects per `Keyed` union. Integers are `number`, and `U64`
+#   and `I64` are `number | bigint`; lists are `readonly` arrays.
+# - Constructors: a function per tag of every `Tagged` union, named in
+#   camelCase after the tag (`ts_constructors`). It takes the payload's
+#   fields as one object, or, for a single required field whose JSON value is
+#   never an object, that value alone. Where a payload field is a list of
+#   `Inline`, it also takes a string, which becomes one `text` inline.
+# - Encoder: `encodeRequest` writes a `Request` as JSON text, walking the
+#   value by wire type. It checks only what JSON text cannot carry exactly:
+#   an integer must be a safe integer or a `bigint` (in a 64-bit field) within
+#   its kind's range, a number must be finite, and an object must be a plain
+#   object. Everything else, including unknown keys and wrong types, is
+#   written as it is for the module to diagnose with its JSON Pointer.
+
+## The union whose `List` a string may stand for, and the JSON name of the tag
+## the string becomes.
+ts_inline_union : Str
+ts_inline_union = "Inline"
+
+ts_inline_text : Str
+ts_inline_text = "text"
+
+## Unions whose constructors keep the bare camelCase tag name when another
+## tagged union has a tag of the same name. The other union's constructor is
+## then qualified with its union name: `Inline.Text` is `text`, and
+## `DrawingCommand.Text` is `drawingCommandText`.
+ts_primary_unions : List(Str)
+ts_primary_unions = ["Block", "Cell", "Color", "Inline"]
+
+## Names a constructor may not take: JavaScript reserved words, and the names
+## exported beside the constructors by this file and by the npm package.
+ts_reserved : List(Str)
+ts_reserved = [
+	"arguments",
+	"await",
+	"break",
+	"case",
+	"catch",
+	"class",
+	"const",
+	"continue",
+	"debugger",
+	"default",
+	"delete",
+	"do",
+	"else",
+	"encodeRequest",
+	"enum",
+	"eval",
+	"export",
+	"extends",
+	"false",
+	"finally",
+	"for",
+	"function",
+	"if",
+	"implements",
+	"import",
+	"in",
+	"init",
+	"instanceof",
+	"interface",
+	"let",
+	"new",
+	"null",
+	"package",
+	"private",
+	"protected",
+	"public",
+	"render",
+	"renderJson",
+	"renderSync",
+	"return",
+	"static",
+	"super",
+	"switch",
+	"this",
+	"throw",
+	"toInlines",
+	"true",
+	"try",
+	"typeof",
+	"var",
+	"versions",
+	"void",
+	"while",
+	"with",
+	"yield",
+]
+
+## `PageBreak` -> `pageBreak`.
+lower_first : Str -> Str
+lower_first = |name| {
+	bytes = name.to_utf8()
+	match bytes {
+		[first, ..] if is_upper(first) => Str.from_utf8_lossy([first + 32].concat(bytes.drop_first(1)))
+		_ => name
+	}
+}
+
+int_name : IntKind -> Str
+int_name = |kind| match kind {
+	U8 => "U8"
+	U16 => "U16"
+	U32 => "U32"
+	U64 => "U64"
+	I8 => "I8"
+	I16 => "I16"
+	I32 => "I32"
+	I64 => "I64"
+}
+
+## A 64-bit kind, which may hold integers a JavaScript number cannot.
+is_wide_int : IntKind -> Bool
+is_wide_int = |kind| match kind {
+	U64 | I64 => True
+	_ => False
+}
+
+ts_leaf : Leaf -> Str
+ts_leaf = |leaf| match leaf {
+	Str => "string"
+	Bool => "boolean"
+	Dec => "number"
+	Int(kind) => if is_wide_int(kind) "number | bigint" else "number"
+	Named(name) => name
+}
+
+is_inline_list : Ty -> Bool
+is_inline_list = |ty| ty.lists == 1 and ty.leaf == Named(ts_inline_union)
+
+## The TypeScript type of `ty`. `inline_content` is the type a list of
+## `Inline` takes (`InlineContent` in constructor arguments), or "" for
+## `readonly Inline[]`.
+ts_ty : Ty, Str -> Str
+ts_ty = |ty, inline_content|
+	if inline_content != "" and is_inline_list(ty) {
+		inline_content
+	} else {
+		var $out = ts_leaf(ty.leaf)
+		var $depth = ty.lists
+		while $depth > 0 {
+			element = if $out.contains(" ") "(${$out})" else $out
+			$out = "readonly ${element}[]"
+			$depth = $depth - 1
+		}
+		$out
+	}
+
+ts_field : Field, Str -> Str
+ts_field = |field, inline_content| {
+	mark = if field.optional "?" else ""
+	"${field.name}${mark}: ${ts_ty(field.ty, inline_content)}"
+}
+
+ts_object : List(Str) -> Str
+ts_object = |members| if members.is_empty() "{}" else "{ ${Str.join_with(members, "; ")} }"
+
+## `export type <name> =` and one `| <variant>` line per variant.
+ts_union_lines : Str, List(Str) -> List(Str)
+ts_union_lines = |name, variants| {
+	last = variants.len() - 1
+	["export type ${name} ="].concat(variants.map_with_index(|variant, index| if index == last "  | ${variant};" else "  | ${variant}"))
+}
+
+ts_tagged_variant : Str, Tag -> Try(Str, Str)
+ts_tagged_variant = |union_name, tag| {
+	discriminator = "type: ${quote(tag.json)}"
+	match tag.payload {
+		Fields(record) => Ok(ts_object([discriminator].concat(record.fields.map(|field| ts_field(field, "")))))
+		RecordRef(record) => Ok("(${ts_object([discriminator])} & ${record.name})")
+		NoPayload => Ok(ts_object([discriminator]))
+		Value(_) => Err("Wire.${union_name}.${tag.name}: internal error, a tagged union tag with a value payload")
+	}
+}
+
+ts_keyed_variant : Str, Tag -> Try(Str, Str)
+ts_keyed_variant = |union_name, tag| match tag.payload {
+	Value(ty) => Ok(ts_object(["${tag.json}: ${ts_ty(ty, "")}"]))
+	NoPayload => Ok(quote(tag.json))
+	_ => Err("Wire.${union_name}.${tag.name}: internal error, a keyed union tag with a record payload")
+}
+
+ts_decl_type : Decl -> Try(List(Str), Str)
+ts_decl_type = |decl| match decl {
+	Record(record) =>
+		if record.fields.is_empty() {
+			Ok(["export interface ${record.name} {}"])
+		} else {
+			Ok(["export interface ${record.name} {"].concat(record.fields.map(|field| "  ${ts_field(field, "")};")).append("}"))
+		}
+	Union(union) =>
+		match union.encoding {
+			Enum => Ok(["export type ${union.name} = ${Str.join_with(union.tags.map(|tag| quote(tag.json)), " | ")};"])
+			Tagged => {
+				var $variants = []
+				for tag in union.tags {
+					$variants = $variants.append(ts_tagged_variant(union.name, tag)?)
+				}
+				Ok(ts_union_lines(union.name, $variants))
+			}
+			Keyed => {
+				var $variants = []
+				for tag in union.tags {
+					$variants = $variants.append(ts_keyed_variant(union.name, tag)?)
+				}
+				Ok(ts_union_lines(union.name, $variants))
+			}
+		}
+}
+
+## One constructor: the generated function `name` builds `tag` of `union`.
+TsCtor : { name : Str, tag : Tag, union : Str }
+
+## A constructor per tag of every `Tagged` union, in model order. A tag's
+## constructor is its camelCase name, unless a tag of another tagged union
+## has the same name and its own union is not one of `ts_primary_unions`;
+## then it is the camelCase union name followed by the tag name. A name that
+## is reserved, or that two constructors would share, is an error.
+ts_constructors : List(Decl) -> Try(List(TsCtor), Str)
+ts_constructors = |decls| {
+	var $unions = []
+	for decl in decls {
+		match decl {
+			Union(union) => if union.encoding == Tagged { $unions = $unions.append(union) }
+			Record(_) => {}
+		}
+	}
+	unions = $unions
+	var $ctors = []
+	for union in unions {
+		for tag in union.tags {
+			base = lower_first(tag.name)
+			shared = unions.any(|other| other.name != union.name and other.tags.any(|other_tag| lower_first(other_tag.name) == base))
+			name = if shared and !ts_primary_unions.contains(union.name) lower_first("${union.name}${tag.name}") else base
+			owner = "Wire.${union.name}.${tag.name}"
+			if ts_reserved.contains(name) {
+				return Err("${owner}: its TypeScript constructor would be named ${name}, which is reserved; rename the tag")
+			}
+			match $ctors.find_first(|ctor| ctor.name == name) {
+				Ok(other) => return Err("${owner}: its TypeScript constructor ${name} is also the constructor of Wire.${other.union}.${other.tag.name}; rename one of the tags")
+				Err(NotFound) => {}
+			}
+			$ctors = $ctors.append({ name, tag, union: union.name })
+		}
+	}
+	Ok($ctors)
+}
+
+## The constructor a string in place of inline content expands to, or "" when
+## the model has no `Inline` union. The `Inline` union must be tagged and
+## have a `text` tag carrying exactly `{ text : Str }`.
+ts_inline_text_ctor : List(Decl), List(TsCtor) -> Try(Str, Str)
+ts_inline_text_ctor = |decls, ctors| {
+	problem = "Wire.${ts_inline_union}: a string in place of inline content becomes its ${ts_inline_text} tag, so the union must be tagged and that tag must carry exactly { text : Str }"
+	if !decls.any(|decl| decl_name(decl) == ts_inline_union) {
+		return Ok("")
+	}
+	match ctors.find_first(|ctor| ctor.union == ts_inline_union and ctor.tag.json == ts_inline_text) {
+		Ok(ctor) =>
+			match ctor.tag.payload {
+				Fields(record) | RecordRef(record) =>
+					if record.fields == [{ name: "text", optional: False, ty: { leaf: Str, lists: 0 } }] Ok(ctor.name) else Err(problem)
+				_ => Err(problem)
+			}
+		Err(NotFound) => Err(problem)
+	}
+}
+
+## A single field may be passed alone when its JSON value is never an object,
+## so the value cannot be mistaken for the fields object.
+ts_positional : Ty, List(Decl) -> Bool
+ts_positional = |ty, decls|
+	if ty.lists > 0 {
+		True
+	} else {
+		match ty.leaf {
+			Named(name) =>
+				decls.any(
+					|decl| match decl {
+						Union(union) => union.name == name and union.encoding == Enum
+						Record(_) => False
+					},
+				)
+			_ => True
+		}
+	}
+
+## The constructor function. `inline_content` is as for `ts_ty`.
+ts_constructor : TsCtor, List(Decl), Str -> List(Str)
+ts_constructor = |ctor, decls, inline_content| {
+	json = quote(ctor.tag.json)
+	doc = "/** The `${ctor.tag.json}` variant of {@link ${ctor.union}}. */"
+	payload = match ctor.tag.payload {
+		Fields(record) => { fields: record.fields, named: "" }
+		RecordRef(record) => { fields: record.fields, named: record.name }
+		_ => { fields: [], named: "" }
+	}
+	if payload.fields.is_empty() {
+		[doc, "export function ${ctor.name}(): ${ctor.union} {", "  return { type: ${json} };", "}", ""]
+	} else {
+		expands = if inline_content == "" [] else payload.fields.keep_if(|field| is_inline_list(field.ty))
+		arg_type = if payload.named != "" and expands.is_empty() payload.named else ts_object(payload.fields.map(|field| ts_field(field, inline_content)))
+		head = match payload.fields {
+			[only] if !only.optional and ts_positional(only.ty, decls) =>
+				[
+					doc,
+					"export function ${ctor.name}(args: ${arg_type} | ${ts_ty(only.ty, inline_content)}): ${ctor.union} {",
+					"  const a = (__isNamed(args) ? args : { ${only.name}: args }) as ${arg_type};",
+				]
+			_ => [doc, "export function ${ctor.name}(a: ${arg_type}): ${ctor.union} {"]
+		}
+		expansions = expands.map(
+			|field|
+				if field.optional {
+					", ${field.name}: a.${field.name} === undefined ? undefined : toInlines(a.${field.name})"
+				} else {
+					", ${field.name}: toInlines(a.${field.name})"
+				},
+		)
+		head.concat(["  return { ...a, type: ${json}${Str.join_with(expansions, "")} };", "}", ""])
+	}
+}
+
+## The encoder of a value of type `ty`: `(value, pointer) => JSON text`.
+ts_encoder : Ty -> Str
+ts_encoder = |ty| {
+	var $expr = match ty.leaf {
+		Str | Bool | Dec => "__any"
+		Int(kind) => "__${snake_case(int_name(kind))}"
+		Named(name) => "__enc_${name}"
+	}
+	var $depth = ty.lists
+	while $depth > 0 {
+		$expr = "(v: unknown, p: string) => __list(v, p, ${$expr})"
+		$depth = $depth - 1
+	}
+	$expr
+}
+
+## `<head> { "<key>": <encoder>, ... };`, one entry per line.
+ts_table : Str, List(Str) -> List(Str)
+ts_table = |head, entries|
+	if entries.is_empty() {
+		["${head} = {};"]
+	} else {
+		["${head} = {"].concat(entries.map(|entry| "  ${entry},")).append("};")
+	}
+
+ts_field_entries : List(Field) -> List(Str)
+ts_field_entries = |fields| fields.map(|field| "${quote(field.name)}: ${ts_encoder(field.ty)}")
+
+ts_inline_table : List(Field) -> Str
+ts_inline_table = |fields| if fields.is_empty() "{}" else "{ ${Str.join_with(ts_field_entries(fields), ", ")} }"
+
+ts_encoder_function : Str, Str -> List(Str)
+ts_encoder_function = |name, body| ["function __enc_${name}(v: unknown, p: string): string {", "  return ${body};", "}", ""]
+
+ts_decl_encoder : Decl -> List(Str)
+ts_decl_encoder = |decl| match decl {
+	Record(record) =>
+		ts_encoder_function(record.name, "__record(v, p, __fields_${record.name})")
+			.concat(ts_table("const __fields_${record.name}: __Fields", ts_field_entries(record.fields)))
+			.append("")
+	Union(union) =>
+		match union.encoding {
+			Enum => ts_encoder_function(union.name, "__any(v, p)")
+			Tagged => {
+				entries = union.tags.map(
+					|tag| match tag.payload {
+						Fields(record) | RecordRef(record) => "${quote(tag.json)}: ${ts_inline_table(record.fields)}"
+						_ => "${quote(tag.json)}: {}"
+					},
+				)
+				ts_encoder_function(union.name, "__tagged(v, p, __tags_${union.name})")
+					.concat(ts_table("const __tags_${union.name}: __Tags", entries))
+					.append("")
+			}
+			# A keyed union's objects are records whose keys are its tags.
+			Keyed => {
+				entries = union.tags.keep_oks(
+					|tag| match tag.payload {
+						Value(ty) => Ok("${quote(tag.json)}: ${ts_encoder(ty)}")
+						_ => Err(NoValue)
+					},
+				)
+				ts_encoder_function(union.name, "__record(v, p, __fields_${union.name})")
+					.concat(ts_table("const __fields_${union.name}: __Fields", entries))
+					.append("")
+			}
+		}
+}
+
+## The integer encoder of each kind, with its bounds from `int_range`.
+ts_int_encoders : List(Str)
+ts_int_encoders = [I16, I32, I64, I8, U16, U32, U64, U8].join_map(
+	|kind| {
+		range = int_range(kind)
+		wide = if is_wide_int(kind) "true" else "false"
+		[
+			"function __${snake_case(int_name(kind))}(v: unknown, p: string): string {",
+			"  return __int(v, p, ${quote(int_name(kind))}, ${range.min}n, ${range.max}n, ${wide});",
+			"}",
+			"",
+		]
+	},
+)
+
+## The encoder's fixed runtime, which the per-type encoders call.
+ts_encoder_runtime : List(Str)
+ts_encoder_runtime = [
+	"type __Enc = (v: unknown, p: string) => string;",
+	"type __Fields = { readonly [key: string]: __Enc };",
+	"type __Tags = { readonly [tag: string]: __Fields };",
+	"",
+	"function __at(p: string): string {",
+	"  return \"roc-pdf: \" + (p === \"\" ? \"the request\" : p);",
+	"}",
+	"",
+	"function __child(p: string, key: string | number): string {",
+	"  return p + \"/\" + String(key).split(\"~\").join(\"~0\").split(\"/\").join(\"~1\");",
+	"}",
+	"",
+	"function __has(table: object, key: string): boolean {",
+	"  return Object.prototype.hasOwnProperty.call(table, key);",
+	"}",
+	"",
+	"/** An object that is not an array: the fields form of a constructor's argument. */",
+	"function __isNamed(v: unknown): boolean {",
+	"  return typeof v === \"object\" && v !== null && !Array.isArray(v);",
+	"}",
+	"",
+	"/** Any JSON value, with no wire type to check it against. */",
+	"function __any(v: unknown, p: string): string {",
+	"  if (Array.isArray(v)) return __list(v, p, __any);",
+	"  if (__isNamed(v)) return __record(v, p, {});",
+	"  switch (typeof v) {",
+	"    case \"string\":",
+	"      return JSON.stringify(v);",
+	"    case \"boolean\":",
+	"      return v ? \"true\" : \"false\";",
+	"    case \"number\":",
+	"      if (!Number.isFinite(v)) throw new RangeError(__at(p) + \": \" + String(v) + \" is not a JSON number\");",
+	"      return JSON.stringify(v);",
+	"    case \"bigint\":",
+	"      return v.toString();",
+	"    default:",
+	"      throw new TypeError(__at(p) + \": \" + (v === null ? \"null\" : \"a value of type \" + typeof v) + \" cannot be written to the request\");",
+	"  }",
+	"}",
+	"",
+	"/** An object: each key's value by its encoder in `fields`, or as any JSON value. A key whose value is `undefined` is absent. */",
+	"function __record(v: unknown, p: string, fields: __Fields): string {",
+	"  if (!__isNamed(v)) return __any(v, p);",
+	"  const proto: unknown = Object.getPrototypeOf(v);",
+	"  if (proto !== Object.prototype && proto !== null) throw new TypeError(__at(p) + \": expected a plain object\");",
+	"  const members = v as { readonly [key: string]: unknown };",
+	"  const parts: string[] = [];",
+	"  for (const key of Object.keys(members)) {",
+	"    const value = members[key];",
+	"    if (value === undefined) continue;",
+	"    const encode: __Enc = __has(fields, key) ? fields[key]! : __any;",
+	"    parts.push(JSON.stringify(key) + \":\" + encode(value, __child(p, key)));",
+	"  }",
+	"  return \"{\" + parts.join(\",\") + \"}\";",
+	"}",
+	"",
+	"function __list(v: unknown, p: string, item: __Enc): string {",
+	"  if (!Array.isArray(v)) return __any(v, p);",
+	"  const parts: string[] = [];",
+	"  for (let index = 0; index < v.length; index++) parts.push(item(v[index], __child(p, index)));",
+	"  return \"[\" + parts.join(\",\") + \"]\";",
+	"}",
+	"",
+	"/** A tagged union: the fields of the variant `type` names. */",
+	"function __tagged(v: unknown, p: string, tags: __Tags): string {",
+	"  if (__isNamed(v)) {",
+	"    const tag = (v as { readonly type?: unknown }).type;",
+	"    if (typeof tag === \"string\" && __has(tags, tag)) return __record(v, p, tags[tag]!);",
+	"  }",
+	"  return __any(v, p);",
+	"}",
+	"",
+	"/** An integer of the kind `kind`: a safe integer number, or a bigint where `wide`, within `min` to `max`. */",
+	"function __int(v: unknown, p: string, kind: string, min: bigint, max: bigint, wide: boolean): string {",
+	"  let n: bigint;",
+	"  if (typeof v === \"number\") {",
+	"    if (!Number.isInteger(v)) throw new RangeError(__at(p) + \": \" + String(v) + \" is not an integer\");",
+	"    if (!Number.isSafeInteger(v)) throw new RangeError(__at(p) + \": \" + String(v) + \" is not a safe integer\" + (wide ? \"; pass a bigint\" : \"\"));",
+	"    n = BigInt(v);",
+	"  } else if (typeof v === \"bigint\") {",
+	"    if (!wide) throw new TypeError(__at(p) + \": a \" + kind + \" is a number, not a bigint\");",
+	"    n = v;",
+	"  } else {",
+	"    return __any(v, p);",
+	"  }",
+	"  if (n < min || n > max) throw new RangeError(__at(p) + \": \" + n.toString() + \" is outside the range of \" + kind + \", \" + min.toString() + \" to \" + max.toString());",
+	"  return n.toString();",
+	"}",
+	"",
+]
+
+emit_types_ts : Model -> Try(Str, Str)
+emit_types_ts = |model| {
+	decls = model.decls
+	if !decls.any(|decl| decl_name(decl) == "Request") {
+		return Err("the type table has no Wire.Request, which encodeRequest writes")
+	}
+	ctors = ts_constructors(decls)?
+	text_ctor = ts_inline_text_ctor(decls, ctors)?
+	inline_content = if text_ctor == "" "" else "InlineContent"
+
+	var $types = []
+	for decl in decls {
+		lines = ts_decl_type(decl)?
+		$types = $types.concat(lines).append("")
+	}
+	inline_lines =
+		if text_ctor == "" {
+			[]
+		} else {
+			[
+				"/** Inline content in a constructor argument: a string is one `${ts_inline_text}` inline. */",
+				"export type InlineContent = string | readonly ${ts_inline_union}[];",
+				"",
+				"/** A string as one `${ts_inline_text}` inline; a list as it is. */",
+				"export function toInlines(content: InlineContent): readonly ${ts_inline_union}[] {",
+				"  return typeof content === \"string\" ? [${text_ctor}(content)] : content;",
+				"}",
+				"",
+			]
+		}
+	var $constructors = []
+	for ctor in ctors {
+		$constructors = $constructors.concat(ts_constructor(ctor, decls, inline_content))
+	}
+	var $encoders = []
+	for decl in decls {
+		$encoders = $encoders.concat(ts_decl_encoder(decl))
+	}
+	lines = [generated_header("//"), "// Wire types", ""]
+		.concat($types)
+		.concat(["// Constructors", ""])
+		.concat(inline_lines)
+		.concat($constructors)
+		.concat(["// Encoder", ""])
+		.concat(ts_encoder_runtime)
+		.concat(ts_int_encoders)
+		.concat($encoders)
+		.concat(
+			[
+				"/**",
+				" * The request as JSON text. Throws a `RangeError` for a number JSON or the",
+				" * field's integer kind cannot hold exactly, and a `TypeError` for a value",
+				" * that is not JSON data.",
+				" */",
+				"export function encodeRequest(request: Request): string {",
+				"  return __enc_Request(request, \"\");",
+				"}",
+				"",
+			],
+		)
 	Ok(Str.join_with(lines, "\n"))
 }
 

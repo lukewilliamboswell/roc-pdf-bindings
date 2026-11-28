@@ -8,7 +8,7 @@ platform ""
         wasm32: {
             inputs: ["host.wasm", app],
             output: Shared,
-            exports: ["rp_abi_version", "rp_alloc", "rp_add_resource", "rp_render", "rp_result_ptr", "rp_result_len", "rp_reset"],
+            exports: ["rp_abi_version", "rp_alloc", "rp_add_resource", "rp_render", "rp_result_ptr", "rp_result_len", "rp_reset", "rp_last_trap", "rp_heap_stat"],
         },
     }
 

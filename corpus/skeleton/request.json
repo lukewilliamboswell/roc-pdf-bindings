@@ -6,7 +6,7 @@
     "title": "Tax invoice HF-2026-0417",
     "contents": [
       { "type": "title", "text": "Tax invoice HF-2026-0417" },
-      { "type": "paragraph", "inlines": [
+      { "type": "rich_paragraph", "inlines": [
         { "strong": [{ "text": "Harbour & Finch Pty Ltd" }] },
         { "text": " · ABN 00 123 456 789" }
       ] },
@@ -16,7 +16,7 @@
         "caption": { "caption": "Items supplied under purchase order PO 88213" },
         "columns": [
           { "width": { "share": 1 }, "align": "start" },
-          { "width": { "fixed": 90 }, "align": "end" },
+          { "width": { "fixed": { "points": 90 } }, "align": "end" },
           { "width": "content", "align": "end" }
         ],
         "header_rows": [
@@ -47,7 +47,7 @@
         ]
       },
       { "type": "heading", "level": 2, "text": "Payment" },
-      { "type": "paragraph", "inlines": [{ "text": "Please pay by 14 October 2026." }] }
+      { "type": "rich_paragraph", "inlines": [{ "text": "Please pay by 14 October 2026." }] }
     ]
   }
 }

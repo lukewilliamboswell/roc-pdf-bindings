@@ -27,14 +27,8 @@ run = |json, resources| {
 	value = JsonTree.parse(json, JsonTree.default_limits).map_err(Diagnostics.parse_error)?
 	check_schema(value)?
 	request = WireDecode.request(value, "").map_err(Diagnostics.decode_error)?
-	# No wire type references a resource yet, so every supplied resource is
-	# unreferenced.
-	match resources {
-		[first, ..] => return Err(Diagnostics.resource_error("wire.unreferenced_resource", "resource \"${first.name}\" is not referenced by the document"))
-		[] => {}
-	}
-	document = ToDocument.document(request.document)
-	prepared = Pdf.prepare(document, ToDocument.options(request.options)).map_err(Diagnostics.pdf_error)?
+	{ document, options } = ToDocument.request(request, resources)?
+	prepared = Pdf.prepare(document, options).map_err(Diagnostics.pdf_error)?
 	Pdf.to_bytes_prepared(prepared).map_err(Diagnostics.pdf_error)
 }
 

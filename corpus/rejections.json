@@ -28,7 +28,7 @@
   },
   {
     "name": "unknown tag",
-    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"t\",\"contents\":[{\"type\":\"paragraph\",\"inlines\":[{\"bold\":[]}]}]}}",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"t\",\"contents\":[{\"type\":\"rich_paragraph\",\"inlines\":[{\"bold\":[]}]}]}}",
     "error": "invalid_request",
     "feature": "wire.unknown_tag",
     "path": "/document/contents/0/inlines/0"

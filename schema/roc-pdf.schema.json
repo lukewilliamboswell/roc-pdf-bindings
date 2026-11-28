@@ -1408,6 +1408,12 @@
     "Diagnostic": {
       "type": "object",
       "properties": {
+        "clause_references": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "code": {
           "type": "string"
         },
@@ -1423,11 +1429,25 @@
         "message": {
           "type": "string"
         },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615
+        },
         "path": {
           "type": "string"
+        },
+        "requirement_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "stage": {
+          "$ref": "#/$defs/ValidationStage"
         }
       },
-      "required": ["code", "details", "message"],
+      "required": ["clause_references", "code", "details", "message", "requirement_ids"],
       "additionalProperties": false
     },
     "Dimensions": {
@@ -1483,7 +1503,7 @@
             "$ref": "#/$defs/PageLabelRange"
           }
         },
-        "page_templates": {
+        "templates": {
           "$ref": "#/$defs/PageTemplates"
         },
         "title": {
@@ -1908,24 +1928,30 @@
         {
           "type": "object",
           "properties": {
+            "type": {
+              "const": "furniture_image"
+            },
             "drawing": {
               "$ref": "#/$defs/Drawing"
             }
           },
-          "required": ["drawing"],
+          "required": ["type", "drawing"],
           "additionalProperties": false
         },
         {
           "type": "object",
           "properties": {
-            "text": {
+            "type": {
+              "const": "furniture_text"
+            },
+            "inlines": {
               "type": "array",
               "items": {
                 "$ref": "#/$defs/Inline"
               }
             }
           },
-          "required": ["text"],
+          "required": ["type", "inlines"],
           "additionalProperties": false
         }
       ]
@@ -3449,6 +3475,10 @@
       },
       "required": ["offset", "thickness"],
       "additionalProperties": false
+    },
+    "ValidationStage": {
+      "type": "string",
+      "enum": ["authoring_validation", "lowered_plan_validation", "profile_validation"]
     },
     "WtpdfDeclaration": {
       "type": "string",

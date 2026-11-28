@@ -1,0 +1,68 @@
+# Limits
+
+Every render runs under six limits. Each has a finite default and a caller
+override, so a hostile or mistaken request ends in a clear error instead of
+unbounded work or memory. roc-pdf's own limits (pages, fonts, images and the
+rest) are separate. They are set through the request's `options` and keep the
+facade's defaults.
+
+The six limits are checked before roc-pdf sees the document. They are not
+part of the request JSON, because the JSON parser has to be bounded before it
+reads anything. A wrapper passes them beside the JSON. In the raw module ABI
+they are the `u32` arguments of `rp_render`, and `0` selects the default.
+
+| Limit | Bounds | Default | Exceeded |
+| --- | --- | --- | --- |
+| `max_json_bytes` | Size of the request JSON in bytes, checked before parsing | 16 MiB (16,777,216) | `limit_exceeded`, feature `wire.max_json_bytes` |
+| `max_json_depth` | Nesting depth of arrays and objects in the JSON | 128 | `limit_exceeded`, feature `wire.max_json_depth` |
+| `max_json_nodes` | Total number of JSON values (objects, arrays, strings, numbers, booleans and nulls) | 1,000,000 | `limit_exceeded`, feature `wire.max_json_nodes` |
+| `max_resource_count` | Entries in the resource table | 1,024 | `limit_exceeded`, feature `wire.max_resource_count` |
+| `max_resource_bytes` | Total bytes of all resources | 256 MiB (268,435,456) | `limit_exceeded`, feature `wire.max_resource_bytes` |
+| `max_memory_bytes` | Live bytes the render holds on the module's heap at any moment, including the request JSON and the resources | 1 GiB (1,073,741,824) | The module traps |
+
+The two resource limits are checked first, then the JSON limits while the
+JSON is parsed, and the memory cap throughout. A `limit_exceeded` response
+names the limit in its diagnostic's `feature`. Its `details` hold the limit's
+name and value. A JSON limit also reports the byte `offset` and the JSON
+Pointer `path` where parsing stopped.
+
+## Why the defaults are what they are
+
+- **`max_json_bytes`, 16 MiB.** A 200-row table is about 43 KB of JSON, so
+  16 MiB holds documents of tens of thousands of rows. Beyond that, render
+  time and memory, not the limit, become the practical constraint.
+- **`max_json_depth`, 128.** roc-pdf's default budgets allow 16 nested
+  containers, 4 nested lists and 8 nested inline levels inside a table cell,
+  which is about 80 levels of JSON. 128 leaves room for that. It also keeps
+  the parser's and decoder's recursion well inside the module's 8 MiB stack.
+- **`max_json_nodes`, 1,000,000.** Request JSON runs at about one value per
+  16 bytes, so at the byte default this limit binds at about the same
+  document size. It bounds the parsed tree, which is the largest allocation
+  the shim makes from the JSON.
+- **`max_resource_count`, 1,024.** This is far more fonts, images and
+  attachments than a document uses. Each entry has a fixed cost before any
+  byte is read.
+- **`max_resource_bytes`, 256 MiB.** This holds four images at roc-pdf's
+  64 MiB default for one encoded image.
+- **`max_memory_bytes`, 1 GiB.** The resources stay live while the PDF that
+  embeds them is built, so a render at the resource default holds them twice.
+  Decoded images, the parsed JSON and layout come on top of that. The
+  skeleton corpus document peaks at about 0.5 MB of live heap and a 200-row
+  table at about 6.2 MB, so ordinary documents use a small fraction of the
+  cap. The cap is a bound, not a reservation: memory grows only as a render
+  needs it.
+
+`wasm32` addresses at most 4 GiB, so an override of `max_memory_bytes` above
+about 3.5 GiB cannot be reached.
+
+## Overriding a limit
+
+Raise a limit when a legitimate document exceeds it. Lower one to bound
+renders of untrusted input more tightly than the defaults do. Every limit
+accepts any value from 1 to 4,294,967,295. A very large `max_json_depth`
+lets deep input recurse until the module's stack runs out. That ends in a
+trap, not in a wrong result.
+
+A memory-cap breach traps, because the allocator cannot return an error to
+Roc code. The wrapper discards the instance and reports the breach as a
+limit error.

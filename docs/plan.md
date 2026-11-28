@@ -138,43 +138,7 @@ The JSON stays strict: a list of inline content is always an array. The wrappers
 
 **Resources.** Fonts, images and associated files travel as raw bytes in a table keyed by name, passed beside the JSON (see [wire-format.md](wire-format.md)). The facade takes no caller ICC profile.
 
-**Options and limits.** `options` mirrors the facade's options record, including every limit roc-pdf exposes (WP2, done). The shim adds its own limits for the work it performs before the package sees the document. They are not in the JSON: they travel as `u32` arguments to `rp_render`, `0` meaning the module default, because the parser must enforce the JSON limits before it has read anything:
-
-| Limit | Bounds | Enforced by |
-| --- | --- | --- |
-| `max_json_bytes` | Size of the request JSON | Roc parser, before parsing |
-| `max_json_depth` | Nesting depth of the JSON | Roc parser |
-| `max_json_nodes` | Total JSON values | Roc parser |
-| `max_resource_count` | Entries in the resource table | Roc shim |
-| `max_resource_bytes` | Total resource bytes | Roc shim |
-| `max_memory_bytes` | Live bytes allocated by Roc during the call | Zig host allocator |
-
-Work package 3 implements them and chooses each default; WP9 records what each bounds in the user guide. Each needs one test that exhausts it and one that succeeds with an override.
-
-**Diagnostics.** A rejected request returns JSON, never free text:
-
-```json
-{
-  "error": "invalid_document",
-  "truncated": false,
-  "diagnostics": [
-    { "code": "layout_constraint_violated",
-      "feature": "layout.unbreakable_token",
-      "stage": "...",
-      "path": "/document/contents/0/body_rows/0/cells/0",
-      "message": "...",
-      "details": ["contents[0].table.body_rows[0].cells[0]"],
-      "clause_references": [],
-      "requirement_ids": [] }
-  ]
-}
-```
-
-- `error` is one of `invalid_request` (the JSON or its shape), `invalid_document`, `unsupported_feature`, `invalid_resource`, or `limit_exceeded`. The middle three mirror `Pdf.Error`.
-- Each diagnostic mirrors roc-pdf's `Conformance.Diagnostic` record: `code`, `feature`, `stage`, `message`, `details`, `clause_references` and `requirement_ids`. `truncated` mirrors the batch's truncation flag.
-- Decoding failures use the same shape with `wire.*` feature names.
-- `path` is a JSON Pointer into the request. Decoder errors always have one. For package diagnostics, `Diagnostics.roc` translates the authored path roc-pdf reports, such as `contents[0].table.body_rows[0].cells[0]`, by prefixing `/document` and dropping segments that name a variant. The original stays in `details`.
-- The translator has one test per path form that roc-pdf's own tests assert. A path it cannot translate yields a diagnostic without `path`, never a guessed one.
+**Options and limits.** `options` mirrors the facade's options record, including every limit roc-pdf exposes ([wire-format.md](wire-format.md)). The six shim limits, their defaults and the ABI that carries them are in [limits.md](limits.md) and [contributing.md](contributing.md#module-abi); the diagnostics format and path translation are in [contributing.md](contributing.md#diagnostics).
 
 **Versioning.** `schema` is an integer. A module accepts exactly the schema versions it was built for and rejects the rest. Adding an optional field or a new tag does not bump it; removing or changing the meaning of anything does.
 
@@ -197,7 +161,7 @@ The constructor functions give the idiomatic feel in each language. Hand-written
 The platform, the exports and the WP0 host are described in [contributing.md](contributing.md#module-abi). What WP5 adds:
 
 - **Memory cap semantics.** Decide whether request buffers count against `max_memory_bytes` (today they do), and how a wrapper tells a cap trap from any other trap, for example by reading a host-owned "last trap reason" export after the trap.
-- **Limits outside the JSON.** See the open design point in the JSON format section.
+- **Memory cap trap.** `max_memory_bytes` arrives as the last `rp_render` argument (ABI 2); its default lives in `host.zig`.
 - **Leak assertion.** `rp_reset` traps on live allocations only in a debug or safe host build; add such a build to the test harness.
 
 **Instance lifecycle, owned by the wrappers.**
@@ -324,27 +288,17 @@ Three version numbers exist, and each wrapper release bundles one exact module, 
 
 ## Work packages
 
-Ten packages. WP0 (walking skeleton), WP1 (repository and build), WP2 (wire types and mapping) and WP4 (glue spec, schema and decoder) are done; their results are described in [contributing.md](contributing.md).
+Ten packages. WP0 (walking skeleton), WP1 (repository and build), WP2 (wire types and mapping), WP3 (JSON parser, diagnostics and shim limits) and WP4 (glue spec, schema and decoder) are done; their results are described in [contributing.md](contributing.md) and [wire-format.md](wire-format.md).
 
 | WP | Outcome | Depends on | Can run beside |
 | --- | --- | --- | --- |
-| 3 | Bounded JSON parser, diagnostics encoding, shim limits |  |  |
-| 5 | Zig host: full ABI, memory cap, lifecycle | 3 |  |
+| 5 | Zig host: full ABI, memory cap, lifecycle |  |  |
 | 6 | Corpus, native hash generator, fuzz targets | 5 | 7, 8 |
 | 7 | TypeScript emitter and npm package | 5 | 6, 8 |
 | 8 | Python emitter and Python package | 5 | 6, 7 |
 | 9 | User guide and release-ready package artifacts | 6, 7, 8 |  |
 
 Every agent reads this document, roc-pdf's `AGENTS.md` and `docs/architecture.adoc`, and the Roc compiler's `src/glue/README.md` before starting. Roc code follows the same rules as roc-pdf: current syntax, uniquely owned accumulators, finite limits with overrides, no silent fallback.
-
-### WP3: JSON parser and diagnostics
-
-Files owned: `shim/app/JsonTree.roc` and `shim/app/Diagnostics.roc`. Keep `JsonTree.Value`, `Member`, `Limits`, `Error` and `parse`, which the decoder depends on, and the `Diagnostics` functions `main.roc` calls. The WP0 parser is strict and bounded but checks duplicate keys in O(n²) per object, and `pdf_error` does not yet translate package paths to JSON Pointers.
-
-- Implement or vendor a pure Roc JSON parser that produces a value tree with byte offsets, enforces the three JSON limits, rejects duplicate keys and invalid UTF-8, and keeps number text exact.
-- Implement `Diagnostics.roc`, which encodes decoder errors and `Pdf.Error` values as the response JSON. The path translator must also handle the forms listed under "Shapes that differ from the facade" in [wire-format.md](wire-format.md) (`templates` for `page_templates`, variant segments).
-- Implement the six shim limits as `u32` `rp_render` arguments (`0` is the module default) and choose their defaults. `ToDocument.request` already rejects duplicate and unreferenced resources; the count and byte limits belong before it.
-- Done when the parser passes a standard JSON conformance suite for accept and reject cases, and scaling evidence shows linear work in input size.
 
 ### WP5: host
 
@@ -396,7 +350,7 @@ Every question that could have changed the design was settled on 2026-11-28 by e
 | Does roc-pdf build to `wasm32` and run? | Yes, on the compiler's own `test/wasm/platform` host. A 200-row tagged table under the accessible archive profile rendered a 43 KB PDF in Node | Proceed; use that host as the starting point |
 | Which optimisation mode? | `--opt=speed` renders the document in 30 to 67 ms warm and 166 ms on the first call. `--opt=size` takes about 525 ms and is not smaller | Build with `--opt=speed`. The build takes about 2 minutes |
 | How large is the module? | 19.9 MB raw, 7.0 MB gzipped, 5.0 MB with Brotli. Code is 3.4 MB; 16.4 MB is data, mostly the packaged font families and Unicode tables | Accept for this work. Moving packaged fonts out of the module into resources is the size lever, listed as follow-up |
-| How much memory, and does it leak? | Linear memory peaked at 28 MB for that document. Allocations and deallocations balanced exactly (100,908 each) over six renders in one instance | Reuse instances; default `max_memory_bytes` is chosen in WP3 against the corpus |
+| How much memory, and does it leak? | Linear memory peaked at 28 MB for that document. Allocations and deallocations balanced exactly (100,908 each) over six renders in one instance | Reuse instances; default `max_memory_bytes` is 1 GiB (see limits.md) |
 | Is Python cold start acceptable? | `wasmtime compile` took 1.5 s wall time for the module. Node compiled it in about 10 ms | wasmtime's on-disk compilation cache is on by default |
 | Is the default stack enough? | The 8 MB default handled the test document | Keep the default, set it explicitly, and add a deep-nesting corpus case bounded by `max_json_depth` |
 | Can package diagnostics point into the caller's JSON? | Yes. roc-pdf diagnostics carry authored paths in `details`, such as `contents[2].inlines[1]` and `contents[0].table.body_rows[0].cells[0]`, plus a code, feature, stage and clause references | Wire field names reuse the package's path segment names, and the shim translates each path to a JSON Pointer |
@@ -416,7 +370,7 @@ Everything an implementing agent needs that is not in the sections above.
 
 ### State of this repository
 
-WP0, WP1 and WP4 are done. `corpus/skeleton` renders from Node and Python
+WP0 to WP4 are done. `corpus/skeleton` renders from Node and Python
 through the glue-generated decoder, byte-identical to the native facade
 build, and validates against the generated JSON Schema.
 Toolchain, commands and CI are in [contributing.md](contributing.md). The
@@ -467,5 +421,6 @@ The Roc compiler checkout used was at commit `3ff191391f` (2026-11-19).
 
 ### Order of work
 
-WP3 runs now, and after WP5 WP6, WP7 and WP8 can run in parallel. Publishing to npm and PyPI is not part of this
+WP5 can run now, and after WP5 so can WP6, WP7 and
+WP8. Publishing to npm and PyPI is not part of this
 work and needs the owner's approval.

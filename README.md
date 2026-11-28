@@ -7,7 +7,8 @@ generator.
 **Status: in development.** One document renders from Node and Python through
 the WebAssembly module, byte-identical to native roc-pdf; the packages do not
 exist yet. Build and contributor notes are in
-[docs/contributing.md](docs/contributing.md); the remaining design and work
+[docs/contributing.md](docs/contributing.md), and the limits every render
+runs under in [docs/limits.md](docs/limits.md); the remaining design and work
 plan is in [docs/plan.md](docs/plan.md), a temporary scaffold.
 
 ```sh

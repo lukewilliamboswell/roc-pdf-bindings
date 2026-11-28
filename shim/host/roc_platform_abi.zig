@@ -831,6 +831,58 @@ comptime {
     }
 }
 
+/// Element type for Abi.Limits
+pub const AbiLimits = if (@sizeOf(usize) == 4) extern struct {
+    @"max_json_bytes": u32,
+    @"max_json_depth": u32,
+    @"max_json_nodes": u32,
+    @"max_resource_bytes": u32,
+    @"max_resource_count": u32,
+    /// Recursively decrement Roc-owned fields.
+    pub fn decref(self: @This(), roc_host: *RocHost) void {
+        const value = self;
+        _ = value;
+        _ = roc_host;
+    }
+
+    /// Increment Roc-owned fields.
+    pub fn incref(self: @This(), amount: isize) void {
+        const value = self;
+        _ = value;
+        _ = amount;
+    }
+} else extern struct {
+    @"max_json_bytes": u32,
+    @"max_json_depth": u32,
+    @"max_json_nodes": u32,
+    @"max_resource_bytes": u32,
+    @"max_resource_count": u32,
+    /// Recursively decrement Roc-owned fields.
+    pub fn decref(self: @This(), roc_host: *RocHost) void {
+        const value = self;
+        _ = value;
+        _ = roc_host;
+    }
+
+    /// Increment Roc-owned fields.
+    pub fn incref(self: @This(), amount: isize) void {
+        const value = self;
+        _ = value;
+        _ = amount;
+    }
+};
+
+comptime {
+    if (@sizeOf(usize) == 8) {
+        if (@sizeOf(AbiLimits) != 20) @compileError("AbiLimits size mismatch");
+        if (@alignOf(AbiLimits) != 4) @compileError("AbiLimits alignment mismatch");
+    }
+    if (@sizeOf(usize) == 4) {
+        if (@sizeOf(AbiLimits) != 20) @compileError("AbiLimits size mismatch");
+        if (@alignOf(AbiLimits) != 4) @compileError("AbiLimits alignment mismatch");
+    }
+}
+
 /// Tag discriminant for Abi.Outcome.
 pub const AbiOutcomeTag = enum(u8) {
     @"Pdf" = 0,
@@ -933,6 +985,12 @@ pub const AbiOutcomeRelease = struct {
 
 pub const AbiResourceRelease = struct {
     pub fn release(value: AbiResource, roc_host: *RocHost) void {
+        value.decref(roc_host);
+    }
+};
+
+pub const AbiLimitsRelease = struct {
+    pub fn release(value: AbiLimits, roc_host: *RocHost) void {
         value.decref(roc_host);
     }
 };
@@ -1114,5 +1172,5 @@ pub fn makeRocHost(env: *RocEnv) RocHost {
 // Roc exports these symbols from the app with their natural C ABI signatures.
 
 /// Entrypoint: render_for_host
-pub extern fn roc_pdf_render(arg0: RocListWith(u8, false), arg1: RocList(AbiResource)) callconv(.c) AbiOutcome;
+pub extern fn roc_pdf_render(arg0: RocListWith(u8, false), arg1: RocList(AbiResource), arg2: AbiLimits) callconv(.c) AbiOutcome;
 

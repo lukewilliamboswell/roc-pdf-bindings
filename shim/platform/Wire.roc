@@ -32,13 +32,23 @@ Wire := [].{
 
 	ErrorKind := [InvalidDocument, InvalidRequest, InvalidResource, LimitExceeded, UnsupportedFeature]
 
+	## One finding. Package diagnostics mirror roc-pdf's
+	## `Conformance.Diagnostic`; `path` is a JSON Pointer into the request and
+	## `offset` a byte offset into the request JSON, each present only when
+	## known exactly.
 	Diagnostic := {
+		clause_references : List(Str),
 		code : Str,
 		details : List(Str),
 		feature : [Set(Str), Unset],
 		message : Str,
+		offset : [Set(U64), Unset],
 		path : [Set(Str), Unset],
+		requirement_ids : List(Str),
+		stage : [Set(ValidationStage), Unset],
 	}
+
+	ValidationStage := [AuthoringValidation, LoweredPlanValidation, ProfileValidation]
 
 	# -----------------------------------------------------------------------
 	# Geometry and color
@@ -374,8 +384,10 @@ Wire := [].{
 	# -----------------------------------------------------------------------
 
 	## `Pdf.DocumentProps`, plus the document-level associated files of
-	## `Pdf.with_associated_files`. An absent `page_templates` is
-	## `NoTemplates`; absent timestamps are `Omitted`.
+	## `Pdf.with_associated_files`. `templates` is the props field
+	## `page_templates`, named as the package's diagnostic paths name it
+	## (`templates.first.header`); absent is `NoTemplates`. Absent timestamps
+	## are `Omitted`.
 	Document := {
 		associated_files : [Set(List(AssociatedFile)), Unset],
 		contents : List(Block),
@@ -384,7 +396,7 @@ Wire := [].{
 		modified : [Set(Str), Unset],
 		outline : [Set(List(OutlineEntry)), Unset],
 		page_labels : [Set(List(PageLabelRange)), Unset],
-		page_templates : [Set(PageTemplates), Unset],
+		templates : [Set(PageTemplates), Unset],
 		title : Str,
 	}
 
@@ -439,8 +451,9 @@ Wire := [].{
 
 	LeadRegion := { contents : List(Block), height : Length }
 
-	## `Pdf.furniture_image` and `Pdf.furniture_text`.
-	Furniture := [Drawing(Drawing), Text(List(Inline))]
+	## `Pdf.furniture_image` and `Pdf.furniture_text`, with the package's
+	## path segments (`end[0].inlines[0]`).
+	Furniture := [FurnitureImage({ drawing : Drawing }), FurnitureText({ inlines : List(Inline) })]
 
 	## `Pdf.PageScopeProps` templates: absent is `Inherit`.
 	ScopeTemplates := { continuation : PageTemplate, opening : PageTemplate }

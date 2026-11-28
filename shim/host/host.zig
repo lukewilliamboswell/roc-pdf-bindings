@@ -15,7 +15,12 @@ const builtin = @import("builtin");
 const abi = @import("roc_platform_abi.zig");
 
 /// Bumped whenever an export is added, removed or changes signature.
-const abi_version: u32 = 1;
+const abi_version: u32 = 2;
+
+/// The default of `max_memory_bytes`, used when `rp_render` is passed 0:
+/// 1 GiB of live Roc heap. The other limits' defaults are in Roc
+/// (`shim/app/Limits.roc`).
+const default_max_memory_bytes: u32 = 1024 * 1024 * 1024;
 
 const backing = std.heap.wasm_allocator;
 
@@ -198,16 +203,34 @@ export fn rp_add_resource(name_ptr: u32, name_len: u32, ptr: u32, len: u32) void
 }
 
 /// Renders the request JSON in the `rp_alloc` buffer at `json_ptr`, with the
-/// registered resources, keeping Roc's live heap at or below
-/// `max_memory_bytes`. Returns 0 for a PDF and 1 for diagnostics JSON; either
-/// is then read with `rp_result_ptr` and `rp_result_len`.
-export fn rp_render(json_ptr: u32, json_len: u32, max_memory_bytes: u32) u32 {
+/// registered resources, under the six limits (see docs/limits.md). For each
+/// limit 0 selects the module default. The first five are enforced in Roc;
+/// Roc's live heap is kept at or below `max_memory_bytes` here, and a breach
+/// traps. Returns 0 for a PDF and 1 for diagnostics JSON; either is then read
+/// with `rp_result_ptr` and `rp_result_len`.
+export fn rp_render(
+    json_ptr: u32,
+    json_len: u32,
+    max_json_bytes: u32,
+    max_json_depth: u32,
+    max_json_nodes: u32,
+    max_resource_count: u32,
+    max_resource_bytes: u32,
+    max_memory_bytes: u32,
+) u32 {
     if (outcome != null) @trap();
     const json = takeBuffer(json_ptr, json_len);
     const resource_list = abi.RocList(abi.AbiResource).fromSlice(resources.items, &roc_host);
     resources.clearRetainingCapacity();
-    heap.cap = max_memory_bytes;
-    const result = abi.roc_pdf_render(json, resource_list);
+    const limits = abi.AbiLimits{
+        .max_json_bytes = max_json_bytes,
+        .max_json_depth = max_json_depth,
+        .max_json_nodes = max_json_nodes,
+        .max_resource_bytes = max_resource_bytes,
+        .max_resource_count = max_resource_count,
+    };
+    heap.cap = if (max_memory_bytes == 0) default_max_memory_bytes else max_memory_bytes;
+    const result = abi.roc_pdf_render(json, resource_list, limits);
     heap.cap = std.math.maxInt(usize);
     outcome = result;
     return switch (result.tag) {

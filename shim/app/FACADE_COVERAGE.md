@@ -14,11 +14,11 @@ Counts, by row: 77 covered, 5 deferred, 17 excluded.
 
 | Item | Status | Wire |
 | --- | --- | --- |
-| `Pdf.document`, `DocumentProps` (`contents`, `language`, `title`, `created`, `modified`, `outline`, `page_labels`, `page_templates`) | covered | `Document` |
+| `Pdf.document`, `DocumentProps` (`contents`, `language`, `title`, `created`, `modified`, `outline`, `page_labels`, `page_templates`) | covered | `Document` (`page_templates` is `templates`) |
 | `Pdf.with_associated_files`, `AssociatedFile`, `AttachmentRelationship`, `AttachmentNecessity` | covered | `Document.associated_files`, `AssociatedFile` |
 | `Metadata.TimestampInput` (`Explicit`, `Omitted`) | covered | `created`, `modified` absent is `Omitted` |
 | `Document.OutlineEntry`, `PageLabelRange`, `PageLabelStyle` | covered | `OutlineEntry`, `PageLabelRange`, `PageLabelStyle` |
-| `PageTemplates` (`Templates`, `NoTemplates`) | covered | `PageTemplates`; absent is `NoTemplates` |
+| `PageTemplates` (`Templates`, `NoTemplates`) | covered | `Document.templates`, `PageTemplates`; absent is `NoTemplates` |
 | `Pdf.fixed_document`, `Pdf.fixed_page` and the page builder (`place`, `background`, `overlay`, `with_paint_order`, `finish`) | deferred | A second authoring mode with its own builder; follows the flow facade |
 | `place_text_field`, `place_checkbox`, `TextFieldProps`, `InitialTextFieldValue`, `CheckboxProps`, `CheckboxState` | deferred | Fields exist only on fixed pages; `FormBudgets` and `AccessibleForm` are carried already |
 
@@ -90,7 +90,7 @@ Counts, by row: 77 covered, 5 deferred, 17 excluded.
 | `page_template`, `PageTemplateProps` | covered | `PageTemplate` |
 | `region`, `RegionProps`, `Backdrop`, `no_region` | covered | `Region`; an absent region is `no_region` |
 | `lead_region`, `no_lead`, `LeadRegion` | covered | `LeadRegion`; absent is `no_lead` |
-| `furniture_text`, `furniture_image`, `Furniture` | covered | `Furniture.Text`, `Furniture.Drawing` |
+| `furniture_text`, `furniture_image`, `Furniture` | covered | `Furniture.FurnitureText`, `Furniture.FurnitureImage` |
 
 ## Drawings, images and color
 

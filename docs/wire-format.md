@@ -9,11 +9,16 @@ defers or excludes, and why, is recorded in
 
 ## Design rules
 
-- **Facade names.** Every field and tag carries the facade's own name: a
-  `Block` tag is the `Pdf` constructor it maps to (`rich_paragraph`,
-  `keep_with_next`), and a field is the props field (`body_rows`,
-  `page_templates`). Package diagnostics name authored locations by the same
-  segments, such as `contents[2].inlines[1]`.
+- **Facade names, diagnostic paths.** Every field and tag carries the
+  facade's own name: a `Block` tag is the `Pdf` constructor it maps to
+  (`rich_paragraph`, `keep_with_next`), and a field is the props field
+  (`body_rows`, `associated_files`). Where the package's diagnostic paths
+  name a field differently, the wire follows the path, so that
+  `Diagnostics.roc` can translate a path such as
+  `templates.first.header.end[0].inlines[0]` by walking the request: the
+  document's `page_templates` is `templates`, furniture items are
+  `{ "type": "furniture_text", "inlines": [...] }`, and `keep_with_next` holds
+  `contents`.
 - **Defaults stay in the package.** A props field with a default (`??`) is
   `[Set(T), Unset]` on the wire, so it may be omitted. `ToDocument.roc` maps
   an omitted field to the facade's own default value (`Pdf.Options.default`,
@@ -80,7 +85,14 @@ and each failure is a diagnostic with a JSON Pointer, never a substitute:
 - **Theme text styles.** `Theme.BodyStyle`, `TitleStyle` and `HeadingStyle`
   share one wire type, `TextStyle`; an omitted field keeps the default of
   the style it fills.
-- **Paths not translated by position.** Package paths use `templates` for
-  the document's `page_templates`, and name a block's variant as a segment
-  (`contents[0].table.body_rows[0]`); the diagnostics translator must drop the
-  variant and rename `templates`.
+- **Document templates** are `templates`, the package's path segment, not
+  the props field `page_templates`; a page scope's templates keep
+  `page_templates`, as the package's paths do.
+- **Nested inline paths.** `Inline` is a keyed union (`{ "strong": [...] }`,
+  `"line_break"`), so a package path below the first inline level, such as
+  `contents[2].inlines[1].inlines[0]`, does not translate and the diagnostic
+  has no `path` (its `details` keep the package path). Translating it needs
+  inline containers as records with an `inlines` field, which needs the glue
+  spec to allow payload-free tags (`line_break`, `page_label`,
+  `running_label`) in a union of records; the same change removes the
+  `page_break` placeholder.

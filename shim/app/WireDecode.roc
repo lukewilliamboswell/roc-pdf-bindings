@@ -378,6 +378,9 @@ WireDecode := [].{
 	underline : JsonTree.Value, Str -> Try(Wire.Underline, Decode.Error)
 	underline = decode_underline
 
+	validation_stage : JsonTree.Value, Str -> Try(Wire.ValidationStage, Decode.Error)
+	validation_stage = decode_validation_stage
+
 	wtpdf_declaration : JsonTree.Value, Str -> Try(Wire.WtpdfDeclaration, Decode.Error)
 	wtpdf_declaration = decode_wtpdf_declaration
 }
@@ -1024,18 +1027,22 @@ decode_decoration_layer = |value, path| {
 decode_diagnostic : JsonTree.Value, Str -> Try(Wire.Diagnostic, Decode.Error)
 decode_diagnostic = |value, path| {
 	members = Decode.members(value, path)?
-	Decode.only(members, path, ["code", "details", "feature", "message", "path"])?
+	Decode.only(members, path, ["clause_references", "code", "details", "feature", "message", "offset", "path", "requirement_ids", "stage"])?
 	decode_diagnostic_fields(members, path)
 }
 
 decode_diagnostic_fields : List(JsonTree.Member), Str -> Try(Wire.Diagnostic, Decode.Error)
 decode_diagnostic_fields = |members, path| {
+	f_clause_references = Decode.required(members, path, "clause_references", |v1, p1| Decode.list(v1, p1, Decode.str))?
 	f_code = Decode.required(members, path, "code", Decode.str)?
 	f_details = Decode.required(members, path, "details", |v1, p1| Decode.list(v1, p1, Decode.str))?
 	f_feature = Decode.optional(members, path, "feature", Decode.str)?
 	f_message = Decode.required(members, path, "message", Decode.str)?
+	f_offset = Decode.optional(members, path, "offset", Decode.u64)?
 	f_path = Decode.optional(members, path, "path", Decode.str)?
-	Ok({ code: f_code, details: f_details, feature: f_feature, message: f_message, path: f_path })
+	f_requirement_ids = Decode.required(members, path, "requirement_ids", |v1, p1| Decode.list(v1, p1, Decode.str))?
+	f_stage = Decode.optional(members, path, "stage", decode_validation_stage)?
+	Ok({ clause_references: f_clause_references, code: f_code, details: f_details, feature: f_feature, message: f_message, offset: f_offset, path: f_path, requirement_ids: f_requirement_ids, stage: f_stage })
 }
 
 decode_dimensions : JsonTree.Value, Str -> Try(Wire.Dimensions, Decode.Error)
@@ -1055,7 +1062,7 @@ decode_dimensions_fields = |members, path| {
 decode_document : JsonTree.Value, Str -> Try(Wire.Document, Decode.Error)
 decode_document = |value, path| {
 	members = Decode.members(value, path)?
-	Decode.only(members, path, ["associated_files", "contents", "created", "language", "modified", "outline", "page_labels", "page_templates", "title"])?
+	Decode.only(members, path, ["associated_files", "contents", "created", "language", "modified", "outline", "page_labels", "templates", "title"])?
 	decode_document_fields(members, path)
 }
 
@@ -1068,9 +1075,9 @@ decode_document_fields = |members, path| {
 	f_modified = Decode.optional(members, path, "modified", Decode.str)?
 	f_outline = Decode.optional(members, path, "outline", |v1, p1| Decode.list(v1, p1, decode_outline_entry))?
 	f_page_labels = Decode.optional(members, path, "page_labels", |v1, p1| Decode.list(v1, p1, decode_page_label_range))?
-	f_page_templates = Decode.optional(members, path, "page_templates", decode_page_templates)?
+	f_templates = Decode.optional(members, path, "templates", decode_page_templates)?
 	f_title = Decode.required(members, path, "title", Decode.str)?
-	Ok({ associated_files: f_associated_files, contents: f_contents, created: f_created, language: f_language, modified: f_modified, outline: f_outline, page_labels: f_page_labels, page_templates: f_page_templates, title: f_title })
+	Ok({ associated_files: f_associated_files, contents: f_contents, created: f_created, language: f_language, modified: f_modified, outline: f_outline, page_labels: f_page_labels, templates: f_templates, title: f_title })
 }
 
 decode_drawing : JsonTree.Value, Str -> Try(Wire.Drawing, Decode.Error)
@@ -1363,13 +1370,22 @@ decode_fragmentation = |value, path| {
 }
 
 decode_furniture : JsonTree.Value, Str -> Try(Wire.Furniture, Decode.Error)
-decode_furniture = |value, path| match Decode.keyed(value, path)? {
-	Keyed("drawing", payload) => Ok(Drawing(decode_drawing(payload, Decode.child(path, "drawing"))?))
-	Bare("drawing") => Err(Decode.wrong_type(path, "an object with the single key \"drawing\""))
-	Keyed("text", payload) => Ok(Text(Decode.list(payload, Decode.child(path, "text"), decode_inline)?))
-	Bare("text") => Err(Decode.wrong_type(path, "an object with the single key \"text\""))
-	Bare(other) => Err(Decode.unknown_tag(path, other))
-	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
+decode_furniture = |value, path| {
+	members = Decode.members(value, path)?
+	tag = Decode.type_name(members, path)?
+	match tag {
+		"furniture_image" => {
+			Decode.only(members, path, ["drawing", "type"])?
+			f_drawing = Decode.required(members, path, "drawing", decode_drawing)?
+			Ok(FurnitureImage({ drawing: f_drawing }))
+		}
+		"furniture_text" => {
+			Decode.only(members, path, ["inlines", "type"])?
+			f_inlines = Decode.required(members, path, "inlines", |v1, p1| Decode.list(v1, p1, decode_inline))?
+			Ok(FurnitureText({ inlines: f_inlines }))
+		}
+		_ => Err(Decode.unknown_tag(Decode.child(path, "type"), tag))
+	}
 }
 
 decode_furniture_style : JsonTree.Value, Str -> Try(Wire.FurnitureStyle, Decode.Error)
@@ -2432,6 +2448,17 @@ decode_underline_fields = |members, path| {
 	f_offset = Decode.required(members, path, "offset", decode_length)?
 	f_thickness = Decode.required(members, path, "thickness", decode_length)?
 	Ok({ offset: f_offset, thickness: f_thickness })
+}
+
+decode_validation_stage : JsonTree.Value, Str -> Try(Wire.ValidationStage, Decode.Error)
+decode_validation_stage = |value, path| {
+	name = Decode.enum_name(value, path)?
+	match name {
+		"authoring_validation" => Ok(AuthoringValidation)
+		"lowered_plan_validation" => Ok(LoweredPlanValidation)
+		"profile_validation" => Ok(ProfileValidation)
+		_ => Err(Decode.unknown_tag(path, name))
+	}
 }
 
 decode_wtpdf_declaration : JsonTree.Value, Str -> Try(Wire.WtpdfDeclaration, Decode.Error)

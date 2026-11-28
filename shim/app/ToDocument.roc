@@ -57,7 +57,7 @@ ToDocument := [].{
 				}
 			Unset => {}
 		}
-		$keys = match wire.document.page_templates {
+		$keys = match wire.document.templates {
 			Set(templates) => keys_page_templates($keys, templates)
 			Unset => $keys
 		}
@@ -92,7 +92,7 @@ rejection = |kind, feature, path, message| {
 		LimitExceeded => "limit_exceeded"
 		UnsupportedFeature => "unsupported_feature"
 	}
-	{ diagnostics: [{ code, details: [], feature: Set(feature), message, path: Set(path) }], error: kind, truncated: False }
+	{ diagnostics: [{ clause_references: [], code, details: [], feature: Set(feature), message, offset: Unset, path: Set(path), requirement_ids: [], stage: Unset }], error: kind, truncated: False }
 }
 
 ## The value of an optional wire field, or the facade's default.
@@ -117,7 +117,7 @@ check_resources = |resources, keys| {
 			return Err(rejection(InvalidResource, "wire.duplicate_resource", "", "resource \"${resource.name}\" is supplied more than once"))
 		}
 		if !keys.contains(resource.name) {
-			return Err({ diagnostics: [{ code: "invalid_resource", details: [], feature: Set("wire.unreferenced_resource"), message: "resource \"${resource.name}\" is not referenced by the request", path: Unset }], error: InvalidResource, truncated: False })
+			return Err({ diagnostics: [{ clause_references: [], code: "invalid_resource", details: [], feature: Set("wire.unreferenced_resource"), message: "resource \"${resource.name}\" is not referenced by the request", offset: Unset, path: Unset, requirement_ids: [], stage: Unset }], error: InvalidResource, truncated: False })
 		}
 		$seen = $seen.append(resource.name)
 	}
@@ -761,8 +761,8 @@ map_document = |wire, context, path| {
 		modified: pick_map(wire.modified, d.modified, |stamp| Explicit(stamp)),
 		outline: pick_map(wire.outline, d.outline, |entries| entries.map(outline_entry)),
 		page_labels: pick_map(wire.page_labels, d.page_labels, |ranges| ranges.map(page_label_range)),
-		page_templates: match wire.page_templates {
-			Set(templates) => page_templates(templates, context, Decode.child(path, "page_templates"))?
+		page_templates: match wire.templates {
+			Set(templates) => page_templates(templates, context, Decode.child(path, "templates"))?
 			Unset => d.page_templates
 		},
 		title: wire.title,
@@ -892,8 +892,8 @@ furniture_list = |items, context, path| {
 	var $position = 0
 	for item in items {
 		next = match item {
-			Drawing(found) => Pdf.furniture_image(drawing(found, context, Decode.child(Decode.index(path, $position), "drawing"))?)
-			Text(contents) => Pdf.furniture_text(contents.map(inline))
+			FurnitureImage({ drawing: found }) => Pdf.furniture_image(drawing(found, context, Decode.child(Decode.index(path, $position), "drawing"))?)
+			FurnitureText({ inlines }) => Pdf.furniture_text(inlines.map(inline))
 		}
 		$mapped = $mapped.append(next)
 		$position = $position + 1
@@ -1472,8 +1472,8 @@ keys_optional_region = |keys, wire| match wire {
 				Set(items) =>
 					for item in items {
 						$keys = match item {
-							Drawing(found_drawing) => keys_drawing($keys, found_drawing)
-							Text(_) => $keys
+							FurnitureImage({ drawing: found_drawing }) => keys_drawing($keys, found_drawing)
+							FurnitureText(_) => $keys
 						}
 					}
 				Unset => {}
@@ -1651,7 +1651,7 @@ no_document = {
 	modified: Unset,
 	outline: Unset,
 	page_labels: Unset,
-	page_templates: Unset,
+	templates: Unset,
 	title: "t",
 }
 
@@ -1878,8 +1878,8 @@ expect failure(associated_file({ bytes: "absent", description: "d", filename: "f
 expect outline_entry({ depth: 1, destination: "d", open: False, title: "T" }) == { depth: 1, destination: "d", open: False, title: "T" }
 expect page_label_range({ prefix: "", start_number: 3, start_page: 2, style: LettersUpper }) == { prefix: "", start_number: 3, start_page: 2, style: LettersUpper }
 expect {
-	footer = { ..no_region, center: Set([Text([Text("Page "), PageNumber(Decimal), Text(" of "), TotalPages(Decimal)])]) }
-	header = { ..no_region, height: pt(60), backdrop: Set(box_drawing), end: Set([Drawing(box_drawing), Text([ReservedWidth({ align: End, contents: [PageLabel], width: pt(40) })])]), slot_inset: Set(pt(2)) }
+	footer = { ..no_region, center: Set([FurnitureText({ inlines: [Text("Page "), PageNumber(Decimal), Text(" of "), TotalPages(Decimal)] })]) }
+	header = { ..no_region, height: pt(60), backdrop: Set(box_drawing), end: Set([FurnitureImage({ drawing: box_drawing }), FurnitureText({ inlines: [ReservedWidth({ align: End, contents: [PageLabel], width: pt(40) })] })]), slot_inset: Set(pt(2)) }
 	wire = { continuation: { footer: Set(footer), gap: Set(pt(6)), header: Unset }, first: { footer: Set(footer), gap: Unset, header: Set(header), lead: Set({ contents: [Paragraph({ text: "Lead" })], height: pt(30) }) } }
 	direct_footer = Pdf.region({ center: [Pdf.furniture_text([Pdf.text("Page "), Pdf.page_number(Decimal), Pdf.text(" of "), Pdf.total_pages(Decimal)])], height: 24 })
 	direct_header = Pdf.region({ backdrop: Backdrop(box), end: [Pdf.furniture_image(box), Pdf.furniture_text([Pdf.reserved_width({ align: End, contents: [Pdf.page_label], width: 40 })])], height: 60, slot_inset: 2 })
@@ -1889,7 +1889,7 @@ expect {
 		page_templates: Templates({ continuation: Pdf.page_template({ footer: direct_footer, gap: 6 }), first: Pdf.first_page_template({ footer: direct_footer, header: direct_header, lead: Pdf.lead_region(30, [Pdf.paragraph("Lead")]) }) }),
 		title: "t",
 	})
-	match map_document({ ..no_document, page_templates: Set(wire) }, test_context, "/document") {
+	match map_document({ ..no_document, templates: Set(wire) }, test_context, "/document") {
 		Ok(found) => same_pdf(found, expected, test_options)
 		Err(_) => False
 	}
@@ -1898,8 +1898,8 @@ expect failure(page_templates({ continuation: { footer: Unset, gap: Unset, heade
 expect first_page_template({ footer: Unset, gap: Unset, header: Unset, lead: Unset }, test_context, "/p").is_ok()
 expect page_template({ footer: Set(no_region), gap: Unset, header: Unset }, test_context, "/p").is_ok()
 expect optional_region(Unset, Pdf.no_region, test_context, "/r").is_ok()
-expect failure(region({ ..no_region, start: Set([Drawing({ commands: [Image({ image: JpegSrgb({ bytes: "absent", orientation: RequireDisplayReady }), placement: wire_rect(0, 0, 1, 1) })] })]) }, test_context, "/r")) == Failure("wire.missing_resource", "/r/start/0/drawing/commands/0/image/bytes")
-expect value(furniture_list([Text([Text("x")]), Drawing(box_drawing)], test_context, "/f").map_ok(|items| items.len())) == Value(2)
+expect failure(region({ ..no_region, start: Set([FurnitureImage({ drawing: { commands: [Image({ image: JpegSrgb({ bytes: "absent", orientation: RequireDisplayReady }), placement: wire_rect(0, 0, 1, 1) })] } })]) }, test_context, "/r")) == Failure("wire.missing_resource", "/r/start/0/drawing/commands/0/image/bytes")
+expect value(furniture_list([FurnitureText({ inlines: [Text("x")] }), FurnitureImage({ drawing: box_drawing })], test_context, "/f").map_ok(|items| items.len())) == Value(2)
 
 # Blocks
 
@@ -2034,11 +2034,11 @@ expect {
 }
 expect renders_as(one(RichParagraph({ inlines: [Strong([Text("s")]), Text(" t")] })), [Pdf.rich_paragraph([inline(Strong([Text("s")])), Pdf.text(" t")])])
 expect {
-	region_wire = { ..no_region, start: Set([Text([RunningLabel, Text(" "), PageLabel])]) }
+	region_wire = { ..no_region, start: Set([FurnitureText({ inlines: [RunningLabel, Text(" "), PageLabel] })]) }
 	page_wire = { footer: Unset, gap: Unset, header: Set(region_wire) }
 	direct = Pdf.page_template({ header: Pdf.region({ height: 24, start: [Pdf.furniture_text([Pdf.running_label, Pdf.text(" "), Pdf.page_label])] }) })
 	expected = Pdf.document({ contents: [Pdf.page_scope({ running_label: Label("One") }, [Pdf.paragraph("a")])], language: "en", page_templates: Templates({ continuation: direct, first: Pdf.first_page_template({}) }), title: "t" })
-	wire = { ..no_document, contents: [PageScope({ contents: [Paragraph({ text: "a" })], page_templates: Unset, running_label: Set("One") })], page_templates: Set({ continuation: page_wire, first: { footer: Unset, gap: Unset, header: Unset, lead: Unset } }) }
+	wire = { ..no_document, contents: [PageScope({ contents: [Paragraph({ text: "a" })], page_templates: Unset, running_label: Set("One") })], templates: Set({ continuation: page_wire, first: { footer: Unset, gap: Unset, header: Unset, lead: Unset } }) }
 	match map_document(wire, test_context, "/document") {
 		Ok(found) => same_pdf(found, expected, test_options)
 		Err(_) => False
@@ -2146,12 +2146,12 @@ expect keys_items([], [{ contents: [AnchoredFigure({ alt: "a", anchor: [], capti
 expect {
 	backdrop = { commands: [Image({ image: JpegSrgb({ bytes: "b", orientation: RequireDisplayReady }), placement: wire_rect(0, 0, 1, 1) })] }
 	furniture = { commands: [Image({ image: JpegSrgb({ bytes: "f", orientation: RequireDisplayReady }), placement: wire_rect(0, 0, 1, 1) })] }
-	header = { ..no_region, backdrop: Set(backdrop), end: Set([Text([]), Drawing(furniture)]) }
+	header = { ..no_region, backdrop: Set(backdrop), end: Set([FurnitureText({ inlines: [] }), FurnitureImage({ drawing: furniture })]) }
 	lead = { contents: [Figure({ alt: "a", caption: NoCaption, drawing: furniture, fit: Unset })], height: pt(10) }
 	keys_page_templates([], { continuation: { footer: Set(header), gap: Unset, header: Unset }, first: { footer: Unset, gap: Unset, header: Set(header), lead: Set(lead) } }) == ["b", "f", "f", "b", "f"]
 }
 expect keys_page_template([], { footer: Unset, gap: Unset, header: Unset }) == []
-expect keys_optional_region([], Set({ ..no_region, center: Set([Drawing(box_drawing)]) })) == []
+expect keys_optional_region([], Set({ ..no_region, center: Set([FurnitureImage({ drawing: box_drawing })]) })) == []
 expect keys_drawing([], { commands: [Group({ drawing: { commands: [Image({ image: Rgb8({ alpha: Set({ bytes: "a", row_stride: 1 }), dimensions: { height: 1, width: 1 }, pixels: "p", row_stride: 3 }), placement: wire_rect(0, 0, 1, 1) })] }, offset: { x: pt(0), y: pt(0) } })] }) == ["p", "a"]
 expect keys_block([], PageScope({ contents: [], page_templates: Set({ continuation: { footer: Unset, gap: Unset, header: Set({ ..no_region, backdrop: Set({ commands: [Image({ image: JpegSrgb({ bytes: "s", orientation: RequireDisplayReady }), placement: wire_rect(0, 0, 1, 1) })] }) }) }, opening: { footer: Unset, gap: Unset, header: Unset } }), running_label: Unset })) == ["s"]
 expect pick_map(Set(2), 0, |n| n + 1) == 3

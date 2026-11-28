@@ -78,8 +78,14 @@ refactor.
 - **Shim limits outside the request.** The six limits are `rp_render`
   arguments, because the parser must be bounded before it reads the JSON
   ([limits.md](limits.md)).
-- **`--opt=speed`.** It renders about eight times faster than `--opt=size`
-  at the same module size.
+- **`--opt=speed`.** `--opt=size` does not build for `wasm32` with the
+  pinned compiler: LLVM 21 and 22 crash in the WebAssembly backend
+  ([roc-lang/roc#13579](https://github.com/roc-lang/roc/issues/13579)).
+  Measured on a native arm64 build of the same shim, size mode cut code
+  from 11.7 MB to between 2.9 and 4.7 MB but rendered 2.5 to 100 times
+  slower, and the compressed library stayed near 7 MB because the
+  embedded fonts dominate. Fonts, not the optimisation mode, are the size
+  lever (see the roadmap).
 - **Instance reuse.** Allocation and deallocation balance exactly over
   many renders, so wrappers keep one instance per thread and replace it
   only after a trap or past a 128 MiB memory threshold.

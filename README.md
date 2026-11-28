@@ -4,7 +4,8 @@ JavaScript and Python bindings for
 [roc-pdf](https://github.com/lukewilliamboswell/roc-pdf), a pure Roc PDF 2.0
 generator.
 
-**Status: in development.** One document renders from Node and Python through
+**Status: in development.** The corpus, five roc-pdf examples and the
+documents that cover every wire type, renders from Node and Python through
 the WebAssembly module, byte-identical to native roc-pdf; the packages do not
 exist yet. Build and contributor notes are in
 [docs/contributing.md](docs/contributing.md), and the limits every render

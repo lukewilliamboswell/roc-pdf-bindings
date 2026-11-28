@@ -178,7 +178,7 @@ def error_kinds(schema: dict) -> dict[str, str | None]:
     kinds: dict[str, str | None] = {value: None for value in schema["$defs"]["ErrorKind"]["enum"]}
     cases = [(f"rejection '{case['name']}'", case["error"]) for case in json.loads((CORPUS / "rejections.json").read_text(encoding="utf-8"))]
     for case in json.loads((CORPUS / "limits.json").read_text(encoding="utf-8")):
-        if isinstance(case["expect"], dict):
+        if isinstance(case["expect"], dict) and "error" in case["expect"]:
             cases.append((f"limit '{case['name']}'", case["expect"]["error"]))
     for source, kind in cases:
         if kinds.get(kind, "") is None:
@@ -209,6 +209,38 @@ def limit_gaps() -> list[str]:
     return gaps
 
 
+def corpus_gaps() -> list[str]:
+    """Each corpus entry has request.json, expected.sha256 and
+    provenance.json; its provenance records every file in resources/ by
+    SHA-256; a licence file it names exists; and the native construction it
+    names exists. (That the resource table holds exactly what the request
+    references is checked by rendering: an extra resource is
+    wire.unreferenced_resource and a missing one wire.missing_resource.)"""
+    import hashlib
+
+    gaps = []
+    for entry in sorted(path.parent for path in CORPUS.glob("*/request.json")):
+        for required in ["expected.sha256", "provenance.json"]:
+            if not (entry / required).exists():
+                gaps.append(f"corpus/{entry.name}: no {required}")
+        if not (entry / "provenance.json").exists():
+            continue
+        record = json.loads((entry / "provenance.json").read_text(encoding="utf-8"))
+        if not (ROOT / record.get("native", "")).is_file():
+            gaps.append(f"corpus/{entry.name}: provenance names no existing native construction")
+        recorded = {item["path"]: item for item in record.get("files", [])}
+        for path in sorted((entry / "resources").glob("*")) if (entry / "resources").is_dir() else []:
+            item = recorded.get(f"resources/{path.name}")
+            if item is None:
+                gaps.append(f"corpus/{entry.name}: resources/{path.name} has no provenance record")
+            elif item["sha256"] != hashlib.sha256(path.read_bytes()).hexdigest():
+                gaps.append(f"corpus/{entry.name}: resources/{path.name} differs from its provenance record")
+        for item in recorded.values():
+            if "licence_file" in item and not (entry / item["licence_file"]).is_file():
+                gaps.append(f"corpus/{entry.name}: licence file {item['licence_file']} is missing")
+    return gaps
+
+
 def check(list_all: bool = False) -> None:
     schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
     walker = Walker(schema)
@@ -219,7 +251,7 @@ def check(list_all: bool = False) -> None:
     if list_all:
         for item, source in sorted(items.items()):
             print(f"{item}: {source or 'NOT COVERED'}")
-    missing = sorted(item for item, source in items.items() if source is None) + limit_gaps()
+    missing = sorted(item for item, source in items.items() if source is None) + limit_gaps() + corpus_gaps()
     if missing:
         raise Failure(f"{len(missing)} of {len(items)} wire items appear in no corpus document or case:\n  " + "\n  ".join(missing))
     log(f"coverage: all {len(items)} union tags, enum values and optional fields of {len(walker.reachable)} request types, and every error kind, appear in the corpus; every limit has an exhausting case and an override")

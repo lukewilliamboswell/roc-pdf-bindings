@@ -1,0 +1,51 @@
+{
+  "source": "the corpus's own document for the wire types no roc-pdf example uses",
+  "native": "native/CoverageBlocks.roc",
+  "files": [
+    {
+      "path": "resources/PublicSans-Regular.ttf",
+      "from": "examples/brand-brief/fonts/PublicSans-Regular.ttf",
+      "bytes": 84836,
+      "sha256": "b577e9bc9887284e90aae5ad0699689ce36b5cd96207efbec68f77f8aed88379",
+      "licence": "OFL-1.1",
+      "licence_file": "PublicSans-OFL.txt"
+    },
+    {
+      "path": "resources/PublicSans-Bold.ttf",
+      "from": "examples/brand-brief/fonts/PublicSans-Bold.ttf",
+      "bytes": 84744,
+      "sha256": "bddd96a0bcd49b292524b4beff57d770ce97482fb3f84b788959422e06b863a6",
+      "licence": "OFL-1.1",
+      "licence_file": "PublicSans-OFL.txt"
+    },
+    {
+      "path": "resources/PublicSans-Italic.ttf",
+      "from": "examples/brand-brief/fonts/PublicSans-Italic.ttf",
+      "bytes": 86788,
+      "sha256": "d77f79eca3f513e0b883ddbd293a3d2bb8fd35453ff74aff4afc6a6a1c6ce8f1",
+      "licence": "OFL-1.1",
+      "licence_file": "PublicSans-OFL.txt"
+    },
+    {
+      "path": "resources/notes.txt",
+      "generated": "written for this entry",
+      "bytes": 37,
+      "sha256": "9d5d76008f16f763667f822d2b8d3ac4211cb972a8f303e83c55f61327ecc07c",
+      "licence": "UPL-1.0"
+    },
+    {
+      "path": "resources/source.csv",
+      "generated": "written for this entry",
+      "bytes": 36,
+      "sha256": "9117d85747f3e2dfc20919c275de076bbf0640a2492d32e388db039c9c5aaf28",
+      "licence": "UPL-1.0"
+    },
+    {
+      "path": "resources/summary.html",
+      "generated": "written for this entry",
+      "bytes": 71,
+      "sha256": "7cf5259d83e50ca94ee74f084216c76beecba590dfb5640c255d5a6efdac4cda",
+      "licence": "UPL-1.0"
+    }
+  ]
+}

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Fuzz the built module through its raw ABI, from Python with wasmtime.
 
-    python fuzz/fuzz.py --module dist/roc_pdf.wasm --ci                  # the short CI run
+    python fuzz/fuzz.py --module dist/roc_pdf.wasm --ci                    # the short CI run
     python fuzz/fuzz.py --module dist/roc_pdf.wasm --seconds 3600 --seed 7  # a long local run
-    python fuzz/fuzz.py --module dist/roc_pdf.wasm --reproduce fuzz/findings/<file>.json
+    python fuzz/fuzz.py --module dist/roc_pdf.wasm --reproduce build/fuzz/<file>.json
+    python fuzz/fuzz.py --module dist/roc_pdf.wasm --minimize build/fuzz/<file>.json
 
 Two targets, each seeded from the corpus (corpus/*/request.json, the
 acceptance cases and the rejection cases):
@@ -24,18 +25,21 @@ validates against `#/$defs/Response`, or a memory-cap trap, and after every
 is a diagnostics response. Anything else is a finding: another trap kind, a
 response that is not schema-valid JSON, a result that is neither, a leak, a
 render that runs past `--timeout`, or an `internal` response whose feature
-is not in fuzz/known.json (each entry there names the issue that tracks it).
+fuzz/known.json does not list. Before the targets, every corpus entry is
+rendered and checked against its hash with nothing live after the reset,
+and every reproducer fuzz/known.json names must still end as it records.
 
 Each finding is written to `--findings` (default build/fuzz/) as a
 reproducer: the target, seed and iteration, what went wrong, and the input
 itself (`request_base64`, the resources, the limits). `--reproduce FILE`
-renders a reproducer again and prints its outcome. One instance is reused
-for every input and reset after each; it is replaced after a trap, as a
-wrapper must, and when its memory passes 128 MiB.
+renders a reproducer again and prints its outcome; `--minimize FILE` shrinks
+it to FILE.min.json with the same problem. One instance is reused for every
+input and reset after each; it is replaced after a trap, as a wrapper must,
+and when its memory passes 128 MiB.
 
-Inputs are a deterministic function of `--seed` and the iteration number,
-so a run with `--iterations` is repeatable; `--seconds` runs until a time
-budget instead. Exits 1 if there is any finding.
+Inputs are a deterministic function of the seed and the iteration number,
+so `--ci` and any run with `--iterations` are repeatable; `--seconds` runs
+until a time budget instead. Exits 1 if there is any finding.
 """
 
 from __future__ import annotations
@@ -64,7 +68,8 @@ TRAPS = ["none", "memory_cap", "out_of_memory", "roc_crashed", "protocol", "host
 LIMITS = ["max_json_bytes", "max_json_depth", "max_json_items", "max_resource_count", "max_resource_bytes", "max_memory_bytes"]
 # An instance whose memory has grown past this is replaced (docs/contributing.md, "Lifecycle").
 REPLACE_ABOVE = 128 * 1024 * 1024
-# The CI run: fixed seed and iteration counts, about a minute on a laptop.
+# The CI run (--ci): a fixed seed and iteration counts, about a minute on a
+# laptop.
 CI_SEED = 20261128
 CI_ITERATIONS = {"bytes": 30000, "render": 6000}
 # roc-pdf 0.5.0 crashes on lengths near the I64 range (fuzz/known.json,
@@ -76,10 +81,6 @@ CI_LENGTH_BOUND = 1_000_000
 # ---------------------------------------------------------------------------
 # The module
 # ---------------------------------------------------------------------------
-
-
-class Timeout(Exception):
-    pass
 
 
 class Module:
@@ -130,6 +131,9 @@ class Module:
             self.call("rp_reset")
             outcome = {"status": status, "result": bytes(result), "live": self.call("rp_heap_stat", 0)}
         except wasmtime.Trap as trap:
+            # An interrupted store traps again on its next call until its
+            # deadline moves.
+            self.store.set_epoch_deadline(1 << 62)
             kind = self.call("rp_last_trap")
             name = TRAPS[kind] if kind < len(TRAPS) else str(kind)
             if trap.trap_code == wasmtime.TrapCode.INTERRUPT:

@@ -1,0 +1,14 @@
+{
+  "source": "the corpus's own document for footnotes and the options coverage-blocks cannot also hold",
+  "native": "native/CoverageFlow.roc",
+  "files": [
+    {
+      "path": "resources/ReceivingHan-Regular.ttf",
+      "from": "examples/ordered-han/fonts/ReceivingHan-Regular.ttf",
+      "bytes": 3068,
+      "sha256": "a0e15c40f4424b1e900719c7a5b686e0572f57a4bcd86f11d433e1f563a2cbad",
+      "licence": "OFL-1.1",
+      "licence_file": "OFL.txt"
+    }
+  ]
+}

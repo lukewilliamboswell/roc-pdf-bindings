@@ -18,7 +18,7 @@
     },
     "pipeline.furniture.shape.analysis_mismatch": {
       "reproducer": "fuzz/known/zero-reserved-width-furniture.json",
-      "note": "roc-pdf: a reserved_width of 0 in furniture is an internal error"
+      "note": "roc-pdf: a combining sequence (e + U+0301) in a zero-width furniture reserved_width is an internal error, where a precomposed letter gets layout.template_region_overflow"
     },
     "pipeline.lines.invalid_geometry": {
       "reproducer": "fuzz/known/zero-bullet-indent.json",
@@ -43,10 +43,23 @@
     "pipeline.semantics.source.empty_source": {
       "reproducer": "fuzz/known/empty-link.json",
       "note": "roc-pdf: Pdf.link with empty text is an internal error"
+    },
+    "pipeline.output.images.arithmetic_overflow": {
+      "reproducer": "fuzz/known/huge-row-stride.json",
+      "note": "roc-pdf: a packed image row_stride near the U64 range overflows image output as an internal error"
+    },
+    "pipeline.pages.invalid_block": {
+      "reproducer": "fuzz/known/negative-paragraph-spacing.json",
+      "note": "roc-pdf: a large negative Theme.paragraph_spacing is an internal error"
+    },
+    "pipeline.pages.page_layout.invalid_constraints": {
+      "reproducer": "fuzz/known/negative-page-margin.json",
+      "note": "roc-pdf: a large negative page margin is an internal error"
     }
   },
   "traps": {
     "fuzz/known/template-gap-overflow-crash.json": "roc-pdf: a continuation template gap near the I64 range with a header and footer overflows and crashes (trap kind 3) instead of reporting a diagnostic",
-    "fuzz/known/underline-thickness-overflow-crash.json": "roc-pdf: a link underline thickness near the I64 range crashes (trap kind 3), even with no link in the document, instead of reporting a diagnostic"
+    "fuzz/known/underline-thickness-overflow-crash.json": "roc-pdf: a link underline thickness near the I64 range crashes (trap kind 3), even with no link in the document, instead of reporting a diagnostic",
+    "fuzz/known/backdrop-height-overflow-crash.json": "roc-pdf: a template backdrop rectangle of height I64 minimum crashes (trap kind 3) instead of reporting a diagnostic"
   }
 }

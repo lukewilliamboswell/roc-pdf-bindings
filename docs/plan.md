@@ -89,7 +89,6 @@ are described in [contributing.md](contributing.md). Still to come:
 ```text
   npm/                         package.json, src/, src/generated/ (GENERATED), test/ (WP7)
   python/                      pyproject.toml, src/roc_pdf/, _generated.py (GENERATED), tests/ (WP8)
-  fuzz/                        decoder fuzz targets (WP6)
 ```
 
 Rules still to implement:
@@ -162,14 +161,7 @@ The module is done (WP5). Its ABI (version 4), call protocol, trap kinds,
 memory accounting and the lifecycle rules wrappers follow are in
 [contributing.md](contributing.md#module-abi); the memory, stack and 4 GiB
 limits are in [limits.md](limits.md). A response whose `error` is
-`internal` is what WP7 and WP8 report as their internal error. Open for
-later packages:
-
-- **Depth at the ceiling.** The raw ABI tests already decode sections
-  nested to `max_json_depth` 256 on both runtimes' default stacks, ending in
-  roc-pdf's container depth budget. WP6 adds a corpus document nested as
-  deeply as the facade's budgets allow to render, and checks it renders
-  from both runtimes on their default stacks.
+`internal` is what WP7 and WP8 report as their internal error.
 
 **Build facts.** `--opt=speed` renders about eight times faster than `--opt=size` at the same module size. The module is about 22.5 MB and builds in about two and a half minutes.
 
@@ -254,18 +246,11 @@ Packaging requirements:
 
 ## Testing and evidence
 
-The central check is byte equality: for every corpus document, the module's output must equal what native roc-pdf produces for the same document and options.
+The corpus, the native hash generator, the rejection, acceptance and limit cases, mapping coverage, fuzzing and memory hygiene across the corpus are in [contributing.md](contributing.md#testing). Still to come:
 
-- **Corpus.** Each entry under `corpus/` holds `request.json`, a `resources/` directory, and `expected.sha256`. Start with five roc-pdf examples that together cover tables, images, fonts, associated files and a non-Latin script, then grow toward the full example gallery.
-- **Where expected hashes come from.** `native/main.roc` builds each document through the facade directly, and `scripts/test.py --suite native --update-hashes` writes the hash. For roc-pdf examples, import the example's own Roc module (such as `examples/invoice-with-data/Invoice.roc`) rather than retyping it. The JSON is therefore checked against an independent construction of the document, not against itself.
-- **Cross-runtime equality.** Node, a headless browser, Deno, Bun, and Python on three operating systems each render the corpus and compare against the same hash files.
-- **Rejection tests.** One case per `wire.*` code: unknown field, duplicate key, wrong type, missing required field, unknown tag, number out of range, unsupported schema, missing resource, unreferenced resource. Each asserts the code and the JSON Pointer path.
-- **Limits.** For each limit in the JSON format section, one test exhausts the default and one succeeds with an override.
-- **Fuzzing.** A fuzz target feeds arbitrary bytes to the JSON parser and decoder, and a second feeds structurally valid requests to the full render. The invariant is that every input ends in a PDF, a diagnostics response or a limit, never a crash. Seed it from the corpus.
-- **Mapping coverage.** A test asserts that every tag of every wire union appears in at least one corpus document or rejection test.
+- **Cross-runtime equality.** Node, a headless browser, Deno, Bun, and Python on three operating systems each render the corpus and compare against the same hash files (WP7, WP8; the raw harnesses already do so from Node and Python).
 - **Generation drift.** CI regenerates the four files and fails on any diff.
 - **Scaling.** Render a small and a large generated document of the same shape and record render time and peak live bytes. The purpose is to catch super-linear decoding or mapping, not to meet a number; parser scaling is roc-parser's own evidence (contributing.md).
-- **Memory hygiene.** After `rp_reset` the host reports zero live allocations (`rp_heap_stat`) for every corpus document; the raw ABI test checks it for the skeleton, and WP6 extends it to the corpus.
 
 Independent validators such as veraPDF stay optional local tools, as they are in roc-pdf. Byte equality with the package means its conformance evidence carries over without repeating it here.
 
@@ -288,22 +273,15 @@ Three version numbers exist, and each wrapper release bundles one exact module, 
 
 ## Work packages
 
-Ten packages. WP0 (walking skeleton), WP1 (repository and build), WP2 (wire types and mapping), WP3 (JSON parser, diagnostics and shim limits), WP4 (glue spec, schema and decoder) and WP5 (host) are done; their results are described in [contributing.md](contributing.md), [wire-format.md](wire-format.md) and [limits.md](limits.md).
+Ten packages. WP0 (walking skeleton), WP1 (repository and build), WP2 (wire types and mapping), WP3 (JSON parser, diagnostics and shim limits), WP4 (glue spec, schema and decoder), WP5 (host) and WP6 (corpus and fuzzing) are done; their results are described in [contributing.md](contributing.md), [wire-format.md](wire-format.md) and [limits.md](limits.md).
 
 | WP | Outcome | Depends on | Can run beside |
 | --- | --- | --- | --- |
-| 6 | Corpus, native hash generator, fuzz targets |  | 7, 8 |
-| 7 | TypeScript emitter and npm package |  | 6, 8 |
-| 8 | Python emitter and Python package |  | 6, 7 |
-| 9 | User guide and release-ready package artifacts | 6, 7, 8 |  |
+| 7 | TypeScript emitter and npm package |  | 8 |
+| 8 | Python emitter and Python package |  | 7 |
+| 9 | User guide and release-ready package artifacts | 7, 8 |  |
 
 Every agent reads this document, roc-pdf's `AGENTS.md` and `docs/architecture.adoc`, and the Roc compiler's `src/glue/README.md` before starting. Roc code follows the same rules as roc-pdf: current syntax, uniquely owned accumulators, finite limits with overrides, no silent fallback.
-
-### WP6: corpus and fuzzing
-
-- Extend `native/main.roc` and `corpus/` to the first five roc-pdf examples, then grow `corpus/rejections.json` and add the limit cases shared by both wrappers.
-- Add the two fuzz targets and a short CI fuzz run.
-- Done when the corpus passes against the raw harness and the mapping-coverage test passes.
 
 ### WP7: npm package
 
@@ -362,9 +340,10 @@ Everything an implementing agent needs that is not in the sections above.
 
 ### State of this repository
 
-WP0 to WP5 are done. `corpus/skeleton` renders from Node and Python
+WP0 to WP6 are done. Every corpus entry renders from Node and Python
 through the glue-generated decoder, byte-identical to the native facade
-build, and validates against the generated JSON Schema.
+build, and validates against the generated JSON Schema. WP7 and WP8 reuse
+`corpus/` as [contributing.md](contributing.md#the-corpus) describes it.
 Toolchain, commands and CI are in [contributing.md](contributing.md). The
 toolchain table below describes the evidence runs only; `pins.json` is the
 pin.
@@ -413,5 +392,5 @@ The Roc compiler checkout used was at commit `3ff191391f` (2026-11-19).
 
 ### Order of work
 
-WP6, WP7 and WP8 can run now, in parallel. Publishing to npm and PyPI is not part of this
+WP7 and WP8 can run now, in parallel. Publishing to npm and PyPI is not part of this
 work and needs the owner's approval.

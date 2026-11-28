@@ -1,0 +1,4 @@
+{
+  "source": "the corpus's own document: 126 nested sections, JSON depth 256",
+  "native": "native/DeepNesting.roc"
+}

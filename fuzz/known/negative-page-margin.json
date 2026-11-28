@@ -1,0 +1,10 @@
+{
+  "name": "negative-page-margin",
+  "target": "render",
+  "seed": 4,
+  "iteration": 5810,
+  "outcome": "internal pipeline.pages.page_layout.invalid_constraints",
+  "request_base64": "eyJzY2hlbWEiOiAxLCAib3B0aW9ucyI6IHsidGhlbWUiOiB7InBhZ2VfbWFyZ2luIjogeyJib3R0b20iOiB7InBvaW50cyI6IC02NzU1NTV9fX19LCAiZG9jdW1lbnQiOiB7Imxhbmd1YWdlIjogImVuIiwgInRpdGxlIjogIlQiLCAiY29udGVudHMiOiBbeyJ0eXBlIjogInBhcmFncmFwaCIsICJ0ZXh0IjogIlAifV19fQ==",
+  "resources": {},
+  "limits": {}
+}

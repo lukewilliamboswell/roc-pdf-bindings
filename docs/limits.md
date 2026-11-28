@@ -113,7 +113,9 @@ wasmtime 51:
 Both deep documents decode and end in roc-pdf's own depth budget
 (`semantics.inline_depth`, `semantics.container_depth`) on the engines'
 default stacks: wasmtime's `max_wasm_stack` of 512 KiB and Node's of about
-1 MB. 256, the ceiling, keeps the deepest request at about half of
+1 MB. With `budgets.max_container_depth` and `max_semantic_depth` raised to
+allow them, the 126 nested sections render, and `corpus/deep-nesting` checks
+that they do from both runtimes on those default stacks. 256, the ceiling, keeps the deepest request at about half of
 wasmtime's default stack. An exhausted engine stack still ends in a trap,
 never a wrong result, but the host cannot tell it apart from other
 unexpected traps (`rp_last_trap` returns 6), so the wrappers report it as an

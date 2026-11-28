@@ -1,0 +1,41 @@
+{
+  "source": "the corpus's own document: no roc-pdf 0.5.0 example has a raster with an alpha plane",
+  "native": "native/Images.roc",
+  "files": [
+    {
+      "path": "resources/drying-yard.jpg",
+      "from": "examples/business-report/drying-yard.jpg",
+      "bytes": 56763,
+      "sha256": "186d81389302d7482b772325073cd381138b229a56dc7d136bbe2c409b11c043",
+      "licence": "UPL-1.0"
+    },
+    {
+      "path": "resources/heat-map.rgb",
+      "generated": "8 x 4 RGB pixels from the bin counts and colors of roc-pdf's examples/business-report heat map",
+      "bytes": 96,
+      "sha256": "cd3791da24efb12cc128a48e60cbb71db739f34aca9c960ca5d17cd138e764f8",
+      "licence": "UPL-1.0"
+    },
+    {
+      "path": "resources/heat-map.alpha",
+      "generated": "8 x 4 alpha: 255 where the count is 8 or more, else 128",
+      "bytes": 32,
+      "sha256": "1a585d8b37f511130eb01ca7e1a2855d97bc38b8b77ee0a528d529d6493887e3",
+      "licence": "UPL-1.0"
+    },
+    {
+      "path": "resources/ramp.gray",
+      "generated": "4 x 4 gray ramp: (x + y) * 36",
+      "bytes": 16,
+      "sha256": "22586e47d67c4167e2462c1a00020cdf54d9f22e645fba4a0ad34e64a9cc0269",
+      "licence": "UPL-1.0"
+    },
+    {
+      "path": "resources/ramp.alpha",
+      "generated": "4 x 4 alpha: 255 - 40 * max(|2x - 3|, |2y - 3|)",
+      "bytes": 16,
+      "sha256": "89a349f47bb245b79fca6aef43b9095bdff9d8b342c3ee4b3e5fab3784cfec32",
+      "licence": "UPL-1.0"
+    }
+  ]
+}

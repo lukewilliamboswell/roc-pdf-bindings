@@ -4,14 +4,16 @@
     "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"language\":\"fr\",\"title\":\"t\",\"contents\":[]}}",
     "error": "invalid_request",
     "feature": "wire.duplicate_key",
-    "path": "/document/language"
+    "path": "/document/language",
+    "offset": 53
   },
   {
     "name": "lone surrogate",
     "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"\\ud800\",\"contents\":[]}}",
     "error": "invalid_request",
     "feature": "wire.invalid_json",
-    "path": "/document/title"
+    "path": "/document/title",
+    "offset": 62
   },
   {
     "name": "unexpected end",
@@ -19,6 +21,109 @@
     "error": "invalid_request",
     "feature": "wire.invalid_json",
     "path": ""
+  },
+  {
+    "name": "a comment",
+    "request": "{\"schema\":1,\"options\":{/* none */},\"document\":{\"language\":\"en\",\"title\":\"t\",\"contents\":[]}}",
+    "error": "invalid_request",
+    "feature": "wire.invalid_json",
+    "path": "/options",
+    "offset": 23
+  },
+  {
+    "name": "a trailing comma",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"t\",\"contents\":[{\"type\":\"title\",\"text\":\"t\"},]}}",
+    "error": "invalid_request",
+    "feature": "wire.invalid_json",
+    "path": "/document/contents/0",
+    "offset": 104
+  },
+  {
+    "name": "a byte order mark",
+    "request_base64": "77u/eyJzY2hlbWEiOjEsIm9wdGlvbnMiOnt9LCJkb2N1bWVudCI6eyJsYW5ndWFnZSI6ImVuIiwidGl0bGUiOiJ0IiwiY29udGVudHMiOltdfX0=",
+    "error": "invalid_request",
+    "feature": "wire.invalid_json",
+    "path": "",
+    "offset": 0
+  },
+  {
+    "name": "a single-quoted string",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":'t',\"contents\":[]}}",
+    "error": "invalid_request",
+    "feature": "wire.invalid_json",
+    "path": "/document/title",
+    "offset": 61
+  },
+  {
+    "name": "a number with a leading zero",
+    "request": "{\"schema\":01,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"t\",\"contents\":[]}}",
+    "error": "invalid_request",
+    "feature": "wire.invalid_json",
+    "path": "/schema",
+    "offset": 10
+  },
+  {
+    "name": "NaN",
+    "request": "{\"schema\":NaN,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"t\",\"contents\":[]}}",
+    "error": "invalid_request",
+    "feature": "wire.invalid_json",
+    "path": "/schema",
+    "offset": 10
+  },
+  {
+    "name": "two top-level values",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"t\",\"contents\":[]}} {}",
+    "error": "invalid_request",
+    "feature": "wire.invalid_json",
+    "path": "",
+    "offset": 81
+  },
+  {
+    "name": "a duplicate key written with an escape",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"\\u006canguage\":\"fr\",\"title\":\"t\",\"contents\":[]}}",
+    "error": "invalid_request",
+    "feature": "wire.duplicate_key",
+    "path": "/document/language",
+    "offset": 53
+  },
+  {
+    "name": "invalid UTF-8",
+    "request_base64": "eyJzY2hlbWEiOjEsIm9wdGlvbnMiOnt9LCJkb2N1bWVudCI6eyJsYW5ndWFnZSI6ImVuIiwidGl0bGUiOiJ0/yIsImNvbnRlbnRzIjpbXX19",
+    "error": "invalid_request",
+    "feature": "wire.invalid_json",
+    "offset": 63
+  },
+  {
+    "name": "nesting past the default max_json_depth",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]],\"contents\":[]}}",
+    "error": "limit_exceeded",
+    "feature": "wire.max_json_depth",
+    "path": "/document/title/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0",
+    "offset": 187
+  },
+  {
+    "name": "nesting past the max_json_depth ceiling",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]],\"contents\":[]}}",
+    "error": "limit_exceeded",
+    "feature": "wire.max_json_depth",
+    "path": "/document/title/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0/0",
+    "offset": 187
+  },
+  {
+    "name": "an empty body",
+    "request": "",
+    "error": "invalid_request",
+    "feature": "wire.invalid_json",
+    "path": "",
+    "offset": 0
+  },
+  {
+    "name": "whitespace only",
+    "request": " \n\t",
+    "error": "invalid_request",
+    "feature": "wire.invalid_json",
+    "path": "",
+    "offset": 3
   },
   {
     "name": "unsupported schema",

@@ -41,7 +41,6 @@ python3 -m venv .venv && .venv/bin/pip install "wasmtime>=51,<52" "jsonschema>=4
 | `node scripts/raw_render.mjs <wasm> <request.json> <out> [--limit name=value ...] [name=path \| name=zeros:N ...]` | Renders one request from Node with no wrapper. Exit 0: PDF, 3: diagnostics, 4: memory-cap trap, 5: any other trap (by `rp_last_trap`). |
 | `.venv/bin/python scripts/raw_render.py <wasm> <request.json> <out> [...]` | The same from Python with wasmtime. |
 | `node scripts/raw_abi.mjs --module <wasm> --skeleton corpus/skeleton [--renders N] [--probe <wasm>]` | The raw ABI test from Node ([Module ABI](#tests)); `.venv/bin/python scripts/raw_abi.py` takes the same arguments. |
-| `node scripts/json_conformance.mjs <wasm> third_party/JSONTestSuite/test_parsing corpus/json_conformance.json` | Runs JSONTestSuite through the module's parser (part of the `node` suite). |
 
 Run the python and schema suites with an interpreter that has `wasmtime` and
 `jsonschema`: `.venv/bin/python scripts/test.py --suite python --suite schema`.
@@ -88,10 +87,9 @@ warning.
 | `glue/BindingsGlue.roc` | The bindings glue spec | hand-written |
 | `native/` | Native reference renderer on basic-cli; builds each corpus document through the facade | hand-written |
 | `corpus/<name>/` | `request.json`, optional `resources/`, `expected.sha256` | hand-written; hashes from `test.py --update-hashes` |
-| `corpus/rejections.json` | Rejection cases: request, expected `error`, `feature`, `path` | hand-written |
+| `corpus/rejections.json` | Rejection cases: `request` (or `request_base64` for bytes that are not UTF-8), expected `error`, `feature`, `path` (absent: no path) and optionally `offset` | hand-written |
+| `corpus/acceptances.json` | Requests written differently from `corpus/skeleton/request.json` (escapes, an exact U64) that must render its PDF exactly | hand-written |
 | `corpus/limits.json` | Limit cases: a generated request, resources and limits, and the expected outcome | hand-written |
-| `corpus/json_conformance.json` | The recorded decisions for JSONTestSuite's implementation-defined cases | hand-written |
-| `third_party/JSONTestSuite/` | nst/JSONTestSuite's `test_parsing` cases and licence, vendored at the commit in `pins.json` | vendored |
 | `scripts/` | build, regenerate, test, toolchain helpers, raw harnesses (`raw_render.*` render one request, `raw_abi.*` test the ABI) | hand-written |
 
 Never edit a generated file. Change `Wire.roc` or the glue spec and run
@@ -191,15 +189,20 @@ roc-parser's responsibility, with its own tests and fuzz targets for
 quadratic behaviour; see its
 [performance notes](https://github.com/lukewilliamboswell/roc-parser/blob/6.0.0/docs/json.adoc#json-performance)
 and [benchmarks](https://github.com/lukewilliamboswell/roc-parser/blob/6.0.0/docs/benchmarks.adoc).
-Pinning a new roc-parser release is a normal pin update; the JSONTestSuite
-run below shows whether it changed what is accepted.
-
-JSONTestSuite's `test_parsing` cases run through the built module: every
-`y_` file is accepted except the two with repeated names, which are
-`wire.duplicate_key`; every `n_` file is rejected; and every `i_` file
-matches its decision in `corpus/json_conformance.json`. Numbers too large
-for a float are accepted. Invalid UTF-8, UTF-16, lone surrogates, a byte
-order mark and nesting beyond `max_json_depth` are rejected.
+JSON conformance is roc-parser's responsibility too: its tests run
+nst/JSONTestSuite's parsing cases with the decision for every
+implementation-defined case recorded in its
+[`scripts/json/suite.json`](https://github.com/lukewilliamboswell/roc-parser/blob/6.0.0/scripts/json/suite.json).
+This repository tests what is its own code: the options it passes and the
+diagnostics it builds. `corpus/rejections.json` has one case per strict-mode
+choice (a comment, a trailing comma, a byte order mark, single quotes, a
+leading zero, `NaN`, two top-level values), a duplicate key plain and
+escaped, a lone surrogate, invalid UTF-8, nesting past the default depth and
+past the ceiling, an empty body and whitespace only, each with its feature,
+offset and path; `corpus/limits.json` covers the item and byte limits; and
+`corpus/acceptances.json` checks that escapes decode and that number text
+reaches the decoder exactly. Pinning a new roc-parser release is a normal
+pin update that these cases check.
 
 ### Diagnostics
 
@@ -542,9 +545,9 @@ intact. The host suite runs both harnesses on the checked build and the
 probe.
 
 Measured on an Apple Silicon laptop, Node 23.9 and wasmtime 51, for the
-skeleton: linear memory 19,070,976 bytes after the first render and after the
-1,000th, peak live heap 471,170 bytes, 0 live allocations after every
-`rp_reset`, and about 2.2 ms per render in both runtimes. The checked build
+skeleton: linear memory 19,136,512 bytes after the first render and after the
+1,000th, peak live heap 471,456 bytes, 0 live allocations after every
+`rp_reset`, and about 2 ms per render in both runtimes. The checked build
 gives the same figures.
 
 ## Testing

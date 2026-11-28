@@ -11,13 +11,12 @@ Suites:
           Roc entry point, and `regenerate.py --check`.
 - native: build native/main.roc, render every corpus document directly
           through the `Pdf` facade, and compare with corpus/*/expected.sha256.
-- node:   render the corpus, the rejection cases and the limit cases
-          (corpus/limits.json) through the raw module ABI from Node
-          (scripts/raw_render.mjs), and run JSONTestSuite through the module's
-          JSON parser (scripts/json_conformance.mjs), then the raw ABI test
-          (scripts/raw_abi.mjs): protocol violations, trap kinds, and
-          1,000 renders of one instance.
-- python: the same corpus, rejection and limit cases from Python with
+- node:   render the corpus, the acceptance cases (corpus/acceptances.json),
+          the rejection cases and the limit cases (corpus/limits.json)
+          through the raw module ABI from Node (scripts/raw_render.mjs),
+          then the raw ABI test (scripts/raw_abi.mjs): protocol violations,
+          trap kinds, and 1,000 renders of one instance.
+- python: the same corpus, acceptance, rejection and limit cases from Python with
           wasmtime (scripts/raw_render.py), using this interpreter, validating
           every diagnostics response against the generated JSON Schema, then
           the raw ABI test (scripts/raw_abi.py).
@@ -54,8 +53,6 @@ SUITES = ["roc", "native", "node", "python", "schema", "host"]
 # Renders of one instance in the raw ABI reuse test.
 ABI_RENDERS = 1000
 CORPUS = ROOT / "corpus"
-# nst/JSONTestSuite's parsing cases, vendored at the commit in pins.json.
-JSON_TEST_SUITE = ROOT / "third_party" / "JSONTestSuite" / "test_parsing"
 SCHEMA = ROOT / "schema" / "roc-pdf.schema.json"
 
 # What the JSON Schema says about a rejection case, by the decoder's
@@ -83,6 +80,8 @@ SCHEMA_VERDICTS = {
     # The module accepts one schema version; the schema types `schema` as U32.
     "wire.unsupported_schema": "unchecked",
     "wire.invalid_json": "unchecked",
+    # The schema does not bound nesting; the parser stops before the decoder.
+    "wire.max_json_depth": "unchecked",
     # Python's json module keeps the last duplicate silently.
     "wire.duplicate_key": "unchecked",
 }
@@ -90,6 +89,18 @@ SCHEMA_VERDICTS = {
 # `roc test` on an app also runs the expects of every module it imports.
 ROC_TESTS = ["glue/BindingsGlue.roc", "shim/app/main.roc"]
 ROC_CHECKS = ["shim/app/main.roc", "shim/probe/main.roc", "native/main.roc", "shim/platform/main.roc", "shim/platform/schema-root.roc"]
+
+
+def rejection_cases() -> list[dict]:
+    return json.loads((CORPUS / "rejections.json").read_text(encoding="utf-8"))
+
+
+def request_bytes(case: dict) -> bytes:
+    """A case's request: `request` as UTF-8 text, or `request_base64` for
+    bytes that are not UTF-8 text."""
+    if "request_base64" in case:
+        return base64.b64decode(case["request_base64"])
+    return case["request"].encode("utf-8")
 
 
 def corpus_entries() -> list[Path]:
@@ -257,7 +268,13 @@ def suite_schema() -> None:
             objects += 1
         log(f"schema {entry.name}: valid; an unknown key is rejected in each of its {objects} objects")
 
-    for case in json.loads((CORPUS / "rejections.json").read_text(encoding="utf-8")):
+    for case in json.loads((CORPUS / "acceptances.json").read_text(encoding="utf-8")):
+        errors = schema_errors(requests, json.loads(case["request"]))
+        if errors:
+            raise Failure(f"schema rejects acceptance '{case['name']}': {errors[0]}")
+        log(f"schema acceptance '{case['name']}': valid")
+
+    for case in rejection_cases():
         feature = case["feature"]
         if "schema" in case:
             verdict = case["schema"]
@@ -270,7 +287,7 @@ def suite_schema() -> None:
         if verdict == "unchecked":
             log(f"schema rejection '{case['name']}': {feature} is not checked by the schema")
             continue
-        errors = schema_errors(requests, json.loads(case["request"]))
+        errors = schema_errors(requests, json.loads(request_bytes(case)))
         if verdict == "rejects" and not errors:
             raise Failure(f"schema accepts rejection '{case['name']}' ({feature})")
         if verdict == "accepts" and errors:
@@ -295,9 +312,21 @@ def suite_runtime(name: str, command: list[str], module: Path, responses=None) -
                 raise Failure(f"{name} {entry.name}: sha256 {digest}, expected {expected_hash(entry)}")
             log(f"{name} {entry.name}: sha256 {digest} matches native")
 
-        for index, case in enumerate(json.loads((CORPUS / "rejections.json").read_text(encoding="utf-8"))):
-            request = out_dir / f"rejection-{index}.json"
+        # Acceptance cases are requests written differently from the
+        # skeleton's that must render exactly the skeleton's PDF.
+        for index, case in enumerate(json.loads((CORPUS / "acceptances.json").read_text(encoding="utf-8"))):
+            request = out_dir / f"acceptance-{index}.json"
             request.write_text(case["request"], encoding="utf-8")
+            output = out_dir / f"acceptance-{index}.pdf"
+            status = raw_render(command, module, request, output, {})
+            if status != PDF or sha256_file(output) != expected_hash(CORPUS / "skeleton"):
+                detail = output.read_text(encoding="utf-8") if status == DIAGNOSTICS else f"exit {status}"
+                raise Failure(f"{name} acceptance '{case['name']}': expected the skeleton PDF, got {detail}")
+            log(f"{name} acceptance '{case['name']}'")
+
+        for index, case in enumerate(rejection_cases()):
+            request = out_dir / f"rejection-{index}.json"
+            request.write_bytes(request_bytes(case))
             resources = {}
             for resource_name, encoded in case.get("resources", {}).items():
                 path = out_dir / f"rejection-{index}-{resource_name}"
@@ -312,8 +341,10 @@ def suite_runtime(name: str, command: list[str], module: Path, responses=None) -
                 if errors:
                     raise Failure(f"{name} rejection '{case['name']}': the response does not match the schema: {errors[0]}")
             first = response["diagnostics"][0]
-            actual = (response["error"], first.get("feature"), first.get("path"))
-            expected = (case["error"], case["feature"], case.get("path"))
+            # A case without "path" asserts there is none; "offset" is
+            # compared where the case gives one.
+            actual = (response["error"], first.get("feature"), first.get("path"), first.get("offset") if "offset" in case else None)
+            expected = (case["error"], case["feature"], case.get("path"), case.get("offset"))
             if actual != expected:
                 raise Failure(f"{name} rejection '{case['name']}': got {actual}, expected {expected}")
             log(f"{name} rejection '{case['name']}': {case['feature']}")
@@ -374,7 +405,6 @@ def main(argv: list[str]) -> int:
         elif suite == "node":
             node = tool("NODE", "node")
             suite_runtime("node", [node, "scripts/raw_render.mjs"], module)
-            run([node, "scripts/json_conformance.mjs", str(module), str(JSON_TEST_SUITE), str(CORPUS / "json_conformance.json")])
             suite_abi("node", [node, "scripts/raw_abi.mjs"], module, args.renders)
         elif suite == "python":
             check_package("wasmtime")

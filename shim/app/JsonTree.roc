@@ -48,8 +48,11 @@ JsonTree := [].{
 		is_eq : _
 	}
 
-	## `offset` is the byte offset into the input where the problem starts.
-	Error := { offset : U64, problem : Problem }.{
+	## `offset` is the byte offset into the input where the problem starts,
+	## and `path` the JSON Pointer (RFC 6901) of the innermost value being
+	## parsed there: the member itself for a duplicate key, and `""` for the
+	## whole input.
+	Error := { offset : U64, path : Str, problem : Problem }.{
 		is_eq : _
 	}
 
@@ -65,13 +68,13 @@ JsonTree := [].{
 	parse_measured : List(U8), Limits -> Try({ value : Value, work : U64 }, Error)
 	parse_measured = |bytes, limits| {
 		if bytes.len() > limits.max_bytes {
-			return Err({ offset: 0, problem: BytesLimit })
+			return fail(0, BytesLimit)
 		}
 		start = skip_ws(bytes, 0)
 		parsed = parse_value(bytes, start, { depth: 0, nodes: 0, work: start, limits })?
 		end = skip_ws(bytes, parsed.pos)
 		if end < bytes.len() {
-			Err({ offset: end, problem: TrailingContent })
+			fail(end, TrailingContent)
 		} else {
 			Ok({ value: parsed.value, work: parsed.work + (end - parsed.pos) })
 		}
@@ -107,7 +110,21 @@ skip_ws = |bytes, start| {
 }
 
 fail : U64, JsonTree.Problem -> Try(a, JsonTree.Error)
-fail = |offset, problem| Err({ offset, problem })
+fail = |offset, problem| Err({ offset, path: "", problem })
+
+## `error`, which arose inside the child `token` of the value being parsed.
+## Paths are built only on the way out of a failed parse.
+inside : JsonTree.Error, Str -> JsonTree.Error
+inside = |error, token| { ..error, path: "/${token}${error.path}" }
+
+## A member name as a JSON Pointer reference token: `~` as `~0`, `/` as `~1`.
+pointer_token : Str -> Str
+pointer_token = |key|
+	if key.contains("~") or key.contains("/") {
+		Str.join_with(Str.join_with(key.split_on("~"), "~0").split_on("/"), "~1")
+	} else {
+		key
+	}
 
 count_node : State, U64 -> Try(U64, JsonTree.Error)
 count_node = |state, pos| {
@@ -176,7 +193,8 @@ parse_array = |bytes, open, outer| {
 		return Ok({ value: Array($items), pos: $pos + 1, nodes: $nodes, work: $work + 1 })
 	}
 	while True {
-		parsed = parse_value(bytes, $pos, { ..inner, nodes: $nodes, work: $work })?
+		position = $items.len()
+		parsed = parse_value(bytes, $pos, { ..inner, nodes: $nodes, work: $work }).map_err(|error| inside(error, position.to_str()))?
 		$items = $items.append(parsed.value)
 		$nodes = parsed.nodes
 		$pos = skip_ws(bytes, parsed.pos)
@@ -273,7 +291,7 @@ parse_object = |bytes, open, outer| {
 		key = parse_string(bytes, $pos)?
 		count = $members.len()
 		if is_duplicate($keys, $members, key.value, count) {
-			return fail(key_start, DuplicateKey(key.value))
+			return Err({ offset: key_start, path: "/${pointer_token(key.value)}", problem: DuplicateKey(key.value) })
 		}
 		$keys = remember($keys, $members, key.value, count)
 		colon = skip_ws(bytes, key.pos)
@@ -285,7 +303,8 @@ parse_object = |bytes, open, outer| {
 		}
 		value_start = skip_ws(bytes, colon + 1)
 		work = $work + key.work + duplicate_work(count) + (value_start - key.pos)
-		parsed = parse_value(bytes, value_start, { ..inner, nodes: $nodes, work })?
+		name = key.value
+		parsed = parse_value(bytes, value_start, { ..inner, nodes: $nodes, work }).map_err(|error| inside(error, pointer_token(name)))?
 		$members = $members.append({ key: key.value, value: parsed.value })
 		$nodes = parsed.nodes
 		$pos = skip_ws(bytes, parsed.pos)
@@ -517,7 +536,7 @@ decode_escapes = |bytes, start, end| {
 	}
 	# Unreachable: the raw bytes were valid UTF-8, an escape is ASCII, and a
 	# decoded escape is a whole scalar value.
-	Str.from_utf8($buffer).map_err(|_| { offset: start, problem: InvalidUtf8 })
+	Str.from_utf8($buffer).map_err(|_| { offset: start, path: "", problem: InvalidUtf8 })
 }
 
 test_limits : JsonTree.Limits
@@ -542,26 +561,29 @@ expect parse_text("\"a\\u0000b\"") == Ok(String("a\u(0)b"))
 expect parse_text("{\"b\":1,\"a\":2}") == Ok(Object([{ key: "b", value: Number("1") }, { key: "a", value: Number("2") }]))
 
 # Errors carry the offset of the offending byte.
-expect parse_text("{\"a\":1,\"a\":2}") == Err({ offset: 7, problem: DuplicateKey("a") })
-expect parse_text("01") == Err({ offset: 1, problem: TrailingContent })
-expect parse_text("[1,]") == Err({ offset: 3, problem: UnexpectedByte })
-expect parse_text("\"a\nb\"") == Err({ offset: 2, problem: UnescapedControl })
-expect parse_text("[\"ab\\x\"]") == Err({ offset: 4, problem: InvalidEscape })
-expect parse_text("\"\\ud800\"") == Err({ offset: 1, problem: LoneSurrogate })
-expect parse_text("\"\\udc00\\ud800\"") == Err({ offset: 1, problem: LoneSurrogate })
-expect parse_text("\"x\\ud800\\u0041\"") == Err({ offset: 2, problem: LoneSurrogate })
-expect parse_text("\"\\u12\"") == Err({ offset: 5, problem: InvalidEscape })
-expect parse_text("[1.]") == Err({ offset: 3, problem: InvalidNumber })
-expect parse_text("[\"abc") == Err({ offset: 5, problem: UnexpectedEnd })
-expect parse_text("") == Err({ offset: 0, problem: UnexpectedEnd })
-expect parse_text("tru") == Err({ offset: 0, problem: UnexpectedByte })
+expect parse_text("{\"a\":1,\"a\":2}") == Err({ offset: 7, path: "/a", problem: DuplicateKey("a") })
+expect parse_text("01") == Err({ offset: 1, path: "", problem: TrailingContent })
+expect parse_text("[1,]") == Err({ offset: 3, path: "/1", problem: UnexpectedByte })
+expect parse_text("\"a\nb\"") == Err({ offset: 2, path: "", problem: UnescapedControl })
+expect parse_text("[\"ab\\x\"]") == Err({ offset: 4, path: "/0", problem: InvalidEscape })
+expect parse_text("\"\\ud800\"") == Err({ offset: 1, path: "", problem: LoneSurrogate })
+expect parse_text("\"\\udc00\\ud800\"") == Err({ offset: 1, path: "", problem: LoneSurrogate })
+expect parse_text("\"x\\ud800\\u0041\"") == Err({ offset: 2, path: "", problem: LoneSurrogate })
+expect parse_text("\"\\u12\"") == Err({ offset: 5, path: "", problem: InvalidEscape })
+expect parse_text("[1.]") == Err({ offset: 3, path: "/0", problem: InvalidNumber })
+expect parse_text("[\"abc") == Err({ offset: 5, path: "/0", problem: UnexpectedEnd })
+expect parse_text("") == Err({ offset: 0, path: "", problem: UnexpectedEnd })
+expect parse_text("{\"a\":[{\"b\":1,\"b\":2}]}") == Err({ offset: 13, path: "/a/0/b", problem: DuplicateKey("b") })
+expect parse_text("{\"x/y\":{\"~\":1,\"~\":1}}") == Err({ offset: 14, path: "/x~1y/~0", problem: DuplicateKey("~") })
+expect parse_text("{\"a\":{\"b\":tru}}") == Err({ offset: 10, path: "/a/b", problem: UnexpectedByte })
+expect parse_text("tru") == Err({ offset: 0, path: "", problem: UnexpectedByte })
 
 # Invalid UTF-8 is rejected at its byte, inside or outside a string, with or
 # without escapes; so is a byte order mark.
-expect JsonTree.parse([0x22, 0x61, 0xC3, 0x22], test_limits) == Err({ offset: 2, problem: InvalidUtf8 })
-expect JsonTree.parse([0x22, 0x5C, 0x6E, 0xFF, 0x22], test_limits) == Err({ offset: 3, problem: InvalidUtf8 })
-expect JsonTree.parse([0x22, 0xED, 0xA0, 0x80, 0x22], test_limits) == Err({ offset: 1, problem: InvalidUtf8 })
-expect JsonTree.parse([0xEF, 0xBB, 0xBF, 0x7B, 0x7D], test_limits) == Err({ offset: 0, problem: UnexpectedByte })
+expect JsonTree.parse([0x22, 0x61, 0xC3, 0x22], test_limits) == Err({ offset: 2, path: "", problem: InvalidUtf8 })
+expect JsonTree.parse([0x22, 0x5C, 0x6E, 0xFF, 0x22], test_limits) == Err({ offset: 3, path: "", problem: InvalidUtf8 })
+expect JsonTree.parse([0x22, 0xED, 0xA0, 0x80, 0x22], test_limits) == Err({ offset: 1, path: "", problem: InvalidUtf8 })
+expect JsonTree.parse([0xEF, 0xBB, 0xBF, 0x7B, 0x7D], test_limits) == Err({ offset: 0, path: "", problem: UnexpectedByte })
 
 # Duplicate keys are found on both sides of the switch to a hash set.
 expect problem_at("{\"a\":0,\"b\":0,\"c\":0,\"d\":0,\"e\":0,\"f\":0,\"g\":0,\"a\":0}") == Ok(43)
@@ -570,11 +592,11 @@ expect problem_at("{\"a\":0,\"b\":0,\"c\":0,\"d\":0,\"e\":0,\"f\":0,\"g\":0,\"h\
 expect parse_text("{\"a\":{\"a\":1},\"b\":[{\"a\":1},{\"a\":2}]}").is_ok()
 
 # Each limit rejects one past its bound and accepts its bound.
-expect JsonTree.parse("[[[]]]".to_utf8(), { ..test_limits, max_depth: 2 }) == Err({ offset: 2, problem: DepthLimit })
+expect JsonTree.parse("[[[]]]".to_utf8(), { ..test_limits, max_depth: 2 }) == Err({ offset: 2, path: "/0/0", problem: DepthLimit })
 expect JsonTree.parse("[[[]]]".to_utf8(), { ..test_limits, max_depth: 3 }).is_ok()
-expect JsonTree.parse("[1,2]".to_utf8(), { ..test_limits, max_nodes: 2 }) == Err({ offset: 3, problem: NodesLimit })
+expect JsonTree.parse("[1,2]".to_utf8(), { ..test_limits, max_nodes: 2 }) == Err({ offset: 3, path: "/1", problem: NodesLimit })
 expect JsonTree.parse("[1,2]".to_utf8(), { ..test_limits, max_nodes: 3 }).is_ok()
-expect JsonTree.parse("[]".to_utf8(), { ..test_limits, max_bytes: 1 }) == Err({ offset: 0, problem: BytesLimit })
+expect JsonTree.parse("[]".to_utf8(), { ..test_limits, max_bytes: 1 }) == Err({ offset: 0, path: "", problem: BytesLimit })
 expect JsonTree.parse("[]".to_utf8(), { ..test_limits, max_bytes: 2 }).is_ok()
 
 ## Scaling evidence: for each input shape, an input 16 times larger costs at

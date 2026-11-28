@@ -10,24 +10,26 @@ import JsonTree
 ## Package diagnostics keep roc-pdf's authored paths in `details` and gain a
 ## JSON Pointer `path` translated from the first of them (see `pointer`).
 Diagnostics := [].{
-	## A request the JSON parser rejected. A limit is `limit_exceeded` with
-	## the limit's name as its feature; anything else is invalid JSON. Both
-	## carry the byte offset.
+	## A request the JSON parser rejected, with the byte offset and the JSON
+	## Pointer of the innermost value it was parsing. A limit is
+	## `limit_exceeded` with feature `wire.<limit>`, a repeated key is
+	## `wire.duplicate_key`, and anything else is `wire.invalid_json`.
 	parse_error : JsonTree.Error, JsonTree.Limits -> Wire.Response
 	parse_error = |error, limits| {
 		at = "at byte ${error.offset.to_str()}"
-		offset = Set(error.offset)
-		match error.problem {
-			BytesLimit => limit_response("max_json_bytes", limits.max_bytes, "the request JSON is larger than max_json_bytes (${limits.max_bytes.to_str()} bytes)", offset)
-			DepthLimit => limit_response("max_json_depth", limits.max_depth, "the request JSON nests deeper than max_json_depth (${limits.max_depth.to_str()}) ${at}", offset)
-			NodesLimit => limit_response("max_json_nodes", limits.max_nodes, "the request JSON has more values than max_json_nodes (${limits.max_nodes.to_str()}) ${at}", offset)
-			problem => single(InvalidRequest, { ..shim_diagnostic("invalid_request", "wire.invalid_json", "invalid JSON ${at}: ${parse_problem(problem)}"), offset })
+		{ diagnostic, kind } = match error.problem {
+			BytesLimit => { diagnostic: limit_diagnostic("max_json_bytes", limits.max_bytes, "the request JSON is larger than max_json_bytes (${limits.max_bytes.to_str()} bytes)"), kind: LimitExceeded }
+			DepthLimit => { diagnostic: limit_diagnostic("max_json_depth", limits.max_depth, "the request JSON nests deeper than max_json_depth (${limits.max_depth.to_str()}) ${at}"), kind: LimitExceeded }
+			NodesLimit => { diagnostic: limit_diagnostic("max_json_nodes", limits.max_nodes, "the request JSON has more values than max_json_nodes (${limits.max_nodes.to_str()}) ${at}"), kind: LimitExceeded }
+			DuplicateKey(key) => { diagnostic: shim_diagnostic("invalid_request", "wire.duplicate_key", "duplicate key \"${key}\" ${at}"), kind: InvalidRequest }
+			problem => { diagnostic: shim_diagnostic("invalid_request", "wire.invalid_json", "invalid JSON ${at}: ${parse_problem(problem)}"), kind: InvalidRequest }
 		}
+		single(kind, { ..diagnostic, offset: Set(error.offset), path: Set(error.path) })
 	}
 
 	## A shim limit other than the JSON parser's, such as `max_resource_count`.
 	limit_error : Str, U64, Str -> Wire.Response
-	limit_error = |limit, value, message| limit_response(limit, value, message, Unset)
+	limit_error = |limit, value, message| single(LimitExceeded, limit_diagnostic(limit, value, message))
 
 	decode_error : Decode.Error -> Wire.Response
 	decode_error = |error| single(InvalidRequest, { ..shim_diagnostic("invalid_request", error.feature, error.message), path: Set(error.path) })
@@ -134,10 +136,10 @@ shim_diagnostic = |code, feature, message| {
 	stage: Unset,
 }
 
-## `limit_exceeded` for shim limit `limit`; the feature is `wire.<limit>` and
+## Shim limit `limit` was exceeded; the feature is `wire.<limit>` and
 ## `details` holds the limit's name and value.
-limit_response : Str, U64, Str, [Set(U64), Unset] -> Wire.Response
-limit_response = |limit, value, message, offset| single(LimitExceeded, { ..shim_diagnostic("budget_exceeded", "wire.${limit}", message), details: [limit, value.to_str()], offset })
+limit_diagnostic : Str, U64, Str -> Wire.Diagnostic
+limit_diagnostic = |limit, value, message| { ..shim_diagnostic("budget_exceeded", "wire.${limit}", message), details: [limit, value.to_str()] }
 
 parse_problem : JsonTree.Problem -> Str
 parse_problem = |problem| match problem {
@@ -393,8 +395,9 @@ append_string = |out, text| {
 
 expect Str.from_utf8(append_string([], "a\"\\\n")) == Ok("\"a\\\"\\\\\\u000a\"")
 expect Str.from_utf8(Diagnostics.encode(Diagnostics.request_error("wire.x", "/a", "m"))) == Ok("{\"error\":\"invalid_request\",\"truncated\":false,\"diagnostics\":[{\"code\":\"invalid_request\",\"feature\":\"wire.x\",\"path\":\"/a\",\"message\":\"m\",\"details\":[],\"clause_references\":[],\"requirement_ids\":[]}]}")
-expect Str.from_utf8(Diagnostics.encode(Diagnostics.parse_error({ offset: 3, problem: DepthLimit }, { max_bytes: 9, max_depth: 2, max_nodes: 9 }))) == Ok("{\"error\":\"limit_exceeded\",\"truncated\":false,\"diagnostics\":[{\"code\":\"budget_exceeded\",\"feature\":\"wire.max_json_depth\",\"offset\":3,\"message\":\"the request JSON nests deeper than max_json_depth (2) at byte 3\",\"details\":[\"max_json_depth\",\"2\"],\"clause_references\":[],\"requirement_ids\":[]}]}")
-expect Diagnostics.parse_error({ offset: 5, problem: DuplicateKey("a") }, { max_bytes: 9, max_depth: 2, max_nodes: 9 }).diagnostics.map(|d| (d.feature, d.offset)) == [(Set("wire.invalid_json"), Set(5))]
+expect Str.from_utf8(Diagnostics.encode(Diagnostics.parse_error({ offset: 3, path: "/a/0", problem: DepthLimit }, { max_bytes: 9, max_depth: 2, max_nodes: 9 }))) == Ok("{\"error\":\"limit_exceeded\",\"truncated\":false,\"diagnostics\":[{\"code\":\"budget_exceeded\",\"feature\":\"wire.max_json_depth\",\"path\":\"/a/0\",\"offset\":3,\"message\":\"the request JSON nests deeper than max_json_depth (2) at byte 3\",\"details\":[\"max_json_depth\",\"2\"],\"clause_references\":[],\"requirement_ids\":[]}]}")
+expect Diagnostics.parse_error({ offset: 5, path: "/a", problem: DuplicateKey("a") }, { max_bytes: 9, max_depth: 2, max_nodes: 9 }).diagnostics.map(|d| (d.feature, d.offset, d.path)) == [(Set("wire.duplicate_key"), Set(5), Set("/a"))]
+expect Diagnostics.parse_error({ offset: 1, path: "", problem: UnexpectedEnd }, { max_bytes: 9, max_depth: 2, max_nodes: 9 }).diagnostics.map(|d| d.feature) == [Set("wire.invalid_json")]
 
 ## Path translation, one case per path form that roc-pdf's tests assert. The
 ## request holds one of each shape the current wire types can express; forms

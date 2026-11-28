@@ -87,7 +87,6 @@ WP0 and WP1 built the repository: its layout, `pins.json`, the scripts and CI
 are described in [contributing.md](contributing.md). Still to come:
 
 ```text
-  schema/roc-pdf.schema.json   (GENERATED, WP4)
   npm/                         package.json, src/, src/generated/ (GENERATED), test/ (WP7)
   python/                      pyproject.toml, src/roc_pdf/, _generated.py (GENERATED), tests/ (WP8)
   fuzz/                        decoder fuzz targets (WP6)
@@ -215,43 +214,17 @@ Open design point for WP2, WP3 and WP5: the three JSON limits cannot be overridd
 
 ## Glue spec
 
-`glue/BindingsGlue.roc` is a Roc application on the compiler's built-in glue platform that turns the type table for `Wire.roc` into four generated files.
-
-What a glue spec receives, confirmed by reading `src/glue` in the Roc compiler checkout on 2026-11-28:
-
-- The spec implements `make_glue : List(Types) -> Try(List(File), Str)` and returns files as name and content pairs.
-- The input is a type table. Each entry has a `TypeRepr`: `RocRecord` with a name and named fields, `RocTagUnion` with a name and named tags with payload type ids, `RocList` and `RocBox` with an element type id, and the scalars.
-- Field names, tag names and type names are present. Layout facts are also present and this spec ignores them, apart from skipping fields marked `is_padding`.
-- A type is in the table only if it is reachable from a signature in the platform's `provides` or `hosted` entries.
-- Rows that describe the same type share a `shape_id`. The spec emits one declaration per shape.
-- Run it with `roc glue <spec> <output dir> <platform main.roc>`; `scripts/regenerate.py` does. The compiler ships `CGlue.roc`, `ZigGlue.roc` and `RustGlue.roc` as worked examples of walking the table.
-
-Naming facts the spec must handle, observed by running `DebugGlue.roc` over a sample `Wire.roc`:
-
-- Nominal types carry their qualified name, such as `Wire.Block`. Strip the `Wire.` prefix for generated names.
-- A record written as a tag payload has `anonymous: True` and a name like `__AnonStruct_bb4c170b4eb0b433`. Name it after the tag that carries it.
-- The optional-field union arrives named `SetOrUnset`, once per payload type, each with its own `shape_id`.
-- Tags arrive sorted by name, but record fields arrive in layout order (by alignment, then name), not sorted. The spec sorts both by name, and the JSON Schema and generated types list them in that order.
-
-Reachability drives one design choice. The shipping platform's entrypoint takes bytes, so the wire types do not appear in it. `shim/platform/schema-root.roc` is a second, glue-only platform file that is never built into a module. It provides one function whose signature is `Wire.Request -> Wire.Response`, which makes every wire type reachable.
-
-Generated files:
+The glue spec, its intermediate model, the emitter contract and the two
+emitters that exist (the Roc decoder and the JSON Schema) are described in
+[contributing.md](contributing.md#glue-spec). Still to come, each a new
+emitter over the same model:
 
 | File | Contents | Consumed by |
 | --- | --- | --- |
-| `schema/roc-pdf.schema.json` | JSON Schema for the request and the response | Users, editors, tests |
-| `shim/app/WireDecode.roc` | Roc functions from a parsed JSON value to each wire type, tracking the JSON Pointer path and returning `wire.*` diagnostics | The shim app |
-| `npm/src/generated/types.ts` | A TypeScript type per wire type and a constructor function per block, inline and cell variant | The npm package |
-| `python/src/roc_pdf/_generated.py` | A frozen keyword-only dataclass per record, an enum or union per tag union, and `to_json` | The Python package |
+| `npm/src/generated/types.ts` | A TypeScript type per wire type and a constructor function per block, inline and cell variant | The npm package (WP7) |
+| `python/src/roc_pdf/_generated.py` | A frozen keyword-only dataclass per record, an enum or union per tag union, and `to_json` | The Python package (WP8) |
 
-Requirements on the spec:
-
-- **One traversal, four emitters.** `build_model` in `glue/BindingsGlue.roc` is the one intermediate model (see [contributing.md](contributing.md#glue-spec)), and the decoder emitter exists. Add the schema, TypeScript and Python emitters beside it, and add each new file to `BINDINGS_FILES` in `scripts/regenerate.py`.
-- **Deterministic output.** Emit types in a stable order derived from the table so regeneration is byte-stable.
-- **Fail loudly.** A wire type that breaks a rule from the wire-types section (a function, a `Box`, a type parameter, a float or a 128-bit integer) makes the spec return `Err` with the type name. It never emits a best guess. `U64` and `I64` are allowed.
-- **Tested as Roc.** The spec has top-level `expect` tests on a small fixture table, run with `roc test`.
-
-The constructor functions give the idiomatic feel in each language. Hand-written code in the wrappers stays limited to loading the module, calling it, and mapping errors.
+The constructor functions give the idiomatic feel in each language. Hand-written code in the wrappers stays limited to loading the module, calling it, and mapping errors. Constructors take named arguments, because the type table carries no source order; positional shorthand is only for single-field payloads.
 
 ## WASM module
 
@@ -385,14 +358,13 @@ Three version numbers exist, and each wrapper release bundles one exact module, 
 
 ## Work packages
 
-Ten packages. WP0 (walking skeleton) and WP1 (repository and build) are done; their results are described in [contributing.md](contributing.md).
+Ten packages. WP0 (walking skeleton), WP1 (repository and build) and WP4 (glue spec, schema and decoder) are done; their results are described in [contributing.md](contributing.md).
 
 | WP | Outcome | Depends on | Can run beside |
 | --- | --- | --- | --- |
-| 2 | Facade inventory, complete wire types, `ToDocument.roc`, limits |  | 3, 4 |
-| 3 | Bounded JSON parser and diagnostics encoding |  | 2, 4 |
-| 4 | Glue spec: schema emitter, complete decoder emitter, spec tests |  | 2, 3 |
-| 5 | Zig host: full ABI, memory cap, lifecycle | 2, 3, 4 |  |
+| 2 | Facade inventory, complete wire types, `ToDocument.roc`, limits |  | 3 |
+| 3 | Bounded JSON parser and diagnostics encoding |  | 2 |
+| 5 | Zig host: full ABI, memory cap, lifecycle | 2, 3 |  |
 | 6 | Corpus, native hash generator, fuzz targets | 5 | 7, 8 |
 | 7 | TypeScript emitter and npm package | 5 | 6, 8 |
 | 8 | Python emitter and Python package | 5 | 6, 7 |
@@ -402,7 +374,7 @@ Every agent reads this document, roc-pdf's `AGENTS.md` and `docs/architecture.ad
 
 ### WP2: wire types and mapping
 
-Files owned: `shim/platform/Wire.roc`, `shim/app/ToDocument.roc`, the coverage list, and the matching documents in `native/` and `corpus/`. Regenerate after changing `Wire.roc`; WP4 owns the emitters.
+Files owned: `shim/platform/Wire.roc`, `shim/app/ToDocument.roc`, the coverage list, and the matching documents in `native/` and `corpus/`. Regenerate after changing `Wire.roc`; a rule the glue spec rejects names the offending type.
 
 - Inventory every public item of the `Pdf` facade and its options from the pinned roc-pdf sources and manual. Record each as covered, deferred or excluded, with a reason, in a coverage list beside `ToDocument.roc`.
 - Write `Wire.roc` under the wire-type rules and `ToDocument.roc` over it.
@@ -416,14 +388,6 @@ Files owned: `shim/app/JsonTree.roc` and `shim/app/Diagnostics.roc`. Keep `JsonT
 - Implement or vendor a pure Roc JSON parser that produces a value tree with byte offsets, enforces the three JSON limits, rejects duplicate keys and invalid UTF-8, and keeps number text exact.
 - Implement `Diagnostics.roc`, which encodes decoder errors and `Pdf.Error` values as the response JSON.
 - Done when the parser passes a standard JSON conformance suite for accept and reject cases, and scaling evidence shows linear work in input size.
-
-### WP4: glue spec, schema and decoder
-
-Files owned: `glue/BindingsGlue.roc`, `shim/app/Decode.roc` and `BINDINGS_FILES` in `scripts/regenerate.py`. The model, the decoder emitter and a few fixture `expect` tests exist.
-
-- Add the JSON Schema emitter (`schema/roc-pdf.schema.json`) and complete the decoder: `Dec` (no `Decode.dec` exists yet, so a `Dec` wire field fails to compile, loudly) and `expect` tests on a fixture table for every rule.
-- The generated decoder reports the first error per object with its JSON Pointer, and checks every rule in the strictness paragraph.
-- Done when the generated decoder compiles, round-trips the WP0 documents, the generated schema validates the same documents in an off-the-shelf validator, and the spec's `expect` tests pass.
 
 ### WP5: host
 
@@ -440,12 +404,12 @@ Files owned: `shim/host/host.zig` and the module ABI section of `docs/contributi
 
 ### WP7: npm package
 
-- Add the TypeScript emitter to the glue spec, then the loader, `render`, `renderSync`, `renderJson`, `init` and the error classes.
+- Add the TypeScript emitter to the glue spec under the emitter contract in [contributing.md](contributing.md#emitters), then the loader, `render`, `renderSync`, `renderJson`, `init` and the error classes.
 - Done when the corpus, rejection and limit tests pass on Node, a headless browser, Deno and Bun, and `npm pack` output contains only the intended files.
 
 ### WP8: Python package
 
-- Add the Python emitter to the glue spec, then the loader, `render`, `render_json`, the exceptions, per-thread instances and the compilation cache.
+- Add the Python emitter to the glue spec under the emitter contract in [contributing.md](contributing.md#emitters), then the loader, `render`, `render_json`, the exceptions, per-thread instances and the compilation cache.
 - Done when the same tests pass on Linux, macOS and Windows across the supported CPython versions, and a type checker accepts the examples in strict mode.
 
 ### WP9: documentation and release readiness
@@ -470,7 +434,7 @@ Every question that could have changed the design was settled on 2026-11-28 by e
 | Is the `[Set(T), Unset]` convention recognisable? | Yes. It arrives as a union named `SetOrUnset` with both tag names, for `U16`, `U32` and enum payloads alike | Keep the convention |
 | What happens to structural types? | A record written as a tag payload arrives as `__AnonStruct_<hash>` with `anonymous: True`. A structural union such as `[Start, End]` gets the synthetic name `EndOrStart` | Allow anonymous records only as tag payloads; require every other type to be nominal |
 | Is source order available? | No. Tags arrive sorted by name and fields in layout order, neither in declaration order | Generated constructors take named arguments; positional shorthand only for single-field payloads |
-| Can a glue-only platform make the wire types reachable? | Yes. A platform with `targets: {}` and one provided function of type `Wire.Request -> Wire.Response` put all 11 nominal wire types in the table | Keep `glue/schema-root.roc` separate from the shipping platform |
+| Can a glue-only platform make the wire types reachable? | Yes. A platform with `targets: {}` and one provided function of type `Wire.Request -> Wire.Response` put all 11 nominal wire types in the table | Keep `shim/platform/schema-root.roc` separate from the shipping platform |
 | Can the host hand Roc a caller-filled buffer without copying? | The compiler's ZigGlue output includes `RocList(T).allocate(length, roc_host)` | `rp_alloc` allocates a Roc list and returns its data pointer |
 | Does roc-pdf build to `wasm32` and run? | Yes, on the compiler's own `test/wasm/platform` host. A 200-row tagged table under the accessible archive profile rendered a 43 KB PDF in Node | Proceed; use that host as the starting point |
 | Which optimisation mode? | `--opt=speed` renders the document in 30 to 67 ms warm and 166 ms on the first call. `--opt=size` takes about 525 ms and is not smaller | Build with `--opt=speed`. The build takes about 2 minutes |
@@ -495,8 +459,9 @@ Everything an implementing agent needs that is not in the sections above.
 
 ### State of this repository
 
-WP0 and WP1 are done. `corpus/skeleton` renders from Node and Python through
-the glue-generated decoder, byte-identical to the native facade build.
+WP0, WP1 and WP4 are done. `corpus/skeleton` renders from Node and Python
+through the glue-generated decoder, byte-identical to the native facade
+build, and validates against the generated JSON Schema.
 Toolchain, commands and CI are in [contributing.md](contributing.md). The
 toolchain table below describes the evidence runs only; `pins.json` is the
 pin.
@@ -519,16 +484,6 @@ pin.
 | `wasm32` target options (`exports`, `maximum_memory`, `initial_memory`) | `src/compile/targets_config.zig` in the Roc repository |
 
 The Roc compiler checkout used was at commit `3ff191391f` (2026-11-19).
-
-### Recipe: inspect the type table for wire types
-
-```sh
-roc glue $ROC_SRC/src/glue/src/DebugGlue.roc out shim/platform/schema-root.roc   # prints the type table
-```
-
-A structural record outside a tag payload arrives as `__AnonStruct_<hash>`
-with `anonymous: True`, and a structural union such as `[Start, End]` as
-`EndOrStart`; the spec rejects both.
 
 ### Things that will trip you up
 
@@ -555,6 +510,6 @@ with `anonymous: True`, and a structural union such as `[Start, End]` as
 
 ### Order of work
 
-WP2, WP3 and WP4 can run in parallel now, and after WP5 so can WP6, WP7 and
+WP2 and WP3 can run in parallel now, and after WP5 so can WP6, WP7 and
 WP8. Publishing to npm and PyPI is not part of this
 work and needs the owner's approval.

@@ -104,7 +104,9 @@ decode_block = |value, path| {
 decode_caption : JsonTree.Value, Str -> Try(Wire.Caption, Decode.Error)
 decode_caption = |value, path| match Decode.keyed(value, path)? {
 	Keyed("caption", payload) => Ok(Caption(Decode.str(payload, Decode.child(path, "caption"))?))
+	Bare("caption") => Err(Decode.wrong_type(path, "an object with the single key \"caption\""))
 	Bare("no_caption") => Ok(NoCaption)
+	Keyed("no_caption", _) => Err(Decode.wrong_type(path, "the string \"no_caption\""))
 	Bare(other) => Err(Decode.unknown_tag(path, other))
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
@@ -146,8 +148,11 @@ decode_column_fields = |members, path| {
 decode_column_width : JsonTree.Value, Str -> Try(Wire.ColumnWidth, Decode.Error)
 decode_column_width = |value, path| match Decode.keyed(value, path)? {
 	Bare("content") => Ok(Content)
+	Keyed("content", _) => Err(Decode.wrong_type(path, "the string \"content\""))
 	Keyed("fixed", payload) => Ok(Fixed(Decode.u32(payload, Decode.child(path, "fixed"))?))
+	Bare("fixed") => Err(Decode.wrong_type(path, "an object with the single key \"fixed\""))
 	Keyed("share", payload) => Ok(Share(Decode.u16(payload, Decode.child(path, "share"))?))
+	Bare("share") => Err(Decode.wrong_type(path, "an object with the single key \"share\""))
 	Bare(other) => Err(Decode.unknown_tag(path, other))
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
@@ -200,7 +205,9 @@ decode_error_kind = |value, path| {
 decode_inline : JsonTree.Value, Str -> Try(Wire.Inline, Decode.Error)
 decode_inline = |value, path| match Decode.keyed(value, path)? {
 	Keyed("strong", payload) => Ok(Strong(Decode.list(payload, Decode.child(path, "strong"), decode_inline)?))
+	Bare("strong") => Err(Decode.wrong_type(path, "an object with the single key \"strong\""))
 	Keyed("text", payload) => Ok(Text(Decode.str(payload, Decode.child(path, "text"))?))
+	Bare("text") => Err(Decode.wrong_type(path, "an object with the single key \"text\""))
 	Bare(other) => Err(Decode.unknown_tag(path, other))
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }

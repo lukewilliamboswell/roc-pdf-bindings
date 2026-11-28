@@ -771,10 +771,17 @@ emit_tagged = |name, tags| {
 emit_keyed : Str, List(Tag) -> List(Str)
 emit_keyed = |name, tags| {
 	fn_name = decoder_name(name)
-	arms = tags.map(
+	# A known tag in the other form is a wrong type, not an unknown tag.
+	arms = tags.join_map(
 		|tag| match tag.payload {
-			Value(ty) => "\tKeyed(${quote(tag.json)}, payload) => Ok(${tag.name}(${ty_decode_call(ty, "payload", "Decode.child(path, ${quote(tag.json)})")}?))"
-			_ => "\tBare(${quote(tag.json)}) => Ok(${tag.name})"
+			Value(ty) => [
+				"\tKeyed(${quote(tag.json)}, payload) => Ok(${tag.name}(${ty_decode_call(ty, "payload", "Decode.child(path, ${quote(tag.json)})")}?))",
+				"\tBare(${quote(tag.json)}) => Err(Decode.wrong_type(path, ${quote("an object with the single key \\\"${tag.json}\\\"")}))",
+			]
+			_ => [
+				"\tBare(${quote(tag.json)}) => Ok(${tag.name})",
+				"\tKeyed(${quote(tag.json)}, _) => Err(Decode.wrong_type(path, ${quote("the string \\\"${tag.json}\\\"")}))",
+			]
 		},
 	)
 	[
@@ -1069,7 +1076,19 @@ expect {
 
 expect {
 	tags = [{ json: "content", name: "Content", payload: NoPayload }, { json: "share", name: "Share", payload: Value(scalar_ty(Int(U16))) }]
-	emit_keyed("Width", tags).contains("\tKeyed(\"share\", payload) => Ok(Share(Decode.u16(payload, Decode.child(path, \"share\"))?))")
+	emit_keyed("Width", tags)
+	== [
+		"decode_width : JsonTree.Value, Str -> Try(Wire.Width, Decode.Error)",
+		"decode_width = |value, path| match Decode.keyed(value, path)? {",
+		"\tBare(\"content\") => Ok(Content)",
+		"\tKeyed(\"content\", _) => Err(Decode.wrong_type(path, \"the string \\\"content\\\"\"))",
+		"\tKeyed(\"share\", payload) => Ok(Share(Decode.u16(payload, Decode.child(path, \"share\"))?))",
+		"\tBare(\"share\") => Err(Decode.wrong_type(path, \"an object with the single key \\\"share\\\"\"))",
+		"\tBare(other) => Err(Decode.unknown_tag(path, other))",
+		"\tKeyed(other, _) => Err(Decode.unknown_tag(path, other))",
+		"}",
+		"",
+	]
 }
 
 expect {

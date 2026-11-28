@@ -27,7 +27,7 @@ from toolchain import ROOT, Failure, log, main_guard, roc, run, zig_glue
 
 # Every file BindingsGlue.roc writes, relative to the repository root. A spec
 # that returns a file not listed here, or omits one, fails the run.
-BINDINGS_FILES = ["shim/app/WireDecode.roc"]
+BINDINGS_FILES = ["schema/roc-pdf.schema.json", "shim/app/WireDecode.roc"]
 
 ZIG_GLUE_FILES = {"roc_platform_abi.zig": "shim/host/roc_platform_abi.zig"}
 

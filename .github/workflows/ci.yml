@@ -52,6 +52,12 @@ jobs:
           ROC: ${{ steps.roc.outputs.roc }}
         run: python3 scripts/test.py --suite roc
 
+      - name: Install jsonschema
+        run: python3 -m pip install "jsonschema$(python3 -c 'import json; print(json.load(open("pins.json"))["jsonschema"])')"
+
+      - name: Validate the corpus against the generated JSON Schema
+        run: python3 scripts/test.py --suite schema
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: roc_pdf-wasm
@@ -140,9 +146,9 @@ jobs:
           name: roc_pdf-wasm
           path: dist
 
-      - name: Install wasmtime
+      - name: Install wasmtime and jsonschema
         shell: bash
-        run: python -m pip install "wasmtime$(python -c 'import json; print(json.load(open("pins.json"))["wasmtime"])')"
+        run: python -m pip install "wasmtime$(python -c 'import json; print(json.load(open("pins.json"))["wasmtime"])')" "jsonschema$(python -c 'import json; print(json.load(open("pins.json"))["jsonschema"])')"
 
-      - name: Render the corpus and rejection cases from Python
+      - name: Render the corpus and rejection cases from Python, validating responses against the schema
         run: python scripts/test.py --suite python --module dist/roc_pdf.wasm

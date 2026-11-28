@@ -668,10 +668,16 @@ Wire := [].{
 	## `Image.Source`. `bytes`, `pixels` and the alpha plane's `bytes` are
 	## resource keys.
 	ImageSource := [
-		Gray8({ alpha : [Set(AlphaPlane), Unset], dimensions : Dimensions, pixels : Str, row_stride : U64 }),
-		JpegSrgb({ bytes : Str, orientation : OrientationPolicy }),
-		Rgb8({ alpha : [Set(AlphaPlane), Unset], dimensions : Dimensions, pixels : Str, row_stride : U64 }),
+		Gray8(PackedImage),
+		JpegSrgb(JpegImage),
+		Rgb8(PackedImage),
 	]
+
+	## A packed 8-bit raster: `pixels` is a resource key.
+	PackedImage := { alpha : [Set(AlphaPlane), Unset], dimensions : Dimensions, pixels : Str, row_stride : U64 }
+
+	## Encoded sRGB JPEG bytes: `bytes` is a resource key.
+	JpegImage := { bytes : Str, orientation : OrientationPolicy }
 
 	AlphaPlane := { bytes : Str, row_stride : U64 }
 

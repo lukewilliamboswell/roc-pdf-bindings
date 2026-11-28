@@ -1505,3 +1505,664 @@ keys_drawing = |keys, wire| {
 	}
 	$keys
 }
+
+# ---------------------------------------------------------------------------
+# Tests
+#
+# A mapping to an opaque facade value (a block, cell, drawing or template)
+# is tested by rendering the mapped document and the same document built
+# directly through the facade, and comparing the PDF bytes.
+# ---------------------------------------------------------------------------
+
+## The value of a successful mapping, comparable without the response.
+value : Try(a, Wire.Response) -> [Failed, Value(a)]
+value = |result| match result {
+	Ok(found) => Value(found)
+	Err(_) => Failed
+}
+
+## A 1×1 sRGB pixel and an 8-bit alpha plane for it.
+test_resources : List(Abi.Resource)
+test_resources = [{ bytes: [200, 30, 40], name: "pixel" }, { bytes: [128], name: "alpha" }]
+
+test_context : Context
+test_context = { faces: [], resources: test_resources }
+
+test_options : Pdf.Options
+test_options = { profile: Standard }
+
+flow : List(Document.Block) -> Document
+flow = |contents| Pdf.document({ contents, language: "en", title: "t" })
+
+## Both documents render, to the same bytes. A rejection is printed with
+## `dbg` so a failing test shows why.
+same_pdf : Document, Document, Pdf.Options -> Bool
+same_pdf = |mapped, expected, chosen| match (Pdf.to_bytes_with(mapped, chosen), Pdf.to_bytes_with(expected, chosen)) {
+	(Ok(a), Ok(b)) => a == b
+	(Err(problem), _) | (_, Err(problem)) => {
+		dbg Str.inspect(problem)
+		False
+	}
+}
+
+## The mapped blocks render exactly as the expected ones.
+renders_as : Try(List(Document.Block), Wire.Response), List(Document.Block) -> Bool
+renders_as = |mapped, expected| match mapped {
+	Ok(found) => same_pdf(flow(found), flow(expected), test_options)
+	Err(_) => False
+}
+
+one : Wire.Block -> Try(List(Document.Block), Wire.Response)
+one = |wire| block(wire, test_context, "/b").map_ok(|found| [found])
+
+## The first diagnostic's feature and path.
+failure : Try(a, Wire.Response) -> [Failure(Str, Str), Succeeded]
+failure = |result| match result {
+	Ok(_) => Succeeded
+	Err(response) => match response.diagnostics {
+		[first, ..] => Failure(pick(first.feature, ""), pick(first.path, ""))
+		[] => Failure("", "")
+	}
+}
+
+pt : I32 -> Wire.Length
+pt = |points| Points(points)
+
+black : Wire.Color
+black = Srgb8({ blue: 0, green: 0, red: 0 })
+
+wire_rect : I32, I32, I32, I32 -> Wire.Rect
+wire_rect = |x, y, width, height| { height: pt(height), width: pt(width), x: pt(x), y: pt(y) }
+
+box_drawing : Wire.Drawing
+box_drawing = { commands: [Rectangle({ bounds: wire_rect(0, 0, 40, 20), color: black })] }
+
+box : Scene.Drawing
+box = Scene.Drawing.empty.rectangle({ bounds: Layout.rect({ x: 0, y: 0, width: 40, height: 20 }), color: Color.srgb8({ blue: 0, green: 0, red: 0 }) })
+
+text_cell : Str -> Wire.Cell
+text_cell = |text| Data({ inlines: [Text(text)], layout: Unset })
+
+column_header : Str -> Wire.Cell
+column_header = |text| Header({ inlines: [Text(text)], layout: Unset, scope: Column })
+
+small_table : List(Wire.Cell) -> Wire.Table
+small_table = |cells| {
+	body_rows: [{ cells: cells }],
+	caption: NoCaption,
+	columns: cells.map(|_| { align: Start, width: Share(1) }),
+	footer_rows: Unset,
+	header_rows: Set([{ cells: cells.map(|_| column_header("H")) }]),
+	row_split: Unset,
+}
+
+direct_table : List(Pdf.Cell) -> Document.Block
+direct_table = |cells| Pdf.table({
+	body_rows: [Pdf.row(cells)],
+	caption: Pdf.no_caption,
+	columns: cells.map(|_| { align: Start, width: Share(1) }),
+	header_rows: [Pdf.row(cells.map(|_| Pdf.header_cell(Column, [Pdf.text("H")])))],
+})
+
+no_options : Wire.Options
+no_options = {
+	artifact_text_budgets: Unset,
+	attachment_budgets: Unset,
+	budgets: Unset,
+	compression: Unset,
+	fonts: Unset,
+	form_budgets: Unset,
+	image_budgets: Unset,
+	max_pages: Unset,
+	metadata_budgets: Unset,
+	page_size: Unset,
+	profile: Unset,
+	source_budgets: Unset,
+	theme: Unset,
+	wtpdf: Unset,
+}
+
+no_theme : Wire.Theme
+no_theme = {
+	body: Unset,
+	bullet_indent: Unset,
+	face: Unset,
+	family: Unset,
+	font_selection: Unset,
+	furniture: Unset,
+	headings: Unset,
+	inline: Unset,
+	international_text: Unset,
+	latin_shaping: Unset,
+	link: Unset,
+	page_margin: Unset,
+	paragraph_spacing: Unset,
+	source_code: Unset,
+	table: Unset,
+	title: Unset,
+}
+
+no_style : Wire.TextStyle
+no_style = { color: Unset, face: Unset, leading: Unset, size: Unset }
+
+no_document : Wire.Document
+no_document = {
+	associated_files: Unset,
+	contents: [Title({ text: "t" })],
+	created: Unset,
+	language: "en",
+	modified: Unset,
+	outline: Unset,
+	page_labels: Unset,
+	page_templates: Unset,
+	title: "t",
+}
+
+built_in_face : List(Wire.Font)
+built_in_face = [BuiltIn({ limits: Unset, name: "body" })]
+
+registered_faces : List(NamedFace)
+registered_faces = match font_registry(built_in_face, [], "/f") {
+	Ok(Registry(state)) => state.faces
+	_ => []
+}
+
+no_region : Wire.Region
+no_region = { backdrop: Unset, center: Unset, end: Unset, height: pt(24), slot_inset: Unset, start: Unset }
+
+# Request, resources and lookups
+
+expect {
+	wire = { document: { ..no_document, contents: [RichParagraph({ inlines: [Strong([Text("a")]), Text(" b")] })] }, options: { ..no_options, profile: Set(Standard) }, schema: 1 }
+	match ToDocument.request(wire, []) {
+		Ok(mapped) => same_pdf(mapped.document, flow([Pdf.rich_paragraph([Pdf.strong([Pdf.text("a")]), Pdf.text(" b")])]), mapped.options)
+		Err(_) => False
+	}
+}
+expect failure(ToDocument.request({ document: no_document, options: no_options, schema: 1 }, [{ bytes: [], name: "spare" }])) == Failure("wire.unreferenced_resource", "")
+expect {
+	wire = { document: { ..no_document, associated_files: Set([{ bytes: "data.xml", description: "d", filename: "data.xml", media_type: "application/xml", modified: "2026-01-01T00:00:00Z", necessity: Supplemental, relationship: Data }]) }, options: no_options, schema: 1 }
+	ToDocument.resource_keys(wire) == ["data.xml"]
+}
+expect {
+	figure = Figure({ alt: "a", caption: NoCaption, drawing: { commands: [Image({ image: Rgb8({ alpha: Set({ bytes: "alpha", row_stride: 1 }), dimensions: { height: 1, width: 1 }, pixels: "pixel", row_stride: 3 }), placement: wire_rect(0, 0, 10, 10) })] }, fit: Unset })
+	wire = { document: { ..no_document, contents: [Section({ contents: [figure] })] }, options: { ..no_options, fonts: Set([File({ bytes: "font", limits: Unset, name: "f", provision: BuiltIn, scripts: ["Latn"] })]) }, schema: 1 }
+	ToDocument.resource_keys(wire) == ["font", "pixel", "alpha"]
+}
+expect check_resources([{ bytes: [], name: "a" }, { bytes: [], name: "a" }], ["a"]).is_err()
+expect value(check_resources([{ bytes: [], name: "a" }], ["a", "a"])) == Value({})
+expect value(resource_bytes(test_context, "pixel", "/p")) == Value([200, 30, 40])
+expect failure(resource_bytes(test_context, "nope", "/p")) == Failure("wire.missing_resource", "/p")
+expect value(face_id(registered_faces, "body", "/x")) == Value(Font.FaceId.from_index(0))
+expect failure(face_id(registered_faces, "other", "/x")) == Failure("wire.unknown_face", "/x")
+
+# Geometry and color
+
+expect length(Points(12)) == Layout.Unit.millipoints(12000)
+expect length(Millipoints(-500)) == Layout.Unit.millipoints(-500)
+expect point({ x: pt(1), y: Millipoints(2) }) == { x: Layout.Unit.points(1), y: Layout.Unit.millipoints(2) }
+expect size({ height: pt(3), width: pt(4) }) == { height: Layout.Unit.points(3), width: Layout.Unit.points(4) }
+expect rect(wire_rect(1, 2, 3, 4)) == Layout.rect({ x: 1, y: 2, width: 3, height: 4 })
+expect color(Srgb8({ blue: 3, green: 2, red: 1 })) == Color.srgb8({ blue: 3, green: 2, red: 1 })
+expect color(Srgb16({ blue: 3, green: 2, red: 1 })) == Color.srgb16({ blue: 3, green: 2, red: 1 })
+expect color(Gray8({ level: 7 })) == Color.gray8(7)
+expect color(Gray16({ level: 7 })) == Color.gray16(7)
+expect align(End) == End
+
+# Options
+
+expect {
+	mapped = ToDocument.options(no_options, [])
+	match mapped {
+		Ok(found) => found.profile == AccessibleArchive and found.max_pages == 1024 and found.page_size == A4 and found.compression == Balanced
+		Err(_) => False
+	}
+}
+expect {
+	wire = { ..no_options, compression: Set(Smallest), max_pages: Set(7), page_size: Set(Custom({ height: pt(300), width: pt(200) })), profile: Set(Archive), wtpdf: Set(DeclareAccessibility) }
+	match options_with_faces(wire, []) {
+		Ok({ options: found, .. }) => found.compression == Smallest and found.max_pages == 7 and found.page_size == Custom({ height: Layout.Unit.points(300), width: Layout.Unit.points(200) }) and found.profile == Archive and found.wtpdf == DeclareAccessibility
+		Err(_) => False
+	}
+}
+expect {
+	wire = { ..no_options, fonts: Set(built_in_face), theme: Set({ ..no_theme, face: Set("body") }) }
+	match options_with_faces(wire, []) {
+		Ok(found) => found.faces.len() == 1
+		Err(_) => False
+	}
+}
+expect profile(AccessibleArchiveWithFiles) == AccessibleArchiveWithFiles
+expect wtpdf(NoWtpdfDeclaration) == NoWtpdfDeclaration
+expect compression(Fastest) == Fastest
+expect page_size(LetterLandscape) == LetterLandscape
+expect {
+	none = { max_annotations: Unset, max_bibliography_target_bytes: Unset, max_container_depth: Unset, max_content_bytes: Unset, max_content_items: Unset, max_contents_entries: Unset, max_contents_requests: Unset, max_contents_scan_blocks: Unset, max_contents_title_overrides: Unset, max_destination_name_bytes: Unset, max_destinations: Unset, max_drawing_group_depth: Unset, max_flow_reference_layout_work: Unset, max_flow_reference_passes: Unset, max_flow_reference_state_units: Unset, max_font_glyphs: Unset, max_font_mapping_scalars: Unset, max_font_mappings: Unset, max_font_to_unicode_bytes: Unset, max_index_entries: Unset, max_index_locations: Unset, max_index_targets_per_term: Unset, max_index_term_bytes: Unset, max_inline_depth: Unset, max_link_quads: Unset, max_list_depth: Unset, max_objects: Unset, max_outline_depth: Unset, max_outline_entries: Unset, max_outline_title_bytes: Unset, max_page_label_prefix_bytes: Unset, max_page_label_ranges: Unset, max_paint_items: Unset, max_payload_bytes: Unset, max_reference_page_label_bytes: Unset, max_semantic_depth: Unset, max_source_script_runs: Unset, max_table_grid_work: Unset, max_table_key_bytes: Unset, max_text_units: Unset, max_uri_bytes: Unset }
+	mapped = budgets({ ..none, max_objects: Set(9), max_uri_bytes: Set(10) })
+	mapped.max_objects == 9 and mapped.max_uri_bytes == 10 and mapped.max_content_items == Pdf.Budgets.default.max_content_items and mapped.max_index_term_bytes == 256
+}
+expect {
+	mapped = metadata_budgets({ max_language_bytes: Set(5), max_title_bytes: Unset, max_xmp_bytes: Unset })
+	mapped.max_language_bytes == 5 and mapped.max_title_bytes == 2048 and mapped.max_xmp_bytes == 16384
+}
+expect {
+	mapped = attachment_budgets({ max_description_bytes: Unset, max_file_bytes: Set(1), max_files: Unset, max_media_type_bytes: Unset, max_total_bytes: Unset })
+	mapped.max_file_bytes == 1 and mapped.max_files == 128 and mapped.max_total_bytes == 8388608
+}
+expect {
+	mapped = form_budgets({ max_field_id_bytes: Unset, max_field_label_bytes: Unset, max_fields: Set(2) })
+	mapped.max_fields == 2 and mapped.max_field_id_bytes == 64
+}
+expect {
+	mapped = image_budgets({ max_decoded_bytes: Unset, max_encoded_bytes: Unset, max_height: Set(10), max_identity_comparison_bytes: Unset, max_identity_hash_bytes: Unset, max_markers: Unset, max_resources: Unset, max_width: Unset })
+	mapped.max_height == 10 and mapped.max_width == 16384 and mapped.max_resources == 2048
+}
+expect {
+	mapped = source_budgets({ max_foregrounds: Unset, max_input_bytes: Set(3), max_lines: Unset, max_output_bytes: Unset })
+	mapped.max_input_bytes == 3 and mapped.max_lines == 1000000
+}
+expect {
+	mapped = artifact_text_budgets({ max_attached_source_units: Unset, max_attached_sources: Unset, max_drawing_labels: Set(4), max_furniture_items: Unset, max_furniture_pieces: Unset, max_page_label_bytes: Unset, max_source_hash_probes: Unset, max_source_inputs: Unset, max_source_script_runs: Unset, max_source_table_slots: Unset, max_text_units: Unset })
+	mapped.max_drawing_labels == 4 and mapped.max_furniture_items == 4096
+}
+
+# Fonts and theme
+
+expect registered_faces.len() == 1
+expect failure(font_registry([BuiltIn({ limits: Unset, name: "a" }), BuiltIn({ limits: Unset, name: "a" })], [], "/f")) == Failure("wire.duplicate_font_name", "/f/1/name")
+expect failure(font_registry([File({ bytes: "junk", limits: Unset, name: "j", provision: BuiltIn, scripts: ["Latn"] })], [{ bytes: [0, 1, 2, 3], name: "junk" }], "/f")) == Failure("font.invalid_resource", "/f/0")
+expect failure(font_registry([File({ bytes: "absent", limits: Unset, name: "j", provision: BuiltIn, scripts: ["Latn"] })], [], "/f")) == Failure("wire.missing_resource", "/f/0/bytes")
+expect failure(font_registry([BuiltIn({ limits: Set({ max_bytes: 1, max_cmap_mappings: 1, max_glyphs: 1, max_tables: 1 }), name: "a" })], [], "/f")) == Failure("font.invalid_resource", "/f/0")
+expect {
+	_ = font_limits({ max_bytes: 1, max_cmap_mappings: 2, max_glyphs: 3, max_tables: 4 })
+	True
+}
+expect shaping_provision(PackagedCoverageOnly) == PackagedCoverageOnly
+expect font_family(Serif) == Serif
+expect font_style(BoldItalic) == BoldItalic
+expect value(family_faces({ bold: Set("body"), bold_italic: Unset, italic: Unset, regular: "body" }, registered_faces, "/r")) == Value({ bold: Available(Font.FaceId.from_index(0)), bold_italic: Unavailable, italic: Unavailable, regular: Font.FaceId.from_index(0) })
+expect failure(family_faces({ bold: Set("missing"), bold_italic: Unset, italic: Unset, regular: "body" }, registered_faces, "/r")) == Failure("wire.unknown_face", "/r/bold")
+expect failure(theme_with_fonts({ ..no_theme, font_selection: Set(Policy(["body"])) }, BuiltInFonts, "/t")) == Failure("wire.font_policy", "/t/font_selection")
+expect {
+	fonts = match font_registry(built_in_face, [], "/f") {
+		Ok(found) => found
+		Err(_) => BuiltInFonts
+	}
+	match theme_with_fonts({ ..no_theme, font_selection: Set(Policy(["body"])) }, fonts, "/t") {
+		Ok(found) => found.theme.font_selection != StyleFaces
+		Err(_) => False
+	}
+}
+expect {
+	wire = {
+		..no_theme,
+		body: Set({ ..no_style, size: Set(pt(10)) }),
+		bullet_indent: Set(pt(20)),
+		face: Set("body"),
+		family: Set(BuiltIn(Serif)),
+		furniture: Set(Own({ ..no_style, leading: Set(pt(9)) })),
+		international_text: Set(HebrewLatin),
+		latin_shaping: Set(InterLatin),
+		paragraph_spacing: Set(pt(6)),
+		source_code: Set(Face("body")),
+		title: Set({ ..no_style, color: Set(black) }),
+	}
+	d = Theme.default
+	match theme(wire, registered_faces, StyleFaces, "/t") {
+		Ok(found) => found.body == { ..d.body, size: Layout.Unit.points(10) } and found.bullet_indent == Layout.Unit.points(20) and found.family == BuiltIn(Serif) and found.furniture == Own({ ..d.body, leading: Layout.Unit.points(9) }) and found.paragraph_spacing == Layout.Unit.points(6) and found.title == d.title and found.headings == d.headings
+		Err(_) => False
+	}
+}
+expect failure(theme({ ..no_theme, face: Set("missing") }, [], StyleFaces, "/t")) == Failure("wire.unknown_face", "/t/face")
+expect value(text_style({ ..no_style, leading: Set(pt(30)) }, { color: Theme.black, face: ThemeFace, leading: Layout.Unit.points(1), size: Layout.Unit.points(2) }, [], "/s")) == Value({ color: Theme.black, face: ThemeFace, leading: Layout.Unit.points(30), size: Layout.Unit.points(2) })
+expect value(face_choice(Face("body"), registered_faces, "/c")) == Value(Face(Font.FaceId.from_index(0)))
+expect failure(face_choice(Face("x"), registered_faces, "/c")) == Failure("wire.unknown_face", "/c/face")
+expect value(family_choice(FromOptions, [], "/c")) == Value(FromOptions)
+expect failure(family_choice(Registered({ bold: Unset, bold_italic: Unset, italic: Unset, regular: "x" }), [], "/c")) == Failure("wire.unknown_face", "/c/registered/regular")
+expect {
+	wire = { all: Set({ ..no_style, size: Set(pt(16)) }), h1: Set({ ..no_style, size: Set(pt(20)) }), h2: Unset, h3: Unset, h4: Unset, h5: Unset, h6: Unset }
+	d = Theme.default.headings.all
+	value(headings(wire, [], "/h")) == Value({ all: { ..d, size: Layout.Unit.points(16) }, h1: Own({ ..d, size: Layout.Unit.points(20) }) })
+}
+expect {
+	wire = { code: Set({ color: Unset, font: Unset, scale: Set(Percent(90)) }), emphasis: Unset, quote: Unset, strong: Unset, strong_emphasis: Set({ font: Set(Family(BuiltIn(Serif))) }) }
+	value(inline_roles(wire, [], "/i")) == Value({ code: { scale: Percent(90) }, strong_emphasis: { font: Family(BuiltIn(Serif)) } })
+}
+expect value(inline_style({ color: Set(Themed(black)), font: Unset, scale: Unset }, {}, [], "/s")) == Value({ color: Themed(Color.srgb8({ blue: 0, green: 0, red: 0 })) })
+expect inline_color(Inherited) == Inherited
+expect failure(inline_font(Face("x"), [], "/f")) == Failure("wire.unknown_face", "/f/face")
+expect value(inline_font(Family(Registered({ bold: Unset, bold_italic: Unset, italic: Unset, regular: "body" })), registered_faces, "/f")) == Value(Family(Registered({ regular: Font.FaceId.from_index(0) })))
+expect inline_scale(Percent(80)) == Percent(80)
+expect international_text(ThaiLatin({ revision: "r", words: ["w"] })) == ThaiLatin({ revision: "r", words: ["w"] })
+expect latin_shaping(NominalGlyphs) == NominalGlyphs
+expect link_style({ color: Unset, underline: Set(Underline({ offset: pt(1), thickness: Millipoints(500) })) }) == { underline: Underline({ offset: Layout.Unit.points(1), thickness: Layout.Unit.millipoints(500) }) }
+expect page_margin({ bottom: Unset, left: Set(pt(10)), right: Unset, top: Unset }) == { left: Layout.Unit.points(10) }
+expect value(source_default(BuiltIn({ family: Mono, style: Bold }), [], "/s")) == Value(BuiltIn({ family: Mono, style: Bold }))
+expect {
+	wire = { body_fills: Set({ even: Set(Fill(black)), odd: Unset }), body_rule: Unset, cell_padding: Set(pt(2)), column_rule: Set(NoRule), footer_fill: Unset, frame: Set(Rule({ color: black, width: pt(1) })), header_color: Unset, header_fill: Unset, row_gap: Unset, row_header_color: Unset, rule: Unset }
+	table_style(wire) == { body_fills: { even: Fill(Color.srgb8({ blue: 0, green: 0, red: 0 })) }, cell_padding: Layout.Unit.points(2), frame: Rule({ color: Color.srgb8({ blue: 0, green: 0, red: 0 }), width: Layout.Unit.points(1) }) }
+}
+expect table_fill(NoFill) == NoFill
+expect table_rule(NoRule) == NoRule
+expect theme_scope({ code: Unset, emphasis: Unset, link: Unset, quote: Unset, strong: Set(Themed(black)), text: Unset }) == { strong: Themed(Color.srgb8({ blue: 0, green: 0, red: 0 })) }
+
+# Document
+
+expect {
+	wire = {
+		..no_document,
+		contents: [DestinationHeading({ level: 1, name: "intro", text: "Intro" })],
+		created: Set("2026-09-14T00:00:00Z"),
+		outline: Set([{ depth: 0, destination: "intro", open: True, title: "Intro" }]),
+		page_labels: Set([{ prefix: "p-", start_number: 1, start_page: 0, style: RomanLower }]),
+	}
+	expected = Pdf.document({
+		contents: [Pdf.destination_heading({ level: 1, name: "intro", text: "Intro" })],
+		created: Explicit("2026-09-14T00:00:00Z"),
+		language: "en",
+		outline: [{ depth: 0, destination: "intro", open: True, title: "Intro" }],
+		page_labels: [{ prefix: "p-", start_number: 1, start_page: 0, style: RomanLower }],
+		title: "t",
+	})
+	match ToDocument.document(wire, []) {
+		Ok(found) => same_pdf(found, expected, test_options)
+		Err(_) => False
+	}
+}
+expect {
+	file = { bytes: "pixel", description: "Raw pixel", filename: "pixel.bin", media_type: "application/octet-stream", modified: "2026-01-01T00:00:00Z", necessity: Supplemental, relationship: Data }
+	expected = flow([Pdf.title("t")]).with_associated_files([{ bytes: [200, 30, 40], description: "Raw pixel", filename: "pixel.bin", media_type: "application/octet-stream", modified: "2026-01-01T00:00:00Z", necessity: Supplemental, relationship: Data }])
+	match map_document({ ..no_document, associated_files: Set([file]) }, test_context, "/document") {
+		Ok(found) => same_pdf(found, expected, { profile: ArchiveWithFiles })
+		Err(_) => False
+	}
+}
+expect failure(associated_file({ bytes: "absent", description: "d", filename: "f", media_type: "text/plain", modified: "2026-01-01T00:00:00Z", necessity: RequiredToUnderstand, relationship: Source }, test_context, "/a/0")) == Failure("wire.missing_resource", "/a/0/bytes")
+expect outline_entry({ depth: 1, destination: "d", open: False, title: "T" }) == { depth: 1, destination: "d", open: False, title: "T" }
+expect page_label_range({ prefix: "", start_number: 3, start_page: 2, style: LettersUpper }) == { prefix: "", start_number: 3, start_page: 2, style: LettersUpper }
+expect {
+	footer = { ..no_region, center: Set([Text([Text("Page "), PageNumber(Decimal), Text(" of "), TotalPages(Decimal)])]) }
+	header = { ..no_region, height: pt(60), backdrop: Set(box_drawing), end: Set([Drawing(box_drawing), Text([ReservedWidth({ align: End, contents: [PageLabel], width: pt(40) })])]), slot_inset: Set(pt(2)) }
+	wire = { continuation: { footer: Set(footer), gap: Set(pt(6)), header: Unset }, first: { footer: Set(footer), gap: Unset, header: Set(header), lead: Set({ contents: [Paragraph({ text: "Lead" })], height: pt(30) }) } }
+	direct_footer = Pdf.region({ center: [Pdf.furniture_text([Pdf.text("Page "), Pdf.page_number(Decimal), Pdf.text(" of "), Pdf.total_pages(Decimal)])], height: 24 })
+	direct_header = Pdf.region({ backdrop: Backdrop(box), end: [Pdf.furniture_image(box), Pdf.furniture_text([Pdf.reserved_width({ align: End, contents: [Pdf.page_label], width: 40 })])], height: 60, slot_inset: 2 })
+	expected = Pdf.document({
+		contents: [Pdf.title("t")],
+		language: "en",
+		page_templates: Templates({ continuation: Pdf.page_template({ footer: direct_footer, gap: 6 }), first: Pdf.first_page_template({ footer: direct_footer, header: direct_header, lead: Pdf.lead_region(30, [Pdf.paragraph("Lead")]) }) }),
+		title: "t",
+	})
+	match map_document({ ..no_document, page_templates: Set(wire) }, test_context, "/document") {
+		Ok(found) => same_pdf(found, expected, test_options)
+		Err(_) => False
+	}
+}
+expect failure(page_templates({ continuation: { footer: Unset, gap: Unset, header: Unset }, first: { footer: Unset, gap: Unset, header: Set({ ..no_region, backdrop: Set({ commands: [Image({ image: JpegSrgb({ bytes: "absent", orientation: RequireDisplayReady }), placement: wire_rect(0, 0, 1, 1) })] }) }), lead: Unset } }, test_context, "/p")) == Failure("wire.missing_resource", "/p/first/header/backdrop/commands/0/image/bytes")
+expect first_page_template({ footer: Unset, gap: Unset, header: Unset, lead: Unset }, test_context, "/p").is_ok()
+expect page_template({ footer: Set(no_region), gap: Unset, header: Unset }, test_context, "/p").is_ok()
+expect optional_region(Unset, Pdf.no_region, test_context, "/r").is_ok()
+expect failure(region({ ..no_region, start: Set([Drawing({ commands: [Image({ image: JpegSrgb({ bytes: "absent", orientation: RequireDisplayReady }), placement: wire_rect(0, 0, 1, 1) })] })]) }, test_context, "/r")) == Failure("wire.missing_resource", "/r/start/0/drawing/commands/0/image/bytes")
+expect value(furniture_list([Text([Text("x")]), Drawing(box_drawing)], test_context, "/f").map_ok(|items| items.len())) == Value(2)
+
+# Blocks
+
+expect renders_as(blocks([Title({ text: "A" }), Paragraph({ text: "B" })], test_context, "/c"), [Pdf.title("A"), Pdf.paragraph("B")])
+expect renders_as(one(AnchoredFigure({ alt: "Box", anchor: [Text("See:")], caption: "Figure 1", drawing: box_drawing })), [Pdf.anchored_figure([Pdf.text("See:")], { alt: "Box", caption: "Figure 1", drawing: box })])
+expect renders_as(one(Bibliography({ entries: [{ target: "smith", text: "Smith 2020" }] })), [Pdf.bibliography([{ target: "smith", text: "Smith 2020" }])])
+expect renders_as(one(BulletList({ items: [{ contents: [Paragraph({ text: "a" })] }] })), [Pdf.bullet_list([Pdf.list_item([Pdf.paragraph("a")])])])
+expect renders_as(one(Bullets({ items: ["a", "b"] })), [Pdf.bullets(["a", "b"])])
+expect renders_as(
+	one(Callout({ contents: [Paragraph({ text: "Note" })], fragmentation: Set(Unsplittable), name: "Note", padding: Set(pt(6)), panel: Set({ border: NoBorder, fill: Fill(black) }) })),
+	[Pdf.callout({ contents: [Pdf.paragraph("Note")], fragmentation: Unsplittable, name: "Note", padding: 6, panel: { border: NoBorder, fill: Fill(Color.srgb8({ blue: 0, green: 0, red: 0 })) } })],
+)
+expect renders_as(
+	blocks([ContentsEntry({ gap: Unset, indent: Set(pt(4)), leader: Set(Dots), reference: { align: Unset, destination: "intro", numbering: Unset, width: pt(36) }, title: [Text("Intro")] }), DestinationHeading({ level: 1, name: "intro", text: "Intro" })], test_context, "/c"),
+	[Pdf.contents_entry({ indent: 4, leader: Dots, reference: { destination: "intro", width: 36 }, title: [Pdf.text("Intro")] }), Pdf.destination_heading({ level: 1, name: "intro", text: "Intro" })],
+)
+expect renders_as(
+	blocks([Decoration({ above: Set(pt(2)), below: Unset, drawing: box_drawing, layer: Set(Behind) }), Paragraph({ text: "After" })], test_context, "/c"),
+	[Pdf.decoration({ above: 2, drawing: box, layer: Behind }), Pdf.paragraph("After")],
+)
+expect renders_as(one(DestinationParagraph({ name: "p", text: "Para" })), [Pdf.destination_paragraph({ name: "p", text: "Para" })])
+expect renders_as(one(Division({ contents: [Paragraph({ text: "a" })] })), [Pdf.division([Pdf.paragraph("a")])])
+expect renders_as(one(Figure({ alt: "Box", caption: Caption("Fig"), drawing: box_drawing, fit: Set(ScaleToFit({ minimum_percent: 50 })) })), [Pdf.figure({ alt: "Box", caption: Pdf.caption("Fig"), drawing: box, fit: ScaleToFit({ minimum_percent: 50 }) })])
+expect renders_as(
+	blocks([RichParagraph({ inlines: [Text("Claim "), FootnoteMarker({ id: "n1", text: "[1]" })] }), FootnoteDefinition({ body: "Source.", id: "n1", label: "[1]" })], test_context, "/c"),
+	[Pdf.rich_paragraph([Pdf.text("Claim "), Pdf.footnote_marker({ id: "n1", text: "[1]" })]), Pdf.footnote_definition({ body: "Source.", id: "n1", label: "[1]" })],
+)
+expect renders_as(
+	blocks([GeneratedContents({ depth: Set(2), gap: Unset, indent_step: Unset, leader: Set(Dots), numbering: Unset, overrides: Set([{ target: "intro", title: "Start" }]), page_width: Unset, scope: Unset }), DestinationHeading({ level: 1, name: "intro", text: "Intro" })], test_context, "/c"),
+	[Pdf.generated_contents({ depth: 2, leader: Dots, overrides: [{ target: "intro", title: "Start" }] }), Pdf.destination_heading({ level: 1, name: "intro", text: "Intro" })],
+)
+expect renders_as(one(Heading({ level: 1, text: "H" })), [Pdf.heading(1, "H")])
+expect renders_as(
+	blocks([DestinationParagraph({ name: "p", text: "Para" }), Index({ entries: [{ destinations: ["p"], term: "para" }], numbering: Set(Physical), page_width: Unset })], test_context, "/c"),
+	[Pdf.destination_paragraph({ name: "p", text: "Para" }), Pdf.index({ entries: [{ destinations: ["p"], term: "para" }], numbering: Physical })],
+)
+expect renders_as(
+	blocks([DestinationParagraph({ name: "p", text: "Para" }), InternalLink({ destination: "p", text: "Back" })], test_context, "/c"),
+	[Pdf.destination_paragraph({ name: "p", text: "Para" }), Pdf.internal_link({ destination: "p", text: "Back" })],
+)
+expect renders_as(one(KeepTogether({ contents: [Paragraph({ text: "a" }), Paragraph({ text: "b" })] })), [Pdf.keep_together([Pdf.paragraph("a"), Pdf.paragraph("b")])])
+expect renders_as(
+	blocks([KeepWithNext({ contents: [Paragraph({ text: "a" })], keep: Required }), Paragraph({ text: "b" })], test_context, "/c"),
+	[Pdf.keep_with_next(Required, Pdf.paragraph("a")), Pdf.paragraph("b")],
+)
+expect failure(one(KeepWithNext({ contents: [], keep: Preferred }))) == Failure("wire.keep_with_next_contents", "/b/contents")
+expect renders_as(one(Link({ text: "Site", uri: "https://example.org" })), [Pdf.link({ text: "Site", uri: "https://example.org" })])
+expect renders_as(one(MultiColumn({ contents: [Paragraph({ text: "a" })], first: pt(200), gutter: pt(20), second: pt(200) })), [Pdf.multi_column({ contents: [Pdf.paragraph("a")], first: 200, gutter: 20, second: 200 })])
+expect renders_as(one(NumberedList({ items: [{ contents: [Paragraph({ text: "a" })] }], start: Set(3), style: Set(LowerRoman) })), [Pdf.numbered_list({ start: 3, style: LowerRoman }, [Pdf.list_item([Pdf.paragraph("a")])])])
+expect renders_as(blocks([Paragraph({ text: "a" }), PageBreak({ page_break: True }), Paragraph({ text: "b" })], test_context, "/c"), [Pdf.paragraph("a"), Pdf.page_break, Pdf.paragraph("b")])
+expect failure(one(PageBreak({ page_break: False }))) == Failure("wire.page_break_placeholder", "/b/page_break")
+expect renders_as(
+	one(PageScope({ contents: [Paragraph({ text: "a" })], page_templates: Set({ continuation: { footer: Unset, gap: Set(pt(4)), header: Unset }, opening: { footer: Unset, gap: Unset, header: Unset } }), running_label: Set("Ch 1") })),
+	[Pdf.page_scope({ page_templates: Templates({ continuation: Pdf.page_template({ gap: 4 }), opening: Pdf.page_template({}) }), running_label: Label("Ch 1") }, [Pdf.paragraph("a")])],
+)
+expect renders_as(one(Part({ contents: [Paragraph({ text: "a" })] })), [Pdf.part([Pdf.paragraph("a")])])
+expect renders_as(one(Scoped({ contents: [Paragraph({ text: "a" })], scope: { code: Unset, emphasis: Unset, link: Unset, quote: Unset, strong: Unset, text: Set(Themed(black)) } })), [Pdf.scoped({ text: Themed(Color.srgb8({ blue: 0, green: 0, red: 0 })) }, [Pdf.paragraph("a")])])
+expect renders_as(one(Section({ contents: [Paragraph({ text: "a" })] })), [Pdf.section([Pdf.paragraph("a")])])
+expect renders_as(blocks([Paragraph({ text: "a" }), Spacer({ amount: pt(12) }), Paragraph({ text: "b" })], test_context, "/c"), [Pdf.paragraph("a"), Pdf.spacer(12), Pdf.paragraph("b")])
+expect renders_as(one(Table(small_table([text_cell("x")]))), [direct_table([Pdf.cell([Pdf.text("x")])])])
+expect renders_as(one(Title({ text: "T" })), [Pdf.title("T")])
+expect renders_as(
+	one(SourceBlock({ background: Set(Srgb8({ blue: 240, green: 240, red: 240 })), color: Unset, face: Set(BuiltIn({ family: Mono, style: Regular })), foregrounds: Set([{ color: black, end: 3, start: 0 }]), fragmentation: Unset, leading: Unset, padding: Set(pt(4)), size: Unset, tabs: Set(ExpandTo(2)), text: "let x = 1", wrap: Set(Wrap) })),
+	[Pdf.source_block({ background: Background(Color.srgb8({ blue: 240, green: 240, red: 240 })), face: BuiltIn({ family: Mono, style: Regular }), foregrounds: [{ color: Color.srgb8({ blue: 0, green: 0, red: 0 }), end: 3, start: 0 }], padding: 4, tabs: ExpandTo(2), text: "let x = 1", wrap: Wrap })],
+)
+expect failure(block(SourceBlock({ background: Unset, color: Unset, face: Set(Face("x")), foregrounds: Unset, fragmentation: Unset, leading: Unset, padding: Unset, size: Unset, tabs: Unset, text: "x", wrap: Unset }), test_context, "/b")) == Failure("wire.unknown_face", "/b/face/face")
+expect value(list_items([{ contents: [Paragraph({ text: "a" })] }], test_context, "/i").map_ok(|items| items.len())) == Value(1)
+expect number_style(UpperAlpha) == UpperAlpha
+expect keep(Preferred) == Preferred
+expect fragmentation(Lines) == Lines
+expect callout_panel({ border: Border({ color: black, width: pt(1) }), fill: NoFill }) == { border: Border({ color: Color.srgb8({ blue: 0, green: 0, red: 0 }), width: Layout.Unit.points(1) }), fill: NoFill }
+expect leader(NoLeader) == NoLeader
+expect renders_as(one(Figure({ alt: "Box", caption: NoCaption, drawing: box_drawing, fit: Unset })), [Pdf.figure({ alt: "Box", caption: caption(NoCaption), drawing: box })])
+expect figure_fit(Exact) == Exact
+expect {
+	mapped = generated_contents({ depth: Unset, gap: Set(pt(3)), indent_step: Unset, leader: Unset, numbering: Set(PageLabel), overrides: Unset, page_width: Unset, scope: Set(Under("intro")) })
+	mapped.gap == Layout.Unit.points(3) and mapped.numbering == PageLabel and mapped.depth == 6 and mapped.scope == Under("intro")
+}
+expect value(source_block({ background: Unset, color: Unset, face: Unset, foregrounds: Unset, fragmentation: Set(Unsplittable), leading: Unset, padding: Unset, size: Set(pt(8)), tabs: Unset, text: "x", wrap: Unset }, [], "/s").map_ok(|props| props.size == Layout.Unit.points(8) and props.fragmentation == Unsplittable and props.leading == Layout.Unit.points(12))) == Value(True)
+
+# Inline content
+
+expect {
+	wire = [
+		Text("a "),
+		Emphasis([Text("em")]),
+		Text(" "),
+		Code("x"),
+		Text(" "),
+		Quote([Text("q")]),
+		LineBreak,
+		InLanguage({ contents: [Text("bonjour")], tag: "fr" }),
+		Text(" "),
+		Expansion({ expanded: "Goods and Services Tax", text: "GST" }),
+		Text(" "),
+		InlineLink({ contents: [Text("site")], uri: "https://example.org" }),
+		Text(" "),
+		InlineInternalLink({ contents: [Text("back")], destination: "p" }),
+		Text(" "),
+		Citation({ target: "smith", text: "[S]" }),
+		Text(" "),
+		PageReference({ align: Unset, destination: "p", numbering: Unset, width: pt(30) }),
+		Text(" "),
+		FlowPageReference({ destination: "p", numbering: Set(Physical) }),
+	]
+	expected = [
+		Pdf.text("a "),
+		Pdf.emphasis([Pdf.text("em")]),
+		Pdf.text(" "),
+		Pdf.code("x"),
+		Pdf.text(" "),
+		Pdf.quote([Pdf.text("q")]),
+		Pdf.line_break,
+		Pdf.in_language("fr", [Pdf.text("bonjour")]),
+		Pdf.text(" "),
+		Pdf.expansion({ expanded: "Goods and Services Tax", text: "GST" }),
+		Pdf.text(" "),
+		Pdf.inline_link([Pdf.text("site")], "https://example.org"),
+		Pdf.text(" "),
+		Pdf.inline_internal_link([Pdf.text("back")], "p"),
+		Pdf.text(" "),
+		Pdf.citation({ target: "smith", text: "[S]" }),
+		Pdf.text(" "),
+		Pdf.page_reference({ destination: "p", width: 30 }),
+		Pdf.text(" "),
+		Pdf.flow_page_reference({ destination: "p", numbering: Physical }),
+	]
+	renders_as(
+		blocks([DestinationParagraph({ name: "p", text: "Para" }), RichParagraph({ inlines: wire }), Bibliography({ entries: [{ target: "smith", text: "Smith 2020" }] })], test_context, "/c"),
+		[Pdf.destination_paragraph({ name: "p", text: "Para" }), Pdf.rich_paragraph(expected), Pdf.bibliography([{ target: "smith", text: "Smith 2020" }])],
+	)
+}
+expect renders_as(one(RichParagraph({ inlines: [Strong([Text("s")]), Text(" t")] })), [Pdf.rich_paragraph([inline(Strong([Text("s")])), Pdf.text(" t")])])
+expect {
+	region_wire = { ..no_region, start: Set([Text([RunningLabel, Text(" "), PageLabel])]) }
+	page_wire = { footer: Unset, gap: Unset, header: Set(region_wire) }
+	direct = Pdf.page_template({ header: Pdf.region({ height: 24, start: [Pdf.furniture_text([Pdf.running_label, Pdf.text(" "), Pdf.page_label])] }) })
+	expected = Pdf.document({ contents: [Pdf.page_scope({ running_label: Label("One") }, [Pdf.paragraph("a")])], language: "en", page_templates: Templates({ continuation: direct, first: Pdf.first_page_template({}) }), title: "t" })
+	wire = { ..no_document, contents: [PageScope({ contents: [Paragraph({ text: "a" })], page_templates: Unset, running_label: Set("One") })], page_templates: Set({ continuation: page_wire, first: { footer: Unset, gap: Unset, header: Unset, lead: Unset } }) }
+	match map_document(wire, test_context, "/document") {
+		Ok(found) => same_pdf(found, expected, test_options)
+		Err(_) => False
+	}
+}
+expect page_reference_numbering(PageLabel) == PageLabel
+expect {
+	mapped = page_reference({ align: Set(Start), destination: "d", numbering: Set(PageLabel), width: Millipoints(36500) })
+	mapped.align == Start and mapped.destination == "d" and mapped.numbering == PageLabel and mapped.width == Layout.Unit.millipoints(36500)
+}
+
+# Tables
+
+expect {
+	wire = {
+		body_rows: [{ cells: [Header({ inlines: [Text("Row")], layout: Set({ align: Set(Aligned(End)), column_span: Unset, fill: Set(black), headers: Unset, key: Set("r1"), row_span: Unset }), scope: Row }), Data({ inlines: [Text("1")], layout: Set({ align: Unset, column_span: Unset, fill: Unset, headers: Set(["c1", "r1"]), key: Unset, row_span: Unset }) })] }],
+		caption: Caption("Cap"),
+		columns: [{ align: Start, width: Content }, { align: End, width: Fixed(pt(60)) }],
+		footer_rows: Set([{ cells: [text_cell("f"), text_cell("g")] }]),
+		header_rows: Set([{ cells: [Header({ inlines: [], layout: Unset, scope: Both }), Header({ inlines: [Text("Col")], layout: Set({ align: Unset, column_span: Unset, fill: Unset, headers: Unset, key: Set("c1"), row_span: Unset }), scope: Column })] }]),
+		row_split: Set(SplitRows),
+	}
+	direct = Pdf.table({
+		body_rows: [Pdf.row([Pdf.header_cell_with([Pdf.text("Row")], { layout: { align: Aligned(End), fill: CellFill(Color.srgb8({ blue: 0, green: 0, red: 0 })), key: Named("r1") }, scope: Row }), Pdf.cell_with([Pdf.text("1")], { headers: Explicit(["c1", "r1"]) })])],
+		caption: Pdf.caption("Cap"),
+		columns: [{ align: Start, width: Content }, { align: End, width: Fixed(60) }],
+		footer_rows: [Pdf.row([Pdf.cell([Pdf.text("f")]), Pdf.cell([Pdf.text("g")])])],
+		header_rows: [Pdf.row([Pdf.header_cell(Both, []), Pdf.header_cell_with([Pdf.text("Col")], { layout: { key: Named("c1") }, scope: Column })])],
+		row_split: SplitRows,
+	})
+	renders_as(one(Table(wire)), [direct])
+}
+expect {
+	mapped = table(small_table([text_cell("x")]))
+	mapped.row_split == KeepRows and mapped.footer_rows.len() == 0 and mapped.columns.len() == 1
+}
+expect column({ align: Center, width: Fixed(pt(5)) }) == { align: Center, width: Fixed(Layout.Unit.points(5)) }
+expect renders_as(one(Table({ ..small_table([text_cell("a"), text_cell("b")]), body_rows: [{ cells: [text_cell("a"), text_cell("b")] }] })), [direct_table([Pdf.cell([Pdf.text("a")]), Pdf.cell([Pdf.text("b")])])])
+expect renders_as(one(Table(small_table([column_header("h")]))), [direct_table([cell(column_header("h"))])])
+expect {
+	_ = row({ cells: [text_cell("a")] })
+	True
+}
+expect scope(Both) == Both
+expect {
+	mapped = cell_props({ align: Set(FirstColumn), column_span: Set(2), fill: Unset, headers: Unset, key: Unset, row_span: Set(3) })
+	mapped.align == FirstColumn and mapped.column_span == 2 and mapped.row_span == 3 and mapped.headers == FromScopes and mapped.key == Unnamed
+}
+
+# Drawings and images
+
+expect {
+	segments = [MoveTo({ x: pt(2), y: pt(2) }), LineTo({ x: pt(30), y: pt(2) }), CubicTo({ control_1: { x: pt(30), y: pt(10) }, control_2: { x: pt(20), y: pt(20) }, end: { x: pt(10), y: pt(20) } }), Close, Rectangle(wire_rect(2, 2, 5, 5))]
+	label_wire = { align: Set(Center), color: Unset, origin: { x: pt(20), y: pt(5) }, size: pt(8), text: "L" }
+	wire = {
+		commands: [
+			Path({ path: segments, style: { fill: Set(black), stroke: Set({ color: black, width: pt(1) }) } }),
+			Group({ drawing: box_drawing, offset: { x: pt(2), y: pt(2) } }),
+			Image({ image: Rgb8({ alpha: Set({ bytes: "alpha", row_stride: 1 }), dimensions: { height: 1, width: 1 }, pixels: "pixel", row_stride: 3 }), placement: wire_rect(0, 0, 10, 10) }),
+			Text({ label: label_wire, role: Unset }),
+			Text({ label: label_wire, role: Set(Strong) }),
+		],
+	}
+	ink = Color.srgb8({ blue: 0, green: 0, red: 0 })
+	path_value = Scene.PathBuilder.start.move_to(Layout.point({ x: 2, y: 2 })).line_to(Layout.point({ x: 30, y: 2 })).cubic_to({ control_1: Layout.point({ x: 30, y: 10 }), control_2: Layout.point({ x: 20, y: 20 }), end: Layout.point({ x: 10, y: 20 }) }).close().rectangle(Layout.rect({ x: 2, y: 2, width: 5, height: 5 })).finish()
+	label_value : Scene.Label
+	label_value = { align: Center, origin: Layout.point({ x: 20, y: 5 }), size: 8, text: "L" }
+	image = Image.Source.rgb8({ alpha: PackedAlpha({ bytes: [128], row_stride: 1 }), dimensions: { height: 1, width: 1 }, pixels: [200, 30, 40], row_stride: 3 })
+	expected = Scene.Drawing.empty
+		.path({ path: path_value, style: { fill: AuthorSolidFill(ink), stroke: AuthorSolidStroke({ color: ink, width: 1 }) } })
+		.group({ drawing: box, offset: Layout.point({ x: 2, y: 2 }) })
+		.image({ image, placement: Layout.rect({ x: 0, y: 0, width: 10, height: 10 }) })
+		.text(label_value)
+		.text_in({ label: label_value, role: Strong })
+	match drawing(wire, test_context, "/d") {
+		Ok(found) => same_pdf(flow([Pdf.figure({ alt: "Chart", caption: Pdf.no_caption, drawing: found })]), flow([Pdf.figure({ alt: "Chart", caption: Pdf.no_caption, drawing: expected })]), test_options)
+		Err(_) => False
+	}
+}
+expect failure(drawing({ commands: [Group({ drawing: { commands: [Image({ image: Gray8({ alpha: Unset, dimensions: { height: 1, width: 1 }, pixels: "absent", row_stride: 1 }), placement: wire_rect(0, 0, 1, 1) })] }, offset: { x: pt(0), y: pt(0) } })] }, test_context, "/d")) == Failure("wire.missing_resource", "/d/commands/0/drawing/commands/0/image/pixels")
+expect {
+	style = path_style({ fill: Unset, stroke: Unset })
+	style.fill == AuthorNoFill and style.stroke == AuthorNoStroke
+}
+expect path_segment(LineTo({ x: pt(1), y: pt(2) })) == LineTo(Layout.point({ x: 1, y: 2 }))
+expect {
+	mapped = label({ align: Unset, color: Unset, origin: { x: pt(1), y: pt(2) }, size: pt(9), text: "x" })
+	mapped.align == Start and mapped.color == Color.srgb8({ blue: 0, green: 0, red: 0 }) and mapped.origin == Layout.point({ x: 1, y: 2 }) and mapped.size == Layout.Unit.points(9) and mapped.text == "x"
+}
+expect inline_role(Code) == Code
+expect failure(image_source(Rgb8({ alpha: Set({ bytes: "absent", row_stride: 1 }), dimensions: { height: 1, width: 1 }, pixels: "pixel", row_stride: 3 }), test_context, "/i")) == Failure("wire.missing_resource", "/i/alpha/bytes")
+expect {
+	mapped = value(image_source(JpegSrgb({ bytes: "pixel", orientation: ApplyBeforePlacement }), test_context, "/i"))
+	match mapped {
+		Value(source) => Image.Source.inspect(source) == JpegSrgbView({ bytes: [200, 30, 40], orientation: ApplyBeforePlacement })
+		Failed => False
+	}
+}
+
+# Resource keys
+
+expect keys_blocks([], [Paragraph({ text: "a" }), Figure({ alt: "a", caption: NoCaption, drawing: { commands: [Image({ image: JpegSrgb({ bytes: "j", orientation: RequireDisplayReady }), placement: wire_rect(0, 0, 1, 1) })] }, fit: Unset })]) == ["j"]
+expect keys_block(["x"], BulletList({ items: [{ contents: [Decoration({ above: Unset, below: Unset, drawing: { commands: [Image({ image: Gray8({ alpha: Unset, dimensions: { height: 1, width: 1 }, pixels: "g", row_stride: 1 }), placement: wire_rect(0, 0, 1, 1) })] }, layer: Unset })] }] })) == ["x", "g"]
+expect keys_items([], [{ contents: [AnchoredFigure({ alt: "a", anchor: [], caption: "c", drawing: { commands: [Image({ image: JpegSrgb({ bytes: "k", orientation: RequireDisplayReady }), placement: wire_rect(0, 0, 1, 1) })] } })] }]) == ["k"]
+expect {
+	backdrop = { commands: [Image({ image: JpegSrgb({ bytes: "b", orientation: RequireDisplayReady }), placement: wire_rect(0, 0, 1, 1) })] }
+	furniture = { commands: [Image({ image: JpegSrgb({ bytes: "f", orientation: RequireDisplayReady }), placement: wire_rect(0, 0, 1, 1) })] }
+	header = { ..no_region, backdrop: Set(backdrop), end: Set([Text([]), Drawing(furniture)]) }
+	lead = { contents: [Figure({ alt: "a", caption: NoCaption, drawing: furniture, fit: Unset })], height: pt(10) }
+	keys_page_templates([], { continuation: { footer: Set(header), gap: Unset, header: Unset }, first: { footer: Unset, gap: Unset, header: Set(header), lead: Set(lead) } }) == ["b", "f", "f", "b", "f"]
+}
+expect keys_page_template([], { footer: Unset, gap: Unset, header: Unset }) == []
+expect keys_optional_region([], Set({ ..no_region, center: Set([Drawing(box_drawing)]) })) == []
+expect keys_drawing([], { commands: [Group({ drawing: { commands: [Image({ image: Rgb8({ alpha: Set({ bytes: "a", row_stride: 1 }), dimensions: { height: 1, width: 1 }, pixels: "p", row_stride: 3 }), placement: wire_rect(0, 0, 1, 1) })] }, offset: { x: pt(0), y: pt(0) } })] }) == ["p", "a"]
+expect keys_block([], PageScope({ contents: [], page_templates: Set({ continuation: { footer: Unset, gap: Unset, header: Set({ ..no_region, backdrop: Set({ commands: [Image({ image: JpegSrgb({ bytes: "s", orientation: RequireDisplayReady }), placement: wire_rect(0, 0, 1, 1) })] }) }) }, opening: { footer: Unset, gap: Unset, header: Unset } }), running_label: Unset })) == ["s"]
+expect pick_map(Set(2), 0, |n| n + 1) == 3
+expect pick(Unset, 4) == 4
+expect {
+	response = rejection(LimitExceeded, "f", "/p", "m")
+	match response.error {
+		LimitExceeded => response.diagnostics.map(|d| d.code) == ["limit_exceeded"]
+		_ => False
+	}
+}

@@ -210,6 +210,9 @@ WireDecode := [].{
 	international_text : JsonTree.Value, Str -> Try(Wire.InternationalText, Decode.Error)
 	international_text = decode_international_text
 
+	jpeg_image : JsonTree.Value, Str -> Try(Wire.JpegImage, Decode.Error)
+	jpeg_image = decode_jpeg_image
+
 	keep : JsonTree.Value, Str -> Try(Wire.Keep, Decode.Error)
 	keep = decode_keep
 
@@ -251,6 +254,9 @@ WireDecode := [].{
 
 	outline_entry : JsonTree.Value, Str -> Try(Wire.OutlineEntry, Decode.Error)
 	outline_entry = decode_outline_entry
+
+	packed_image : JsonTree.Value, Str -> Try(Wire.PackedImage, Decode.Error)
+	packed_image = decode_packed_image
 
 	page_label_range : JsonTree.Value, Str -> Try(Wire.PageLabelRange, Decode.Error)
 	page_label_range = decode_page_label_range
@@ -734,7 +740,9 @@ decode_body_fills_fields = |members, path| {
 decode_border : JsonTree.Value, Str -> Try(Wire.Border, Decode.Error)
 decode_border = |value, path| match Decode.keyed(value, path)? {
 	Keyed("border", payload) => Ok(Border(decode_stroke(payload, Decode.child(path, "border"))?))
+	Bare("border") => Err(Decode.wrong_type(path, "an object with the single key \"border\""))
 	Bare("no_border") => Ok(NoBorder)
+	Keyed("no_border", _) => Err(Decode.wrong_type(path, "the string \"no_border\""))
 	Bare(other) => Err(Decode.unknown_tag(path, other))
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
@@ -823,7 +831,9 @@ decode_callout_panel_fields = |members, path| {
 decode_caption : JsonTree.Value, Str -> Try(Wire.Caption, Decode.Error)
 decode_caption = |value, path| match Decode.keyed(value, path)? {
 	Keyed("caption", payload) => Ok(Caption(Decode.str(payload, Decode.child(path, "caption"))?))
+	Bare("caption") => Err(Decode.wrong_type(path, "an object with the single key \"caption\""))
 	Bare("no_caption") => Ok(NoCaption)
+	Keyed("no_caption", _) => Err(Decode.wrong_type(path, "the string \"no_caption\""))
 	Bare(other) => Err(Decode.unknown_tag(path, other))
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
@@ -853,7 +863,9 @@ decode_cell = |value, path| {
 decode_cell_align : JsonTree.Value, Str -> Try(Wire.CellAlign, Decode.Error)
 decode_cell_align = |value, path| match Decode.keyed(value, path)? {
 	Keyed("aligned", payload) => Ok(Aligned(decode_align(payload, Decode.child(path, "aligned"))?))
+	Bare("aligned") => Err(Decode.wrong_type(path, "an object with the single key \"aligned\""))
 	Bare("first_column") => Ok(FirstColumn)
+	Keyed("first_column", _) => Err(Decode.wrong_type(path, "the string \"first_column\""))
 	Bare(other) => Err(Decode.unknown_tag(path, other))
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
@@ -940,8 +952,11 @@ decode_column_fields = |members, path| {
 decode_column_width : JsonTree.Value, Str -> Try(Wire.ColumnWidth, Decode.Error)
 decode_column_width = |value, path| match Decode.keyed(value, path)? {
 	Bare("content") => Ok(Content)
+	Keyed("content", _) => Err(Decode.wrong_type(path, "the string \"content\""))
 	Keyed("fixed", payload) => Ok(Fixed(decode_length(payload, Decode.child(path, "fixed"))?))
+	Bare("fixed") => Err(Decode.wrong_type(path, "an object with the single key \"fixed\""))
 	Keyed("share", payload) => Ok(Share(Decode.u16(payload, Decode.child(path, "share"))?))
+	Bare("share") => Err(Decode.wrong_type(path, "an object with the single key \"share\""))
 	Bare(other) => Err(Decode.unknown_tag(path, other))
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
@@ -960,7 +975,9 @@ decode_compression = |value, path| {
 decode_contents_scope : JsonTree.Value, Str -> Try(Wire.ContentsScope, Decode.Error)
 decode_contents_scope = |value, path| match Decode.keyed(value, path)? {
 	Keyed("under", payload) => Ok(Under(Decode.str(payload, Decode.child(path, "under"))?))
+	Bare("under") => Err(Decode.wrong_type(path, "an object with the single key \"under\""))
 	Bare("whole_document") => Ok(WholeDocument)
+	Keyed("whole_document", _) => Err(Decode.wrong_type(path, "the string \"whole_document\""))
 	Bare(other) => Err(Decode.unknown_tag(path, other))
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
@@ -1138,7 +1155,9 @@ decode_expansion_fields = |members, path| {
 decode_face_choice : JsonTree.Value, Str -> Try(Wire.FaceChoice, Decode.Error)
 decode_face_choice = |value, path| match Decode.keyed(value, path)? {
 	Keyed("face", payload) => Ok(Face(Decode.str(payload, Decode.child(path, "face"))?))
+	Bare("face") => Err(Decode.wrong_type(path, "an object with the single key \"face\""))
 	Bare("theme_face") => Ok(ThemeFace)
+	Keyed("theme_face", _) => Err(Decode.wrong_type(path, "the string \"theme_face\""))
 	Bare(other) => Err(Decode.unknown_tag(path, other))
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
@@ -1146,8 +1165,11 @@ decode_face_choice = |value, path| match Decode.keyed(value, path)? {
 decode_family_choice : JsonTree.Value, Str -> Try(Wire.FamilyChoice, Decode.Error)
 decode_family_choice = |value, path| match Decode.keyed(value, path)? {
 	Keyed("built_in", payload) => Ok(BuiltIn(decode_font_family(payload, Decode.child(path, "built_in"))?))
+	Bare("built_in") => Err(Decode.wrong_type(path, "an object with the single key \"built_in\""))
 	Bare("from_options") => Ok(FromOptions)
+	Keyed("from_options", _) => Err(Decode.wrong_type(path, "the string \"from_options\""))
 	Keyed("registered", payload) => Ok(Registered(decode_family_faces(payload, Decode.child(path, "registered"))?))
+	Bare("registered") => Err(Decode.wrong_type(path, "an object with the single key \"registered\""))
 	Bare(other) => Err(Decode.unknown_tag(path, other))
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
@@ -1171,7 +1193,9 @@ decode_family_faces_fields = |members, path| {
 decode_family_selection : JsonTree.Value, Str -> Try(Wire.FamilySelection, Decode.Error)
 decode_family_selection = |value, path| match Decode.keyed(value, path)? {
 	Keyed("built_in", payload) => Ok(BuiltIn(decode_font_family(payload, Decode.child(path, "built_in"))?))
+	Bare("built_in") => Err(Decode.wrong_type(path, "an object with the single key \"built_in\""))
 	Keyed("registered", payload) => Ok(Registered(decode_family_faces(payload, Decode.child(path, "registered"))?))
+	Bare("registered") => Err(Decode.wrong_type(path, "an object with the single key \"registered\""))
 	Bare(other) => Err(Decode.unknown_tag(path, other))
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
@@ -1179,7 +1203,9 @@ decode_family_selection = |value, path| match Decode.keyed(value, path)? {
 decode_figure_fit : JsonTree.Value, Str -> Try(Wire.FigureFit, Decode.Error)
 decode_figure_fit = |value, path| match Decode.keyed(value, path)? {
 	Bare("exact") => Ok(Exact)
+	Keyed("exact", _) => Err(Decode.wrong_type(path, "the string \"exact\""))
 	Keyed("scale_to_fit", payload) => Ok(ScaleToFit(decode_scale_to_fit(payload, Decode.child(path, "scale_to_fit"))?))
+	Bare("scale_to_fit") => Err(Decode.wrong_type(path, "an object with the single key \"scale_to_fit\""))
 	Bare(other) => Err(Decode.unknown_tag(path, other))
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
@@ -1187,7 +1213,9 @@ decode_figure_fit = |value, path| match Decode.keyed(value, path)? {
 decode_fill : JsonTree.Value, Str -> Try(Wire.Fill, Decode.Error)
 decode_fill = |value, path| match Decode.keyed(value, path)? {
 	Keyed("fill", payload) => Ok(Fill(decode_color(payload, Decode.child(path, "fill"))?))
+	Bare("fill") => Err(Decode.wrong_type(path, "an object with the single key \"fill\""))
 	Bare("no_fill") => Ok(NoFill)
+	Keyed("no_fill", _) => Err(Decode.wrong_type(path, "the string \"no_fill\""))
 	Bare(other) => Err(Decode.unknown_tag(path, other))
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
@@ -1276,7 +1304,9 @@ decode_font_limits_fields = |members, path| {
 decode_font_selection : JsonTree.Value, Str -> Try(Wire.FontSelection, Decode.Error)
 decode_font_selection = |value, path| match Decode.keyed(value, path)? {
 	Keyed("policy", payload) => Ok(Policy(Decode.list(payload, Decode.child(path, "policy"), Decode.str)?))
+	Bare("policy") => Err(Decode.wrong_type(path, "an object with the single key \"policy\""))
 	Bare("style_faces") => Ok(StyleFaces)
+	Keyed("style_faces", _) => Err(Decode.wrong_type(path, "the string \"style_faces\""))
 	Bare(other) => Err(Decode.unknown_tag(path, other))
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
@@ -1335,7 +1365,9 @@ decode_fragmentation = |value, path| {
 decode_furniture : JsonTree.Value, Str -> Try(Wire.Furniture, Decode.Error)
 decode_furniture = |value, path| match Decode.keyed(value, path)? {
 	Keyed("drawing", payload) => Ok(Drawing(decode_drawing(payload, Decode.child(path, "drawing"))?))
+	Bare("drawing") => Err(Decode.wrong_type(path, "an object with the single key \"drawing\""))
 	Keyed("text", payload) => Ok(Text(Decode.list(payload, Decode.child(path, "text"), decode_inline)?))
+	Bare("text") => Err(Decode.wrong_type(path, "an object with the single key \"text\""))
 	Bare(other) => Err(Decode.unknown_tag(path, other))
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
@@ -1343,7 +1375,9 @@ decode_furniture = |value, path| match Decode.keyed(value, path)? {
 decode_furniture_style : JsonTree.Value, Str -> Try(Wire.FurnitureStyle, Decode.Error)
 decode_furniture_style = |value, path| match Decode.keyed(value, path)? {
 	Bare("body_style") => Ok(BodyStyle)
+	Keyed("body_style", _) => Err(Decode.wrong_type(path, "the string \"body_style\""))
 	Keyed("own", payload) => Ok(Own(decode_text_style(payload, Decode.child(path, "own"))?))
+	Bare("own") => Err(Decode.wrong_type(path, "an object with the single key \"own\""))
 	Bare(other) => Err(Decode.unknown_tag(path, other))
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
@@ -1394,25 +1428,15 @@ decode_image_source = |value, path| {
 	match tag {
 		"gray8" => {
 			Decode.only(members, path, ["alpha", "dimensions", "pixels", "row_stride", "type"])?
-			f_alpha = Decode.optional(members, path, "alpha", decode_alpha_plane)?
-			f_dimensions = Decode.required(members, path, "dimensions", decode_dimensions)?
-			f_pixels = Decode.required(members, path, "pixels", Decode.str)?
-			f_row_stride = Decode.required(members, path, "row_stride", Decode.u64)?
-			Ok(Gray8({ alpha: f_alpha, dimensions: f_dimensions, pixels: f_pixels, row_stride: f_row_stride }))
+			Ok(Gray8(decode_packed_image_fields(members, path)?))
 		}
 		"jpeg_srgb" => {
 			Decode.only(members, path, ["bytes", "orientation", "type"])?
-			f_bytes = Decode.required(members, path, "bytes", Decode.str)?
-			f_orientation = Decode.required(members, path, "orientation", decode_orientation_policy)?
-			Ok(JpegSrgb({ bytes: f_bytes, orientation: f_orientation }))
+			Ok(JpegSrgb(decode_jpeg_image_fields(members, path)?))
 		}
 		"rgb8" => {
 			Decode.only(members, path, ["alpha", "dimensions", "pixels", "row_stride", "type"])?
-			f_alpha = Decode.optional(members, path, "alpha", decode_alpha_plane)?
-			f_dimensions = Decode.required(members, path, "dimensions", decode_dimensions)?
-			f_pixels = Decode.required(members, path, "pixels", Decode.str)?
-			f_row_stride = Decode.required(members, path, "row_stride", Decode.u64)?
-			Ok(Rgb8({ alpha: f_alpha, dimensions: f_dimensions, pixels: f_pixels, row_stride: f_row_stride }))
+			Ok(Rgb8(decode_packed_image_fields(members, path)?))
 		}
 		_ => Err(Decode.unknown_tag(Decode.child(path, "type"), tag))
 	}
@@ -1449,24 +1473,43 @@ decode_index_entry_fields = |members, path| {
 decode_inline : JsonTree.Value, Str -> Try(Wire.Inline, Decode.Error)
 decode_inline = |value, path| match Decode.keyed(value, path)? {
 	Keyed("citation", payload) => Ok(Citation(decode_citation(payload, Decode.child(path, "citation"))?))
+	Bare("citation") => Err(Decode.wrong_type(path, "an object with the single key \"citation\""))
 	Keyed("code", payload) => Ok(Code(Decode.str(payload, Decode.child(path, "code"))?))
+	Bare("code") => Err(Decode.wrong_type(path, "an object with the single key \"code\""))
 	Keyed("emphasis", payload) => Ok(Emphasis(Decode.list(payload, Decode.child(path, "emphasis"), decode_inline)?))
+	Bare("emphasis") => Err(Decode.wrong_type(path, "an object with the single key \"emphasis\""))
 	Keyed("expansion", payload) => Ok(Expansion(decode_expansion(payload, Decode.child(path, "expansion"))?))
+	Bare("expansion") => Err(Decode.wrong_type(path, "an object with the single key \"expansion\""))
 	Keyed("flow_page_reference", payload) => Ok(FlowPageReference(decode_flow_page_reference(payload, Decode.child(path, "flow_page_reference"))?))
+	Bare("flow_page_reference") => Err(Decode.wrong_type(path, "an object with the single key \"flow_page_reference\""))
 	Keyed("footnote_marker", payload) => Ok(FootnoteMarker(decode_footnote_marker(payload, Decode.child(path, "footnote_marker"))?))
+	Bare("footnote_marker") => Err(Decode.wrong_type(path, "an object with the single key \"footnote_marker\""))
 	Keyed("in_language", payload) => Ok(InLanguage(decode_in_language(payload, Decode.child(path, "in_language"))?))
+	Bare("in_language") => Err(Decode.wrong_type(path, "an object with the single key \"in_language\""))
 	Keyed("inline_internal_link", payload) => Ok(InlineInternalLink(decode_inline_internal_link(payload, Decode.child(path, "inline_internal_link"))?))
+	Bare("inline_internal_link") => Err(Decode.wrong_type(path, "an object with the single key \"inline_internal_link\""))
 	Keyed("inline_link", payload) => Ok(InlineLink(decode_inline_link(payload, Decode.child(path, "inline_link"))?))
+	Bare("inline_link") => Err(Decode.wrong_type(path, "an object with the single key \"inline_link\""))
 	Bare("line_break") => Ok(LineBreak)
+	Keyed("line_break", _) => Err(Decode.wrong_type(path, "the string \"line_break\""))
 	Bare("page_label") => Ok(PageLabel)
+	Keyed("page_label", _) => Err(Decode.wrong_type(path, "the string \"page_label\""))
 	Keyed("page_number", payload) => Ok(PageNumber(decode_number_style(payload, Decode.child(path, "page_number"))?))
+	Bare("page_number") => Err(Decode.wrong_type(path, "an object with the single key \"page_number\""))
 	Keyed("page_reference", payload) => Ok(PageReference(decode_page_reference(payload, Decode.child(path, "page_reference"))?))
+	Bare("page_reference") => Err(Decode.wrong_type(path, "an object with the single key \"page_reference\""))
 	Keyed("quote", payload) => Ok(Quote(Decode.list(payload, Decode.child(path, "quote"), decode_inline)?))
+	Bare("quote") => Err(Decode.wrong_type(path, "an object with the single key \"quote\""))
 	Keyed("reserved_width", payload) => Ok(ReservedWidth(decode_reserved_width(payload, Decode.child(path, "reserved_width"))?))
+	Bare("reserved_width") => Err(Decode.wrong_type(path, "an object with the single key \"reserved_width\""))
 	Bare("running_label") => Ok(RunningLabel)
+	Keyed("running_label", _) => Err(Decode.wrong_type(path, "the string \"running_label\""))
 	Keyed("strong", payload) => Ok(Strong(Decode.list(payload, Decode.child(path, "strong"), decode_inline)?))
+	Bare("strong") => Err(Decode.wrong_type(path, "an object with the single key \"strong\""))
 	Keyed("text", payload) => Ok(Text(Decode.str(payload, Decode.child(path, "text"))?))
+	Bare("text") => Err(Decode.wrong_type(path, "an object with the single key \"text\""))
 	Keyed("total_pages", payload) => Ok(TotalPages(decode_number_style(payload, Decode.child(path, "total_pages"))?))
+	Bare("total_pages") => Err(Decode.wrong_type(path, "an object with the single key \"total_pages\""))
 	Bare(other) => Err(Decode.unknown_tag(path, other))
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
@@ -1474,7 +1517,9 @@ decode_inline = |value, path| match Decode.keyed(value, path)? {
 decode_inline_color : JsonTree.Value, Str -> Try(Wire.InlineColor, Decode.Error)
 decode_inline_color = |value, path| match Decode.keyed(value, path)? {
 	Bare("inherited") => Ok(Inherited)
+	Keyed("inherited", _) => Err(Decode.wrong_type(path, "the string \"inherited\""))
 	Keyed("themed", payload) => Ok(Themed(decode_color(payload, Decode.child(path, "themed"))?))
+	Bare("themed") => Err(Decode.wrong_type(path, "an object with the single key \"themed\""))
 	Bare(other) => Err(Decode.unknown_tag(path, other))
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
@@ -1482,8 +1527,11 @@ decode_inline_color = |value, path| match Decode.keyed(value, path)? {
 decode_inline_font : JsonTree.Value, Str -> Try(Wire.InlineFont, Decode.Error)
 decode_inline_font = |value, path| match Decode.keyed(value, path)? {
 	Keyed("face", payload) => Ok(Face(Decode.str(payload, Decode.child(path, "face"))?))
+	Bare("face") => Err(Decode.wrong_type(path, "an object with the single key \"face\""))
 	Keyed("family", payload) => Ok(Family(decode_family_selection(payload, Decode.child(path, "family"))?))
+	Bare("family") => Err(Decode.wrong_type(path, "an object with the single key \"family\""))
 	Bare("inherited") => Ok(Inherited)
+	Keyed("inherited", _) => Err(Decode.wrong_type(path, "the string \"inherited\""))
 	Bare(other) => Err(Decode.unknown_tag(path, other))
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
@@ -1548,7 +1596,9 @@ decode_inline_roles_fields = |members, path| {
 decode_inline_scale : JsonTree.Value, Str -> Try(Wire.InlineScale, Decode.Error)
 decode_inline_scale = |value, path| match Decode.keyed(value, path)? {
 	Bare("inherited") => Ok(Inherited)
+	Keyed("inherited", _) => Err(Decode.wrong_type(path, "the string \"inherited\""))
 	Keyed("percent", payload) => Ok(Percent(Decode.u64(payload, Decode.child(path, "percent"))?))
+	Bare("percent") => Err(Decode.wrong_type(path, "an object with the single key \"percent\""))
 	Bare(other) => Err(Decode.unknown_tag(path, other))
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
@@ -1571,12 +1621,31 @@ decode_inline_style_fields = |members, path| {
 decode_international_text : JsonTree.Value, Str -> Try(Wire.InternationalText, Decode.Error)
 decode_international_text = |value, path| match Decode.keyed(value, path)? {
 	Bare("arabic_latin") => Ok(ArabicLatin)
+	Keyed("arabic_latin", _) => Err(Decode.wrong_type(path, "the string \"arabic_latin\""))
 	Bare("hebrew_latin") => Ok(HebrewLatin)
+	Keyed("hebrew_latin", _) => Err(Decode.wrong_type(path, "the string \"hebrew_latin\""))
 	Bare("hindi_latin") => Ok(HindiLatin)
+	Keyed("hindi_latin", _) => Err(Decode.wrong_type(path, "the string \"hindi_latin\""))
 	Bare("ordinary_text") => Ok(OrdinaryText)
+	Keyed("ordinary_text", _) => Err(Decode.wrong_type(path, "the string \"ordinary_text\""))
 	Keyed("thai_latin", payload) => Ok(ThaiLatin(decode_thai_words(payload, Decode.child(path, "thai_latin"))?))
+	Bare("thai_latin") => Err(Decode.wrong_type(path, "an object with the single key \"thai_latin\""))
 	Bare(other) => Err(Decode.unknown_tag(path, other))
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
+}
+
+decode_jpeg_image : JsonTree.Value, Str -> Try(Wire.JpegImage, Decode.Error)
+decode_jpeg_image = |value, path| {
+	members = Decode.members(value, path)?
+	Decode.only(members, path, ["bytes", "orientation"])?
+	decode_jpeg_image_fields(members, path)
+}
+
+decode_jpeg_image_fields : List(JsonTree.Member), Str -> Try(Wire.JpegImage, Decode.Error)
+decode_jpeg_image_fields = |members, path| {
+	f_bytes = Decode.required(members, path, "bytes", Decode.str)?
+	f_orientation = Decode.required(members, path, "orientation", decode_orientation_policy)?
+	Ok({ bytes: f_bytes, orientation: f_orientation })
 }
 
 decode_keep : JsonTree.Value, Str -> Try(Wire.Keep, Decode.Error)
@@ -1643,7 +1712,9 @@ decode_leader = |value, path| {
 decode_length : JsonTree.Value, Str -> Try(Wire.Length, Decode.Error)
 decode_length = |value, path| match Decode.keyed(value, path)? {
 	Keyed("millipoints", payload) => Ok(Millipoints(Decode.i64(payload, Decode.child(path, "millipoints"))?))
+	Bare("millipoints") => Err(Decode.wrong_type(path, "an object with the single key \"millipoints\""))
 	Keyed("points", payload) => Ok(Points(Decode.i32(payload, Decode.child(path, "points"))?))
+	Bare("points") => Err(Decode.wrong_type(path, "an object with the single key \"points\""))
 	Bare(other) => Err(Decode.unknown_tag(path, other))
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
@@ -1665,7 +1736,9 @@ decode_link_style_fields = |members, path| {
 decode_link_underline : JsonTree.Value, Str -> Try(Wire.LinkUnderline, Decode.Error)
 decode_link_underline = |value, path| match Decode.keyed(value, path)? {
 	Bare("no_underline") => Ok(NoUnderline)
+	Keyed("no_underline", _) => Err(Decode.wrong_type(path, "the string \"no_underline\""))
 	Keyed("underline", payload) => Ok(Underline(decode_underline(payload, Decode.child(path, "underline"))?))
+	Bare("underline") => Err(Decode.wrong_type(path, "an object with the single key \"underline\""))
 	Bare(other) => Err(Decode.unknown_tag(path, other))
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
@@ -1763,6 +1836,22 @@ decode_outline_entry_fields = |members, path| {
 	Ok({ depth: f_depth, destination: f_destination, open: f_open, title: f_title })
 }
 
+decode_packed_image : JsonTree.Value, Str -> Try(Wire.PackedImage, Decode.Error)
+decode_packed_image = |value, path| {
+	members = Decode.members(value, path)?
+	Decode.only(members, path, ["alpha", "dimensions", "pixels", "row_stride"])?
+	decode_packed_image_fields(members, path)
+}
+
+decode_packed_image_fields : List(JsonTree.Member), Str -> Try(Wire.PackedImage, Decode.Error)
+decode_packed_image_fields = |members, path| {
+	f_alpha = Decode.optional(members, path, "alpha", decode_alpha_plane)?
+	f_dimensions = Decode.required(members, path, "dimensions", decode_dimensions)?
+	f_pixels = Decode.required(members, path, "pixels", Decode.str)?
+	f_row_stride = Decode.required(members, path, "row_stride", Decode.u64)?
+	Ok({ alpha: f_alpha, dimensions: f_dimensions, pixels: f_pixels, row_stride: f_row_stride })
+}
+
 decode_page_label_range : JsonTree.Value, Str -> Try(Wire.PageLabelRange, Decode.Error)
 decode_page_label_range = |value, path| {
 	members = Decode.members(value, path)?
@@ -1838,10 +1927,15 @@ decode_page_reference_numbering = |value, path| {
 decode_page_size : JsonTree.Value, Str -> Try(Wire.PageSize, Decode.Error)
 decode_page_size = |value, path| match Decode.keyed(value, path)? {
 	Bare("a4") => Ok(A4)
+	Keyed("a4", _) => Err(Decode.wrong_type(path, "the string \"a4\""))
 	Bare("a4_landscape") => Ok(A4Landscape)
+	Keyed("a4_landscape", _) => Err(Decode.wrong_type(path, "the string \"a4_landscape\""))
 	Keyed("custom", payload) => Ok(Custom(decode_size(payload, Decode.child(path, "custom"))?))
+	Bare("custom") => Err(Decode.wrong_type(path, "an object with the single key \"custom\""))
 	Bare("letter") => Ok(Letter)
+	Keyed("letter", _) => Err(Decode.wrong_type(path, "the string \"letter\""))
 	Bare("letter_landscape") => Ok(LetterLandscape)
+	Keyed("letter_landscape", _) => Err(Decode.wrong_type(path, "the string \"letter_landscape\""))
 	Bare(other) => Err(Decode.unknown_tag(path, other))
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
@@ -1878,10 +1972,15 @@ decode_page_templates_fields = |members, path| {
 decode_path_segment : JsonTree.Value, Str -> Try(Wire.PathSegment, Decode.Error)
 decode_path_segment = |value, path| match Decode.keyed(value, path)? {
 	Bare("close") => Ok(Close)
+	Keyed("close", _) => Err(Decode.wrong_type(path, "the string \"close\""))
 	Keyed("cubic_to", payload) => Ok(CubicTo(decode_cubic_to(payload, Decode.child(path, "cubic_to"))?))
+	Bare("cubic_to") => Err(Decode.wrong_type(path, "an object with the single key \"cubic_to\""))
 	Keyed("line_to", payload) => Ok(LineTo(decode_point(payload, Decode.child(path, "line_to"))?))
+	Bare("line_to") => Err(Decode.wrong_type(path, "an object with the single key \"line_to\""))
 	Keyed("move_to", payload) => Ok(MoveTo(decode_point(payload, Decode.child(path, "move_to"))?))
+	Bare("move_to") => Err(Decode.wrong_type(path, "an object with the single key \"move_to\""))
 	Keyed("rectangle", payload) => Ok(Rectangle(decode_rect(payload, Decode.child(path, "rectangle"))?))
+	Bare("rectangle") => Err(Decode.wrong_type(path, "an object with the single key \"rectangle\""))
 	Bare(other) => Err(Decode.unknown_tag(path, other))
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
@@ -2113,7 +2212,9 @@ decode_source_budgets_fields = |members, path| {
 decode_source_default : JsonTree.Value, Str -> Try(Wire.SourceDefault, Decode.Error)
 decode_source_default = |value, path| match Decode.keyed(value, path)? {
 	Keyed("built_in", payload) => Ok(BuiltIn(decode_built_in_face(payload, Decode.child(path, "built_in"))?))
+	Bare("built_in") => Err(Decode.wrong_type(path, "an object with the single key \"built_in\""))
 	Keyed("face", payload) => Ok(Face(Decode.str(payload, Decode.child(path, "face"))?))
+	Bare("face") => Err(Decode.wrong_type(path, "an object with the single key \"face\""))
 	Bare(other) => Err(Decode.unknown_tag(path, other))
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
@@ -2121,8 +2222,11 @@ decode_source_default = |value, path| match Decode.keyed(value, path)? {
 decode_source_face : JsonTree.Value, Str -> Try(Wire.SourceFace, Decode.Error)
 decode_source_face = |value, path| match Decode.keyed(value, path)? {
 	Keyed("built_in", payload) => Ok(BuiltIn(decode_built_in_face(payload, Decode.child(path, "built_in"))?))
+	Bare("built_in") => Err(Decode.wrong_type(path, "an object with the single key \"built_in\""))
 	Keyed("face", payload) => Ok(Face(Decode.str(payload, Decode.child(path, "face"))?))
+	Bare("face") => Err(Decode.wrong_type(path, "an object with the single key \"face\""))
 	Bare("theme_code") => Ok(ThemeCode)
+	Keyed("theme_code", _) => Err(Decode.wrong_type(path, "the string \"theme_code\""))
 	Bare(other) => Err(Decode.unknown_tag(path, other))
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
@@ -2145,7 +2249,9 @@ decode_source_foreground_fields = |members, path| {
 decode_source_tabs : JsonTree.Value, Str -> Try(Wire.SourceTabs, Decode.Error)
 decode_source_tabs = |value, path| match Decode.keyed(value, path)? {
 	Keyed("expand_to", payload) => Ok(ExpandTo(Decode.u16(payload, Decode.child(path, "expand_to"))?))
+	Bare("expand_to") => Err(Decode.wrong_type(path, "an object with the single key \"expand_to\""))
 	Bare("reject_tabs") => Ok(RejectTabs)
+	Keyed("reject_tabs", _) => Err(Decode.wrong_type(path, "the string \"reject_tabs\""))
 	Bare(other) => Err(Decode.unknown_tag(path, other))
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
@@ -2208,7 +2314,9 @@ decode_table_fields = |members, path| {
 decode_table_rule : JsonTree.Value, Str -> Try(Wire.TableRule, Decode.Error)
 decode_table_rule = |value, path| match Decode.keyed(value, path)? {
 	Bare("no_rule") => Ok(NoRule)
+	Keyed("no_rule", _) => Err(Decode.wrong_type(path, "the string \"no_rule\""))
 	Keyed("rule", payload) => Ok(Rule(decode_stroke(payload, Decode.child(path, "rule"))?))
+	Bare("rule") => Err(Decode.wrong_type(path, "an object with the single key \"rule\""))
 	Bare(other) => Err(Decode.unknown_tag(path, other))
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }

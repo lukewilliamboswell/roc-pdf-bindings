@@ -14,7 +14,7 @@ they are the `u32` arguments of `rp_render`, and `0` selects the default.
 | Limit | Bounds | Default | Exceeded |
 | --- | --- | --- | --- |
 | `max_json_bytes` | Size of the request JSON in bytes, checked before parsing | 16 MiB (16,777,216) | `limit_exceeded`, feature `wire.max_json_bytes` |
-| `max_json_depth` | Nesting depth of arrays and objects in the JSON | 128 | `limit_exceeded`, feature `wire.max_json_depth` |
+| `max_json_depth` | Nesting depth of arrays and objects in the JSON; an override is at most 256 | 128 | `limit_exceeded`, feature `wire.max_json_depth` |
 | `max_json_nodes` | Total number of JSON values (objects, arrays, strings, numbers, booleans and nulls) | 1,000,000 | `limit_exceeded`, feature `wire.max_json_nodes` |
 | `max_resource_count` | Entries in the resource table | 1,024 | `limit_exceeded`, feature `wire.max_resource_count` |
 | `max_resource_bytes` | Total bytes of all resources | 256 MiB (268,435,456) | `limit_exceeded`, feature `wire.max_resource_bytes` |
@@ -33,8 +33,8 @@ Pointer `path` where parsing stopped.
   time and memory, not the limit, become the practical constraint.
 - **`max_json_depth`, 128.** roc-pdf's default budgets allow 16 nested
   containers, 4 nested lists and 8 nested inline levels inside a table cell,
-  which is about 80 levels of JSON. 128 leaves room for that. It also keeps
-  the parser's and decoder's recursion well inside the module's 8 MiB stack.
+  which is about 80 levels of JSON. 128 leaves room for that, and is half
+  the ceiling the engines' stacks allow ([The stack](#the-stack)).
 - **`max_json_nodes`, 1,000,000.** Request JSON runs at about one value per
   16 bytes, so at the byte default this limit binds at about the same
   document size. It bounds the parsed tree, which is the largest allocation
@@ -52,17 +52,57 @@ Pointer `path` where parsing stopped.
   cap. The cap is a bound, not a reservation: memory grows only as a render
   needs it.
 
-`wasm32` addresses at most 4 GiB, so an override of `max_memory_bytes` above
-about 3.5 GiB cannot be reached.
-
 ## Overriding a limit
 
 Raise a limit when a legitimate document exceeds it. Lower one to bound
 renders of untrusted input more tightly than the defaults do. Every limit
-accepts any value from 1 to 4,294,967,295. A very large `max_json_depth`
-lets deep input recurse until the module's stack runs out. That ends in a
-trap, not in a wrong result.
+accepts any value from 1 to 4,294,967,295, except `max_json_depth`, which
+accepts 1 to 256 ([The stack](#the-stack)). A larger depth is refused, never
+lowered: the raw module traps with a protocol error, and the wrappers reject
+the value before calling it.
 
 A memory-cap breach traps, because the allocator cannot return an error to
-Roc code. The wrapper discards the instance and reports the breach as a
-limit error.
+Roc code. The host records the trap as a memory-cap trap (`rp_last_trap`
+returns 1; see [contributing.md](contributing.md#traps)), and the wrapper
+discards the instance and reports the breach as a limit error.
+
+## Memory
+
+`max_memory_bytes` counts the bytes of every live Roc allocation, including
+the request JSON and the resources. They are the render's arguments, live
+from `rp_render` to its end, so excluding them would let a caller hold far
+more than the cap. If they alone exceed the cap, `rp_render` traps before
+any Roc code runs. The cap bounds live bytes, not the module's linear memory,
+which also holds the 8 MiB stack and the static data (17.4 MB at start) and
+which the allocator can grow somewhat past live bytes. Linear memory never
+shrinks; the wrappers replace an instance whose memory has grown past a
+threshold.
+
+`wasm32` addresses at most 4 GiB, and the module's memory maximum is 8 MiB
+below that, so the bindings cannot render anything that needs more. An
+override of `max_memory_bytes` above about 3.5 GiB cannot be reached: the
+render traps with the out-of-memory kind (`rp_last_trap` returns 2) when
+linear memory cannot grow, which the wrappers also report as a limit error.
+An embedder's own memory limit, such as a browser's, ends the same way.
+
+## The stack
+
+The module's shadow stack is 8 MiB, at the start of linear memory, so its
+overflow traps. The engine's native stack is smaller and binds first.
+Nesting arrays with `max_json_depth` raised as far as it would go, measured
+on Node 23.9 and wasmtime 51:
+
+| Nesting | Node (default stack, about 1 MB) | wasmtime (default `max_wasm_stack`, 512 KiB) |
+| --- | --- | --- |
+| 700 | parses | parses |
+| 800 to 900 | parses | stack exhausted |
+| 1,500 and more | stack exhausted | stack exhausted |
+
+The parser takes about 700 bytes of native stack per level. 256, the
+ceiling, keeps the deepest request at about a third of wasmtime's default
+stack, leaving the rest to the decoder and roc-pdf, whose own nesting
+budgets bound the document's depth. An exhausted engine stack still ends in
+a trap, never a wrong result, but the host cannot tell it apart from other
+unexpected traps (`rp_last_trap` returns 6), so the wrappers report it as an
+internal error. The wrappers keep the engines' default stacks; a thread with
+a smaller stack than the default lowers the depth that fits.

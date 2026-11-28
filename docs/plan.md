@@ -190,20 +190,23 @@ The constructor functions give the idiomatic feel in each language. Hand-written
 
 ## WASM module
 
-The platform, the exports and the WP0 host are described in [contributing.md](contributing.md#module-abi). What WP5 adds:
+The module is done (WP5). Its ABI (version 3), call protocol, trap kinds,
+memory accounting and the lifecycle rules wrappers follow are in
+[contributing.md](contributing.md#module-abi); the memory, stack and 4 GiB
+limits are in [limits.md](limits.md). Open for later packages:
 
-- **Memory cap semantics.** Decide whether request buffers count against `max_memory_bytes` (today they do), and how a wrapper tells a cap trap from any other trap, for example by reading a host-owned "last trap reason" export after the trap.
-- **Memory cap trap.** `max_memory_bytes` arrives as the last `rp_render` argument (ABI 2); its default lives in `host.zig`.
-- **Leak assertion.** `rp_reset` traps on live allocations only in a debug or safe host build; add such a build to the test harness.
+- **Internal errors in diagnostics.** roc-pdf's `InternalGenerationFailure`
+  arrives as `invalid_document` with code `internal_invariant`. WP7 and WP8
+  report that code as their internal error, as contributing.md says. A
+  separate `internal` value of `Wire.ErrorKind` would say the same in the
+  response itself; WP2 may add it, with the schema and both wrappers
+  following.
+- **Depth at the ceiling.** WP6 adds a corpus document nested as deeply as
+  the facade allows within `max_json_depth` 256, and checks it renders from
+  both runtimes on their default stacks. The ceiling was measured with the
+  WP0 wire types, which do not recurse.
 
-**Instance lifecycle, owned by the wrappers.**
-
-1. Compile the module once per process and cache it.
-2. Create an instance, render, copy the result out, call `rp_reset`.
-3. Reuse the instance for the next call unless its linear memory has grown past a reuse threshold, because WebAssembly memory never shrinks. Past the threshold, drop the instance and create a new one.
-4. After any trap, drop the instance. Report a memory-cap trap as `limit_exceeded` and any other trap as an internal error that asks the user to file a bug.
-
-**Build facts.** `--opt=speed` renders about eight times faster than `--opt=size` at the same module size. The WP0 module is 19,490,859 bytes and builds in about two minutes. The 4 GB address space of `wasm32` is an accepted ceiling; document it as a limit of the bindings.
+**Build facts.** `--opt=speed` renders about eight times faster than `--opt=size` at the same module size. The module is 19,557,795 bytes and builds in about two minutes.
 
 ## npm package
 
@@ -297,7 +300,7 @@ The central check is byte equality: for every corpus document, the module's outp
 - **Mapping coverage.** A test asserts that every tag of every wire union appears in at least one corpus document or rejection test.
 - **Generation drift.** CI regenerates the four files and fails on any diff.
 - **Scaling.** Render a small and a large generated document of the same shape and record JSON parse work and peak live bytes. The purpose is to catch super-linear decoding, not to meet a number.
-- **Memory hygiene.** After `rp_reset` the host reports zero live allocations for every corpus document.
+- **Memory hygiene.** After `rp_reset` the host reports zero live allocations (`rp_heap_stat`) for every corpus document; the raw ABI test checks it for the skeleton, and WP6 extends it to the corpus.
 
 Independent validators such as veraPDF stay optional local tools, as they are in roc-pdf. Byte equality with the package means its conformance evidence carries over without repeating it here.
 
@@ -320,15 +323,14 @@ Three version numbers exist, and each wrapper release bundles one exact module, 
 
 ## Work packages
 
-Ten packages. WP0 (walking skeleton), WP1 (repository and build), WP3 (JSON parser, diagnostics and shim limits) and WP4 (glue spec, schema and decoder) are done; their results are described in [contributing.md](contributing.md).
+Ten packages. WP0 (walking skeleton), WP1 (repository and build), WP3 (JSON parser, diagnostics and shim limits), WP4 (glue spec, schema and decoder) and WP5 (host) are done; their results are described in [contributing.md](contributing.md).
 
 | WP | Outcome | Depends on | Can run beside |
 | --- | --- | --- | --- |
 | 2 | Facade inventory, complete wire types, `ToDocument.roc`, facade limits in `options` |  |  |
-| 5 | Zig host: full ABI, memory cap, lifecycle | 2 |  |
-| 6 | Corpus, native hash generator, fuzz targets | 5 | 7, 8 |
-| 7 | TypeScript emitter and npm package | 5 | 6, 8 |
-| 8 | Python emitter and Python package | 5 | 6, 7 |
+| 6 | Corpus, native hash generator, fuzz targets | 2 | 7, 8 |
+| 7 | TypeScript emitter and npm package | 2 | 6, 8 |
+| 8 | Python emitter and Python package | 2 | 6, 7 |
 | 9 | User guide and release-ready package artifacts | 6, 7, 8 |  |
 
 Every agent reads this document, roc-pdf's `AGENTS.md` and `docs/architecture.adoc`, and the Roc compiler's `src/glue/README.md` before starting. Roc code follows the same rules as roc-pdf: current syntax, uniquely owned accumulators, finite limits with overrides, no silent fallback.
@@ -341,13 +343,6 @@ Files owned: `shim/platform/Wire.roc`, `shim/app/ToDocument.roc`, the coverage l
 - Write `Wire.roc` under the wire-type rules and `ToDocument.roc` over it.
 - Thread the facade's own limits through `options`. The shim limits are done ([limits.md](limits.md)).
 - Done when `roc check` passes, the coverage list has no unexplained gap, and `roc test` covers each mapping function with at least one `expect`.
-
-### WP5: host
-
-Files owned: `shim/host/host.zig` and the module ABI section of `docs/contributing.md`. The seven exports, the counting allocator, the cap and zero-copy input exist; the WASM module section lists what remains.
-
-- Implement the seven exports, the counting allocator and memory cap, zero-copy input through the generated list allocator, and the debug-build leak assertion.
-- Done when a raw WebAssembly test harness, using no wrapper, renders a document, receives diagnostics for a bad one, hits the memory cap as a trap, and reuses an instance for 1,000 renders with stable memory.
 
 ### WP6: corpus and fuzzing
 
@@ -394,7 +389,7 @@ Every question that could have changed the design was settled on 2026-11-28 by e
 | How large is the module? | 19.9 MB raw, 7.0 MB gzipped, 5.0 MB with Brotli. Code is 3.4 MB; 16.4 MB is data, mostly the packaged font families and Unicode tables | Accept for this work. Moving packaged fonts out of the module into resources is the size lever, listed as follow-up |
 | How much memory, and does it leak? | Linear memory peaked at 28 MB for that document. Allocations and deallocations balanced exactly (100,908 each) over six renders in one instance | Reuse instances; default `max_memory_bytes` is 1 GiB (see limits.md) |
 | Is Python cold start acceptable? | `wasmtime compile` took 1.5 s wall time for the module. Node compiled it in about 10 ms | wasmtime's on-disk compilation cache is on by default |
-| Is the default stack enough? | The 8 MB default handled the test document | Keep the default, set it explicitly, and add a deep-nesting corpus case bounded by `max_json_depth` |
+| Is the default stack enough? | The 8 MB default handled the test document. WP5 found the engines' native stacks bind first: wasmtime's default runs out near 750 levels of JSON nesting, Node's near 1,000 | Keep the 8 MiB stack, set it explicitly, and cap `max_json_depth` overrides at 256 (limits.md) |
 | Can package diagnostics point into the caller's JSON? | Yes. roc-pdf diagnostics carry authored paths in `details`, such as `contents[2].inlines[1]` and `contents[0].table.body_rows[0].cells[0]`, plus a code, feature, stage and clause references | Wire field names reuse the package's path segment names, and the shim translates each path to a JSON Pointer |
 
 WP0 repeated the end-to-end path on the pinned nightly and confirmed byte equality with a native build from Node and Python.
@@ -412,7 +407,7 @@ Everything an implementing agent needs that is not in the sections above.
 
 ### State of this repository
 
-WP0, WP1, WP3 and WP4 are done. `corpus/skeleton` renders from Node and Python
+WP0, WP1, WP3, WP4 and WP5 are done. `corpus/skeleton` renders from Node and Python
 through the glue-generated decoder, byte-identical to the native facade
 build, and validates against the generated JSON Schema.
 Toolchain, commands and CI are in [contributing.md](contributing.md). The
@@ -463,6 +458,6 @@ The Roc compiler checkout used was at commit `3ff191391f` (2026-11-19).
 
 ### Order of work
 
-WP2 can run now, and after WP5 so can WP6, WP7 and
-WP8. Publishing to npm and PyPI is not part of this
+WP2 can run now, and after WP2 so can WP6, WP7 and
+WP8; WP7 and WP8 need only the ABI to start. Publishing to npm and PyPI is not part of this
 work and needs the owner's approval.

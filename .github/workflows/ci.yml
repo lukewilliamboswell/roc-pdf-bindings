@@ -67,6 +67,21 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      # The safety-checked host and the probe app are tested here and never
+      # uploaded; the shipped module above is already built.
+      - name: Build the checked host and the probe
+        env:
+          ROC: ${{ steps.roc.outputs.roc }}
+        run: python3 scripts/build.py --debug-host
+
+      - name: Install wasmtime
+        run: python3 -m pip install "wasmtime$(python3 -c 'import json; print(json.load(open("pins.json"))["wasmtime"])')"
+
+      - name: Raw ABI tests on the checked build and the probe
+        run: |
+          node --version
+          python3 scripts/test.py --suite host
+
   native:
     name: Native reference hashes
     runs-on: ubuntu-latest
@@ -117,7 +132,7 @@ jobs:
           name: roc_pdf-wasm
           path: dist
 
-      - name: Render the corpus and rejection cases from Node
+      - name: Render the corpus, rejection and limit cases and run the raw ABI test from Node
         run: |
           node --version
           python scripts/test.py --suite node --module dist/roc_pdf.wasm
@@ -150,5 +165,5 @@ jobs:
         shell: bash
         run: python -m pip install "wasmtime$(python -c 'import json; print(json.load(open("pins.json"))["wasmtime"])')" "jsonschema$(python -c 'import json; print(json.load(open("pins.json"))["jsonschema"])')"
 
-      - name: Render the corpus and rejection cases from Python, validating responses against the schema
+      - name: Render the corpus, rejection and limit cases and run the raw ABI test from Python, validating responses against the schema
         run: python scripts/test.py --suite python --module dist/roc_pdf.wasm

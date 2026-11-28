@@ -34,21 +34,21 @@
     "expect": { "error": "limit_exceeded", "feature": "wire.max_json_depth", "path": "/document/contents/0" }
   },
   {
-    "name": "max_json_nodes: the default rejects a million-element array",
-    "request": { "base": "title", "title": { "zeros": 1000000 } },
-    "expect": { "error": "limit_exceeded", "feature": "wire.max_json_nodes" }
+    "name": "max_json_items: the default rejects an array of 1,000,001 items",
+    "request": { "base": "title", "title": { "zeros": 1000001 } },
+    "expect": { "error": "limit_exceeded", "feature": "wire.max_json_items", "path": "/document/title/1000000" }
   },
   {
-    "name": "max_json_nodes: an override parses it",
-    "request": { "base": "title", "title": { "zeros": 1000000 } },
-    "limits": { "max_json_nodes": 2000000 },
+    "name": "max_json_items: an override parses it",
+    "request": { "base": "title", "title": { "zeros": 1000001 } },
+    "limits": { "max_json_items": 1000001 },
     "expect": { "error": "invalid_request", "feature": "wire.wrong_type", "path": "/document/title" }
   },
   {
-    "name": "max_json_nodes: an override below the skeleton rejects it",
+    "name": "max_json_items: an override below the skeleton rejects it",
     "request": { "base": "skeleton" },
-    "limits": { "max_json_nodes": 10 },
-    "expect": { "error": "limit_exceeded", "feature": "wire.max_json_nodes", "path": "/document/contents/0/text" }
+    "limits": { "max_json_items": 2 },
+    "expect": { "error": "limit_exceeded", "feature": "wire.max_json_items", "path": "" }
   },
   {
     "name": "max_resource_count: the default rejects 1025 resources",

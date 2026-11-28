@@ -577,7 +577,7 @@ fallback_response = {
 			{
 				encoding: Enum,
 				name: "ErrorKind",
-				tags: ["InvalidDocument", "InvalidRequest", "InvalidResource", "LimitExceeded", "UnsupportedFeature"].map(|tag| { json: snake_case(tag), name: tag, payload: NoPayload }),
+				tags: ["Internal", "InvalidDocument", "InvalidRequest", "InvalidResource", "LimitExceeded", "UnsupportedFeature"].map(|tag| { json: snake_case(tag), name: tag, payload: NoPayload }),
 			},
 		),
 		Record(
@@ -662,7 +662,7 @@ leaf_decoder = |leaf| match leaf {
 	Named(name) => decoder_name(name)
 }
 
-## A decoder expression of type `JsonTree.Value, Str -> Try(T, Decode.Error)`.
+## A decoder expression of type `JsonValue, Str -> Try(T, Decode.Error)`.
 ty_decoder : Ty -> Str
 ty_decoder = |ty| {
 	var $expr = leaf_decoder(ty.leaf)
@@ -710,14 +710,14 @@ emit_record : Str, List(Field) -> List(Str)
 emit_record = |name, fields| {
 	fn_name = decoder_name(name)
 	[
-		"${fn_name} : JsonTree.Value, Str -> Try(Wire.${name}, Decode.Error)",
+		"${fn_name} : JsonValue, Str -> Try(Wire.${name}, Decode.Error)",
 		"${fn_name} = |value, path| {",
 		"\tmembers = Decode.members(value, path)?",
 		"\tDecode.only(members, path, ${allowed_list(field_names(fields))})?",
 		"\t${fn_name}_fields(members, path)",
 		"}",
 		"",
-		"${fn_name}_fields : List(JsonTree.Member), Str -> Try(Wire.${name}, Decode.Error)",
+		"${fn_name}_fields : List(Decode.Member), Str -> Try(Wire.${name}, Decode.Error)",
 		"${fn_name}_fields = |members, path| {",
 	]
 	.concat(field_bindings(fields, "\t"))
@@ -729,7 +729,7 @@ emit_enum = |name, tags| {
 	fn_name = decoder_name(name)
 	arms = tags.map(|tag| "\t\t${quote(tag.json)} => Ok(${tag.name})")
 	[
-		"${fn_name} : JsonTree.Value, Str -> Try(Wire.${name}, Decode.Error)",
+		"${fn_name} : JsonValue, Str -> Try(Wire.${name}, Decode.Error)",
 		"${fn_name} = |value, path| {",
 		"\tname = Decode.enum_name(value, path)?",
 		"\tmatch name {",
@@ -742,7 +742,7 @@ emit_tagged : Str, List(Tag) -> Try(List(Str), Str)
 emit_tagged = |name, tags| {
 	fn_name = decoder_name(name)
 	var $lines = [
-		"${fn_name} : JsonTree.Value, Str -> Try(Wire.${name}, Decode.Error)",
+		"${fn_name} : JsonValue, Str -> Try(Wire.${name}, Decode.Error)",
 		"${fn_name} = |value, path| {",
 		"\tmembers = Decode.members(value, path)?",
 		"\ttag = Decode.type_name(members, path)?",
@@ -785,7 +785,7 @@ emit_keyed = |name, tags| {
 		},
 	)
 	[
-		"${fn_name} : JsonTree.Value, Str -> Try(Wire.${name}, Decode.Error)",
+		"${fn_name} : JsonValue, Str -> Try(Wire.${name}, Decode.Error)",
 		"${fn_name} = |value, path| match Decode.keyed(value, path)? {",
 	]
 	.concat(arms)
@@ -811,7 +811,7 @@ emit_wire_decode = |model| {
 		name = decl_name(decl)
 		$exposed = $exposed.concat(
 			[
-				"\t${snake_case(name)} : JsonTree.Value, Str -> Try(Wire.${name}, Decode.Error)",
+				"\t${snake_case(name)} : JsonValue, Str -> Try(Wire.${name}, Decode.Error)",
 				"\t${snake_case(name)} = ${decoder_name(name)}",
 				"",
 			],
@@ -823,7 +823,7 @@ emit_wire_decode = |model| {
 		generated_header("#"),
 		"import pf.Wire",
 		"import Decode",
-		"import JsonTree",
+		"import parser.JsonValue",
 		"",
 		"## A decoder per wire type, from a parsed JSON value and the JSON Pointer",
 		"## of that value (\"\" for the request root) to the wire value, or the first",
@@ -1055,14 +1055,14 @@ expect {
 	Str.join_with(emit_record("Line", fields), "\n")
 	== Str.join_with(
 		[
-			"decode_line : JsonTree.Value, Str -> Try(Wire.Line, Decode.Error)",
+			"decode_line : JsonValue, Str -> Try(Wire.Line, Decode.Error)",
 			"decode_line = |value, path| {",
 			"\tmembers = Decode.members(value, path)?",
 			"\tDecode.only(members, path, [\"amount\", \"note\"])?",
 			"\tdecode_line_fields(members, path)",
 			"}",
 			"",
-			"decode_line_fields : List(JsonTree.Member), Str -> Try(Wire.Line, Decode.Error)",
+			"decode_line_fields : List(Decode.Member), Str -> Try(Wire.Line, Decode.Error)",
 			"decode_line_fields = |members, path| {",
 			"\tf_amount = Decode.required(members, path, \"amount\", Decode.dec)?",
 			"\tf_note = Decode.optional(members, path, \"note\", |v1, p1| Decode.list(v1, p1, Decode.str))?",
@@ -1078,7 +1078,7 @@ expect {
 	tags = [{ json: "content", name: "Content", payload: NoPayload }, { json: "share", name: "Share", payload: Value(scalar_ty(Int(U16))) }]
 	emit_keyed("Width", tags)
 	== [
-		"decode_width : JsonTree.Value, Str -> Try(Wire.Width, Decode.Error)",
+		"decode_width : JsonValue, Str -> Try(Wire.Width, Decode.Error)",
 		"decode_width = |value, path| match Decode.keyed(value, path)? {",
 		"\tBare(\"content\") => Ok(Content)",
 		"\tKeyed(\"content\", _) => Err(Decode.wrong_type(path, \"the string \\\"content\\\"\"))",
@@ -1191,7 +1191,7 @@ expect {
 					and schema.contains("\"$ref\": \"#/$defs/Request\",")
 					and schema.contains("    \"Response\": {")
 					and schema.contains("\"required\": [\"clause_references\", \"code\", \"details\", \"feature\", \"message\", \"requirement_ids\", \"stage\"]")
-					and schema.contains("\"enum\": [\"invalid_document\", \"invalid_request\", \"invalid_resource\", \"limit_exceeded\", \"unsupported_feature\"]")
+					and schema.contains("\"enum\": [\"internal\", \"invalid_document\", \"invalid_request\", \"invalid_resource\", \"limit_exceeded\", \"unsupported_feature\"]")
 					and schema.ends_with("}\n")
 				Err(_) => False
 			}

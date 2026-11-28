@@ -21,11 +21,11 @@ from pathlib import Path
 
 import wasmtime
 
-ABI_VERSION = 3
+ABI_VERSION = 4
 # rp_last_trap values, by name.
 TRAPS = ["none", "memory_cap", "out_of_memory", "roc_crashed", "protocol", "host_invariant", "unclassified"]
 # The order of the limit arguments of rp_render, after json_ptr and json_len.
-LIMITS = ["max_json_bytes", "max_json_depth", "max_json_nodes", "max_resource_count", "max_resource_bytes", "max_memory_bytes"]
+LIMITS = ["max_json_bytes", "max_json_depth", "max_json_items", "max_resource_count", "max_resource_bytes", "max_memory_bytes"]
 
 
 def usage(message: str) -> int:

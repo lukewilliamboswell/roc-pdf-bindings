@@ -3,389 +3,389 @@
 
 import pf.Wire
 import Decode
-import JsonTree
+import parser.JsonValue
 
 ## A decoder per wire type, from a parsed JSON value and the JSON Pointer
 ## of that value ("" for the request root) to the wire value, or the first
 ## problem found as a `Decode.Error`.
 WireDecode := [].{
-	align : JsonTree.Value, Str -> Try(Wire.Align, Decode.Error)
+	align : JsonValue, Str -> Try(Wire.Align, Decode.Error)
 	align = decode_align
 
-	alpha_plane : JsonTree.Value, Str -> Try(Wire.AlphaPlane, Decode.Error)
+	alpha_plane : JsonValue, Str -> Try(Wire.AlphaPlane, Decode.Error)
 	alpha_plane = decode_alpha_plane
 
-	artifact_text_budgets : JsonTree.Value, Str -> Try(Wire.ArtifactTextBudgets, Decode.Error)
+	artifact_text_budgets : JsonValue, Str -> Try(Wire.ArtifactTextBudgets, Decode.Error)
 	artifact_text_budgets = decode_artifact_text_budgets
 
-	associated_file : JsonTree.Value, Str -> Try(Wire.AssociatedFile, Decode.Error)
+	associated_file : JsonValue, Str -> Try(Wire.AssociatedFile, Decode.Error)
 	associated_file = decode_associated_file
 
-	attachment_budgets : JsonTree.Value, Str -> Try(Wire.AttachmentBudgets, Decode.Error)
+	attachment_budgets : JsonValue, Str -> Try(Wire.AttachmentBudgets, Decode.Error)
 	attachment_budgets = decode_attachment_budgets
 
-	attachment_necessity : JsonTree.Value, Str -> Try(Wire.AttachmentNecessity, Decode.Error)
+	attachment_necessity : JsonValue, Str -> Try(Wire.AttachmentNecessity, Decode.Error)
 	attachment_necessity = decode_attachment_necessity
 
-	attachment_relationship : JsonTree.Value, Str -> Try(Wire.AttachmentRelationship, Decode.Error)
+	attachment_relationship : JsonValue, Str -> Try(Wire.AttachmentRelationship, Decode.Error)
 	attachment_relationship = decode_attachment_relationship
 
-	bibliography_entry : JsonTree.Value, Str -> Try(Wire.BibliographyEntry, Decode.Error)
+	bibliography_entry : JsonValue, Str -> Try(Wire.BibliographyEntry, Decode.Error)
 	bibliography_entry = decode_bibliography_entry
 
-	block : JsonTree.Value, Str -> Try(Wire.Block, Decode.Error)
+	block : JsonValue, Str -> Try(Wire.Block, Decode.Error)
 	block = decode_block
 
-	body_fills : JsonTree.Value, Str -> Try(Wire.BodyFills, Decode.Error)
+	body_fills : JsonValue, Str -> Try(Wire.BodyFills, Decode.Error)
 	body_fills = decode_body_fills
 
-	border : JsonTree.Value, Str -> Try(Wire.Border, Decode.Error)
+	border : JsonValue, Str -> Try(Wire.Border, Decode.Error)
 	border = decode_border
 
-	budgets : JsonTree.Value, Str -> Try(Wire.Budgets, Decode.Error)
+	budgets : JsonValue, Str -> Try(Wire.Budgets, Decode.Error)
 	budgets = decode_budgets
 
-	built_in_face : JsonTree.Value, Str -> Try(Wire.BuiltInFace, Decode.Error)
+	built_in_face : JsonValue, Str -> Try(Wire.BuiltInFace, Decode.Error)
 	built_in_face = decode_built_in_face
 
-	callout_panel : JsonTree.Value, Str -> Try(Wire.CalloutPanel, Decode.Error)
+	callout_panel : JsonValue, Str -> Try(Wire.CalloutPanel, Decode.Error)
 	callout_panel = decode_callout_panel
 
-	caption : JsonTree.Value, Str -> Try(Wire.Caption, Decode.Error)
+	caption : JsonValue, Str -> Try(Wire.Caption, Decode.Error)
 	caption = decode_caption
 
-	cell : JsonTree.Value, Str -> Try(Wire.Cell, Decode.Error)
+	cell : JsonValue, Str -> Try(Wire.Cell, Decode.Error)
 	cell = decode_cell
 
-	cell_align : JsonTree.Value, Str -> Try(Wire.CellAlign, Decode.Error)
+	cell_align : JsonValue, Str -> Try(Wire.CellAlign, Decode.Error)
 	cell_align = decode_cell_align
 
-	cell_props : JsonTree.Value, Str -> Try(Wire.CellProps, Decode.Error)
+	cell_props : JsonValue, Str -> Try(Wire.CellProps, Decode.Error)
 	cell_props = decode_cell_props
 
-	citation : JsonTree.Value, Str -> Try(Wire.Citation, Decode.Error)
+	citation : JsonValue, Str -> Try(Wire.Citation, Decode.Error)
 	citation = decode_citation
 
-	color : JsonTree.Value, Str -> Try(Wire.Color, Decode.Error)
+	color : JsonValue, Str -> Try(Wire.Color, Decode.Error)
 	color = decode_color
 
-	column : JsonTree.Value, Str -> Try(Wire.Column, Decode.Error)
+	column : JsonValue, Str -> Try(Wire.Column, Decode.Error)
 	column = decode_column
 
-	column_width : JsonTree.Value, Str -> Try(Wire.ColumnWidth, Decode.Error)
+	column_width : JsonValue, Str -> Try(Wire.ColumnWidth, Decode.Error)
 	column_width = decode_column_width
 
-	compression : JsonTree.Value, Str -> Try(Wire.Compression, Decode.Error)
+	compression : JsonValue, Str -> Try(Wire.Compression, Decode.Error)
 	compression = decode_compression
 
-	contents_scope : JsonTree.Value, Str -> Try(Wire.ContentsScope, Decode.Error)
+	contents_scope : JsonValue, Str -> Try(Wire.ContentsScope, Decode.Error)
 	contents_scope = decode_contents_scope
 
-	contents_title : JsonTree.Value, Str -> Try(Wire.ContentsTitle, Decode.Error)
+	contents_title : JsonValue, Str -> Try(Wire.ContentsTitle, Decode.Error)
 	contents_title = decode_contents_title
 
-	cubic_to : JsonTree.Value, Str -> Try(Wire.CubicTo, Decode.Error)
+	cubic_to : JsonValue, Str -> Try(Wire.CubicTo, Decode.Error)
 	cubic_to = decode_cubic_to
 
-	decoration_layer : JsonTree.Value, Str -> Try(Wire.DecorationLayer, Decode.Error)
+	decoration_layer : JsonValue, Str -> Try(Wire.DecorationLayer, Decode.Error)
 	decoration_layer = decode_decoration_layer
 
-	diagnostic : JsonTree.Value, Str -> Try(Wire.Diagnostic, Decode.Error)
+	diagnostic : JsonValue, Str -> Try(Wire.Diagnostic, Decode.Error)
 	diagnostic = decode_diagnostic
 
-	dimensions : JsonTree.Value, Str -> Try(Wire.Dimensions, Decode.Error)
+	dimensions : JsonValue, Str -> Try(Wire.Dimensions, Decode.Error)
 	dimensions = decode_dimensions
 
-	document : JsonTree.Value, Str -> Try(Wire.Document, Decode.Error)
+	document : JsonValue, Str -> Try(Wire.Document, Decode.Error)
 	document = decode_document
 
-	drawing : JsonTree.Value, Str -> Try(Wire.Drawing, Decode.Error)
+	drawing : JsonValue, Str -> Try(Wire.Drawing, Decode.Error)
 	drawing = decode_drawing
 
-	drawing_command : JsonTree.Value, Str -> Try(Wire.DrawingCommand, Decode.Error)
+	drawing_command : JsonValue, Str -> Try(Wire.DrawingCommand, Decode.Error)
 	drawing_command = decode_drawing_command
 
-	error_kind : JsonTree.Value, Str -> Try(Wire.ErrorKind, Decode.Error)
+	error_kind : JsonValue, Str -> Try(Wire.ErrorKind, Decode.Error)
 	error_kind = decode_error_kind
 
-	expansion : JsonTree.Value, Str -> Try(Wire.Expansion, Decode.Error)
+	expansion : JsonValue, Str -> Try(Wire.Expansion, Decode.Error)
 	expansion = decode_expansion
 
-	face_choice : JsonTree.Value, Str -> Try(Wire.FaceChoice, Decode.Error)
+	face_choice : JsonValue, Str -> Try(Wire.FaceChoice, Decode.Error)
 	face_choice = decode_face_choice
 
-	family_choice : JsonTree.Value, Str -> Try(Wire.FamilyChoice, Decode.Error)
+	family_choice : JsonValue, Str -> Try(Wire.FamilyChoice, Decode.Error)
 	family_choice = decode_family_choice
 
-	family_faces : JsonTree.Value, Str -> Try(Wire.FamilyFaces, Decode.Error)
+	family_faces : JsonValue, Str -> Try(Wire.FamilyFaces, Decode.Error)
 	family_faces = decode_family_faces
 
-	family_selection : JsonTree.Value, Str -> Try(Wire.FamilySelection, Decode.Error)
+	family_selection : JsonValue, Str -> Try(Wire.FamilySelection, Decode.Error)
 	family_selection = decode_family_selection
 
-	figure_fit : JsonTree.Value, Str -> Try(Wire.FigureFit, Decode.Error)
+	figure_fit : JsonValue, Str -> Try(Wire.FigureFit, Decode.Error)
 	figure_fit = decode_figure_fit
 
-	fill : JsonTree.Value, Str -> Try(Wire.Fill, Decode.Error)
+	fill : JsonValue, Str -> Try(Wire.Fill, Decode.Error)
 	fill = decode_fill
 
-	first_page_template : JsonTree.Value, Str -> Try(Wire.FirstPageTemplate, Decode.Error)
+	first_page_template : JsonValue, Str -> Try(Wire.FirstPageTemplate, Decode.Error)
 	first_page_template = decode_first_page_template
 
-	flow_page_reference : JsonTree.Value, Str -> Try(Wire.FlowPageReference, Decode.Error)
+	flow_page_reference : JsonValue, Str -> Try(Wire.FlowPageReference, Decode.Error)
 	flow_page_reference = decode_flow_page_reference
 
-	font : JsonTree.Value, Str -> Try(Wire.Font, Decode.Error)
+	font : JsonValue, Str -> Try(Wire.Font, Decode.Error)
 	font = decode_font
 
-	font_family : JsonTree.Value, Str -> Try(Wire.FontFamily, Decode.Error)
+	font_family : JsonValue, Str -> Try(Wire.FontFamily, Decode.Error)
 	font_family = decode_font_family
 
-	font_limits : JsonTree.Value, Str -> Try(Wire.FontLimits, Decode.Error)
+	font_limits : JsonValue, Str -> Try(Wire.FontLimits, Decode.Error)
 	font_limits = decode_font_limits
 
-	font_selection : JsonTree.Value, Str -> Try(Wire.FontSelection, Decode.Error)
+	font_selection : JsonValue, Str -> Try(Wire.FontSelection, Decode.Error)
 	font_selection = decode_font_selection
 
-	font_style : JsonTree.Value, Str -> Try(Wire.FontStyle, Decode.Error)
+	font_style : JsonValue, Str -> Try(Wire.FontStyle, Decode.Error)
 	font_style = decode_font_style
 
-	footnote_marker : JsonTree.Value, Str -> Try(Wire.FootnoteMarker, Decode.Error)
+	footnote_marker : JsonValue, Str -> Try(Wire.FootnoteMarker, Decode.Error)
 	footnote_marker = decode_footnote_marker
 
-	form_budgets : JsonTree.Value, Str -> Try(Wire.FormBudgets, Decode.Error)
+	form_budgets : JsonValue, Str -> Try(Wire.FormBudgets, Decode.Error)
 	form_budgets = decode_form_budgets
 
-	fragmentation : JsonTree.Value, Str -> Try(Wire.Fragmentation, Decode.Error)
+	fragmentation : JsonValue, Str -> Try(Wire.Fragmentation, Decode.Error)
 	fragmentation = decode_fragmentation
 
-	furniture : JsonTree.Value, Str -> Try(Wire.Furniture, Decode.Error)
+	furniture : JsonValue, Str -> Try(Wire.Furniture, Decode.Error)
 	furniture = decode_furniture
 
-	furniture_style : JsonTree.Value, Str -> Try(Wire.FurnitureStyle, Decode.Error)
+	furniture_style : JsonValue, Str -> Try(Wire.FurnitureStyle, Decode.Error)
 	furniture_style = decode_furniture_style
 
-	headings : JsonTree.Value, Str -> Try(Wire.Headings, Decode.Error)
+	headings : JsonValue, Str -> Try(Wire.Headings, Decode.Error)
 	headings = decode_headings
 
-	image_budgets : JsonTree.Value, Str -> Try(Wire.ImageBudgets, Decode.Error)
+	image_budgets : JsonValue, Str -> Try(Wire.ImageBudgets, Decode.Error)
 	image_budgets = decode_image_budgets
 
-	image_source : JsonTree.Value, Str -> Try(Wire.ImageSource, Decode.Error)
+	image_source : JsonValue, Str -> Try(Wire.ImageSource, Decode.Error)
 	image_source = decode_image_source
 
-	in_language : JsonTree.Value, Str -> Try(Wire.InLanguage, Decode.Error)
+	in_language : JsonValue, Str -> Try(Wire.InLanguage, Decode.Error)
 	in_language = decode_in_language
 
-	index_entry : JsonTree.Value, Str -> Try(Wire.IndexEntry, Decode.Error)
+	index_entry : JsonValue, Str -> Try(Wire.IndexEntry, Decode.Error)
 	index_entry = decode_index_entry
 
-	inline : JsonTree.Value, Str -> Try(Wire.Inline, Decode.Error)
+	inline : JsonValue, Str -> Try(Wire.Inline, Decode.Error)
 	inline = decode_inline
 
-	inline_color : JsonTree.Value, Str -> Try(Wire.InlineColor, Decode.Error)
+	inline_color : JsonValue, Str -> Try(Wire.InlineColor, Decode.Error)
 	inline_color = decode_inline_color
 
-	inline_font : JsonTree.Value, Str -> Try(Wire.InlineFont, Decode.Error)
+	inline_font : JsonValue, Str -> Try(Wire.InlineFont, Decode.Error)
 	inline_font = decode_inline_font
 
-	inline_internal_link : JsonTree.Value, Str -> Try(Wire.InlineInternalLink, Decode.Error)
+	inline_internal_link : JsonValue, Str -> Try(Wire.InlineInternalLink, Decode.Error)
 	inline_internal_link = decode_inline_internal_link
 
-	inline_link : JsonTree.Value, Str -> Try(Wire.InlineLink, Decode.Error)
+	inline_link : JsonValue, Str -> Try(Wire.InlineLink, Decode.Error)
 	inline_link = decode_inline_link
 
-	inline_role : JsonTree.Value, Str -> Try(Wire.InlineRole, Decode.Error)
+	inline_role : JsonValue, Str -> Try(Wire.InlineRole, Decode.Error)
 	inline_role = decode_inline_role
 
-	inline_roles : JsonTree.Value, Str -> Try(Wire.InlineRoles, Decode.Error)
+	inline_roles : JsonValue, Str -> Try(Wire.InlineRoles, Decode.Error)
 	inline_roles = decode_inline_roles
 
-	inline_scale : JsonTree.Value, Str -> Try(Wire.InlineScale, Decode.Error)
+	inline_scale : JsonValue, Str -> Try(Wire.InlineScale, Decode.Error)
 	inline_scale = decode_inline_scale
 
-	inline_style : JsonTree.Value, Str -> Try(Wire.InlineStyle, Decode.Error)
+	inline_style : JsonValue, Str -> Try(Wire.InlineStyle, Decode.Error)
 	inline_style = decode_inline_style
 
-	international_text : JsonTree.Value, Str -> Try(Wire.InternationalText, Decode.Error)
+	international_text : JsonValue, Str -> Try(Wire.InternationalText, Decode.Error)
 	international_text = decode_international_text
 
-	jpeg_image : JsonTree.Value, Str -> Try(Wire.JpegImage, Decode.Error)
+	jpeg_image : JsonValue, Str -> Try(Wire.JpegImage, Decode.Error)
 	jpeg_image = decode_jpeg_image
 
-	keep : JsonTree.Value, Str -> Try(Wire.Keep, Decode.Error)
+	keep : JsonValue, Str -> Try(Wire.Keep, Decode.Error)
 	keep = decode_keep
 
-	label : JsonTree.Value, Str -> Try(Wire.Label, Decode.Error)
+	label : JsonValue, Str -> Try(Wire.Label, Decode.Error)
 	label = decode_label
 
-	latin_shaping : JsonTree.Value, Str -> Try(Wire.LatinShaping, Decode.Error)
+	latin_shaping : JsonValue, Str -> Try(Wire.LatinShaping, Decode.Error)
 	latin_shaping = decode_latin_shaping
 
-	lead_region : JsonTree.Value, Str -> Try(Wire.LeadRegion, Decode.Error)
+	lead_region : JsonValue, Str -> Try(Wire.LeadRegion, Decode.Error)
 	lead_region = decode_lead_region
 
-	leader : JsonTree.Value, Str -> Try(Wire.Leader, Decode.Error)
+	leader : JsonValue, Str -> Try(Wire.Leader, Decode.Error)
 	leader = decode_leader
 
-	length : JsonTree.Value, Str -> Try(Wire.Length, Decode.Error)
+	length : JsonValue, Str -> Try(Wire.Length, Decode.Error)
 	length = decode_length
 
-	link_style : JsonTree.Value, Str -> Try(Wire.LinkStyle, Decode.Error)
+	link_style : JsonValue, Str -> Try(Wire.LinkStyle, Decode.Error)
 	link_style = decode_link_style
 
-	link_underline : JsonTree.Value, Str -> Try(Wire.LinkUnderline, Decode.Error)
+	link_underline : JsonValue, Str -> Try(Wire.LinkUnderline, Decode.Error)
 	link_underline = decode_link_underline
 
-	list_item : JsonTree.Value, Str -> Try(Wire.ListItem, Decode.Error)
+	list_item : JsonValue, Str -> Try(Wire.ListItem, Decode.Error)
 	list_item = decode_list_item
 
-	metadata_budgets : JsonTree.Value, Str -> Try(Wire.MetadataBudgets, Decode.Error)
+	metadata_budgets : JsonValue, Str -> Try(Wire.MetadataBudgets, Decode.Error)
 	metadata_budgets = decode_metadata_budgets
 
-	number_style : JsonTree.Value, Str -> Try(Wire.NumberStyle, Decode.Error)
+	number_style : JsonValue, Str -> Try(Wire.NumberStyle, Decode.Error)
 	number_style = decode_number_style
 
-	options : JsonTree.Value, Str -> Try(Wire.Options, Decode.Error)
+	options : JsonValue, Str -> Try(Wire.Options, Decode.Error)
 	options = decode_options
 
-	orientation_policy : JsonTree.Value, Str -> Try(Wire.OrientationPolicy, Decode.Error)
+	orientation_policy : JsonValue, Str -> Try(Wire.OrientationPolicy, Decode.Error)
 	orientation_policy = decode_orientation_policy
 
-	outline_entry : JsonTree.Value, Str -> Try(Wire.OutlineEntry, Decode.Error)
+	outline_entry : JsonValue, Str -> Try(Wire.OutlineEntry, Decode.Error)
 	outline_entry = decode_outline_entry
 
-	packed_image : JsonTree.Value, Str -> Try(Wire.PackedImage, Decode.Error)
+	packed_image : JsonValue, Str -> Try(Wire.PackedImage, Decode.Error)
 	packed_image = decode_packed_image
 
-	page_label_range : JsonTree.Value, Str -> Try(Wire.PageLabelRange, Decode.Error)
+	page_label_range : JsonValue, Str -> Try(Wire.PageLabelRange, Decode.Error)
 	page_label_range = decode_page_label_range
 
-	page_label_style : JsonTree.Value, Str -> Try(Wire.PageLabelStyle, Decode.Error)
+	page_label_style : JsonValue, Str -> Try(Wire.PageLabelStyle, Decode.Error)
 	page_label_style = decode_page_label_style
 
-	page_margin : JsonTree.Value, Str -> Try(Wire.PageMargin, Decode.Error)
+	page_margin : JsonValue, Str -> Try(Wire.PageMargin, Decode.Error)
 	page_margin = decode_page_margin
 
-	page_reference : JsonTree.Value, Str -> Try(Wire.PageReference, Decode.Error)
+	page_reference : JsonValue, Str -> Try(Wire.PageReference, Decode.Error)
 	page_reference = decode_page_reference
 
-	page_reference_numbering : JsonTree.Value, Str -> Try(Wire.PageReferenceNumbering, Decode.Error)
+	page_reference_numbering : JsonValue, Str -> Try(Wire.PageReferenceNumbering, Decode.Error)
 	page_reference_numbering = decode_page_reference_numbering
 
-	page_size : JsonTree.Value, Str -> Try(Wire.PageSize, Decode.Error)
+	page_size : JsonValue, Str -> Try(Wire.PageSize, Decode.Error)
 	page_size = decode_page_size
 
-	page_template : JsonTree.Value, Str -> Try(Wire.PageTemplate, Decode.Error)
+	page_template : JsonValue, Str -> Try(Wire.PageTemplate, Decode.Error)
 	page_template = decode_page_template
 
-	page_templates : JsonTree.Value, Str -> Try(Wire.PageTemplates, Decode.Error)
+	page_templates : JsonValue, Str -> Try(Wire.PageTemplates, Decode.Error)
 	page_templates = decode_page_templates
 
-	path_segment : JsonTree.Value, Str -> Try(Wire.PathSegment, Decode.Error)
+	path_segment : JsonValue, Str -> Try(Wire.PathSegment, Decode.Error)
 	path_segment = decode_path_segment
 
-	path_style : JsonTree.Value, Str -> Try(Wire.PathStyle, Decode.Error)
+	path_style : JsonValue, Str -> Try(Wire.PathStyle, Decode.Error)
 	path_style = decode_path_style
 
-	point : JsonTree.Value, Str -> Try(Wire.Point, Decode.Error)
+	point : JsonValue, Str -> Try(Wire.Point, Decode.Error)
 	point = decode_point
 
-	profile : JsonTree.Value, Str -> Try(Wire.Profile, Decode.Error)
+	profile : JsonValue, Str -> Try(Wire.Profile, Decode.Error)
 	profile = decode_profile
 
-	rect : JsonTree.Value, Str -> Try(Wire.Rect, Decode.Error)
+	rect : JsonValue, Str -> Try(Wire.Rect, Decode.Error)
 	rect = decode_rect
 
-	region : JsonTree.Value, Str -> Try(Wire.Region, Decode.Error)
+	region : JsonValue, Str -> Try(Wire.Region, Decode.Error)
 	region = decode_region
 
-	request : JsonTree.Value, Str -> Try(Wire.Request, Decode.Error)
+	request : JsonValue, Str -> Try(Wire.Request, Decode.Error)
 	request = decode_request
 
-	reserved_width : JsonTree.Value, Str -> Try(Wire.ReservedWidth, Decode.Error)
+	reserved_width : JsonValue, Str -> Try(Wire.ReservedWidth, Decode.Error)
 	reserved_width = decode_reserved_width
 
-	response : JsonTree.Value, Str -> Try(Wire.Response, Decode.Error)
+	response : JsonValue, Str -> Try(Wire.Response, Decode.Error)
 	response = decode_response
 
-	row : JsonTree.Value, Str -> Try(Wire.Row, Decode.Error)
+	row : JsonValue, Str -> Try(Wire.Row, Decode.Error)
 	row = decode_row
 
-	row_split : JsonTree.Value, Str -> Try(Wire.RowSplit, Decode.Error)
+	row_split : JsonValue, Str -> Try(Wire.RowSplit, Decode.Error)
 	row_split = decode_row_split
 
-	scale_to_fit : JsonTree.Value, Str -> Try(Wire.ScaleToFit, Decode.Error)
+	scale_to_fit : JsonValue, Str -> Try(Wire.ScaleToFit, Decode.Error)
 	scale_to_fit = decode_scale_to_fit
 
-	scope : JsonTree.Value, Str -> Try(Wire.Scope, Decode.Error)
+	scope : JsonValue, Str -> Try(Wire.Scope, Decode.Error)
 	scope = decode_scope
 
-	scope_templates : JsonTree.Value, Str -> Try(Wire.ScopeTemplates, Decode.Error)
+	scope_templates : JsonValue, Str -> Try(Wire.ScopeTemplates, Decode.Error)
 	scope_templates = decode_scope_templates
 
-	shaping_provision : JsonTree.Value, Str -> Try(Wire.ShapingProvision, Decode.Error)
+	shaping_provision : JsonValue, Str -> Try(Wire.ShapingProvision, Decode.Error)
 	shaping_provision = decode_shaping_provision
 
-	size : JsonTree.Value, Str -> Try(Wire.Size, Decode.Error)
+	size : JsonValue, Str -> Try(Wire.Size, Decode.Error)
 	size = decode_size
 
-	source_budgets : JsonTree.Value, Str -> Try(Wire.SourceBudgets, Decode.Error)
+	source_budgets : JsonValue, Str -> Try(Wire.SourceBudgets, Decode.Error)
 	source_budgets = decode_source_budgets
 
-	source_default : JsonTree.Value, Str -> Try(Wire.SourceDefault, Decode.Error)
+	source_default : JsonValue, Str -> Try(Wire.SourceDefault, Decode.Error)
 	source_default = decode_source_default
 
-	source_face : JsonTree.Value, Str -> Try(Wire.SourceFace, Decode.Error)
+	source_face : JsonValue, Str -> Try(Wire.SourceFace, Decode.Error)
 	source_face = decode_source_face
 
-	source_foreground : JsonTree.Value, Str -> Try(Wire.SourceForeground, Decode.Error)
+	source_foreground : JsonValue, Str -> Try(Wire.SourceForeground, Decode.Error)
 	source_foreground = decode_source_foreground
 
-	source_tabs : JsonTree.Value, Str -> Try(Wire.SourceTabs, Decode.Error)
+	source_tabs : JsonValue, Str -> Try(Wire.SourceTabs, Decode.Error)
 	source_tabs = decode_source_tabs
 
-	source_wrap : JsonTree.Value, Str -> Try(Wire.SourceWrap, Decode.Error)
+	source_wrap : JsonValue, Str -> Try(Wire.SourceWrap, Decode.Error)
 	source_wrap = decode_source_wrap
 
-	stroke : JsonTree.Value, Str -> Try(Wire.Stroke, Decode.Error)
+	stroke : JsonValue, Str -> Try(Wire.Stroke, Decode.Error)
 	stroke = decode_stroke
 
-	strong_emphasis_style : JsonTree.Value, Str -> Try(Wire.StrongEmphasisStyle, Decode.Error)
+	strong_emphasis_style : JsonValue, Str -> Try(Wire.StrongEmphasisStyle, Decode.Error)
 	strong_emphasis_style = decode_strong_emphasis_style
 
-	table : JsonTree.Value, Str -> Try(Wire.Table, Decode.Error)
+	table : JsonValue, Str -> Try(Wire.Table, Decode.Error)
 	table = decode_table
 
-	table_rule : JsonTree.Value, Str -> Try(Wire.TableRule, Decode.Error)
+	table_rule : JsonValue, Str -> Try(Wire.TableRule, Decode.Error)
 	table_rule = decode_table_rule
 
-	table_style : JsonTree.Value, Str -> Try(Wire.TableStyle, Decode.Error)
+	table_style : JsonValue, Str -> Try(Wire.TableStyle, Decode.Error)
 	table_style = decode_table_style
 
-	text_style : JsonTree.Value, Str -> Try(Wire.TextStyle, Decode.Error)
+	text_style : JsonValue, Str -> Try(Wire.TextStyle, Decode.Error)
 	text_style = decode_text_style
 
-	thai_words : JsonTree.Value, Str -> Try(Wire.ThaiWords, Decode.Error)
+	thai_words : JsonValue, Str -> Try(Wire.ThaiWords, Decode.Error)
 	thai_words = decode_thai_words
 
-	theme : JsonTree.Value, Str -> Try(Wire.Theme, Decode.Error)
+	theme : JsonValue, Str -> Try(Wire.Theme, Decode.Error)
 	theme = decode_theme
 
-	theme_scope : JsonTree.Value, Str -> Try(Wire.ThemeScope, Decode.Error)
+	theme_scope : JsonValue, Str -> Try(Wire.ThemeScope, Decode.Error)
 	theme_scope = decode_theme_scope
 
-	underline : JsonTree.Value, Str -> Try(Wire.Underline, Decode.Error)
+	underline : JsonValue, Str -> Try(Wire.Underline, Decode.Error)
 	underline = decode_underline
 
-	validation_stage : JsonTree.Value, Str -> Try(Wire.ValidationStage, Decode.Error)
+	validation_stage : JsonValue, Str -> Try(Wire.ValidationStage, Decode.Error)
 	validation_stage = decode_validation_stage
 
-	wtpdf_declaration : JsonTree.Value, Str -> Try(Wire.WtpdfDeclaration, Decode.Error)
+	wtpdf_declaration : JsonValue, Str -> Try(Wire.WtpdfDeclaration, Decode.Error)
 	wtpdf_declaration = decode_wtpdf_declaration
 }
 
-decode_align : JsonTree.Value, Str -> Try(Wire.Align, Decode.Error)
+decode_align : JsonValue, Str -> Try(Wire.Align, Decode.Error)
 decode_align = |value, path| {
 	name = Decode.enum_name(value, path)?
 	match name {
@@ -396,28 +396,28 @@ decode_align = |value, path| {
 	}
 }
 
-decode_alpha_plane : JsonTree.Value, Str -> Try(Wire.AlphaPlane, Decode.Error)
+decode_alpha_plane : JsonValue, Str -> Try(Wire.AlphaPlane, Decode.Error)
 decode_alpha_plane = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["bytes", "row_stride"])?
 	decode_alpha_plane_fields(members, path)
 }
 
-decode_alpha_plane_fields : List(JsonTree.Member), Str -> Try(Wire.AlphaPlane, Decode.Error)
+decode_alpha_plane_fields : List(Decode.Member), Str -> Try(Wire.AlphaPlane, Decode.Error)
 decode_alpha_plane_fields = |members, path| {
 	f_bytes = Decode.required(members, path, "bytes", Decode.str)?
 	f_row_stride = Decode.required(members, path, "row_stride", Decode.u64)?
 	Ok({ bytes: f_bytes, row_stride: f_row_stride })
 }
 
-decode_artifact_text_budgets : JsonTree.Value, Str -> Try(Wire.ArtifactTextBudgets, Decode.Error)
+decode_artifact_text_budgets : JsonValue, Str -> Try(Wire.ArtifactTextBudgets, Decode.Error)
 decode_artifact_text_budgets = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["max_attached_source_units", "max_attached_sources", "max_drawing_labels", "max_furniture_items", "max_furniture_pieces", "max_page_label_bytes", "max_source_hash_probes", "max_source_inputs", "max_source_script_runs", "max_source_table_slots", "max_text_units"])?
 	decode_artifact_text_budgets_fields(members, path)
 }
 
-decode_artifact_text_budgets_fields : List(JsonTree.Member), Str -> Try(Wire.ArtifactTextBudgets, Decode.Error)
+decode_artifact_text_budgets_fields : List(Decode.Member), Str -> Try(Wire.ArtifactTextBudgets, Decode.Error)
 decode_artifact_text_budgets_fields = |members, path| {
 	f_max_attached_source_units = Decode.optional(members, path, "max_attached_source_units", Decode.u64)?
 	f_max_attached_sources = Decode.optional(members, path, "max_attached_sources", Decode.u64)?
@@ -433,14 +433,14 @@ decode_artifact_text_budgets_fields = |members, path| {
 	Ok({ max_attached_source_units: f_max_attached_source_units, max_attached_sources: f_max_attached_sources, max_drawing_labels: f_max_drawing_labels, max_furniture_items: f_max_furniture_items, max_furniture_pieces: f_max_furniture_pieces, max_page_label_bytes: f_max_page_label_bytes, max_source_hash_probes: f_max_source_hash_probes, max_source_inputs: f_max_source_inputs, max_source_script_runs: f_max_source_script_runs, max_source_table_slots: f_max_source_table_slots, max_text_units: f_max_text_units })
 }
 
-decode_associated_file : JsonTree.Value, Str -> Try(Wire.AssociatedFile, Decode.Error)
+decode_associated_file : JsonValue, Str -> Try(Wire.AssociatedFile, Decode.Error)
 decode_associated_file = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["bytes", "description", "filename", "media_type", "modified", "necessity", "relationship"])?
 	decode_associated_file_fields(members, path)
 }
 
-decode_associated_file_fields : List(JsonTree.Member), Str -> Try(Wire.AssociatedFile, Decode.Error)
+decode_associated_file_fields : List(Decode.Member), Str -> Try(Wire.AssociatedFile, Decode.Error)
 decode_associated_file_fields = |members, path| {
 	f_bytes = Decode.required(members, path, "bytes", Decode.str)?
 	f_description = Decode.required(members, path, "description", Decode.str)?
@@ -452,14 +452,14 @@ decode_associated_file_fields = |members, path| {
 	Ok({ bytes: f_bytes, description: f_description, filename: f_filename, media_type: f_media_type, modified: f_modified, necessity: f_necessity, relationship: f_relationship })
 }
 
-decode_attachment_budgets : JsonTree.Value, Str -> Try(Wire.AttachmentBudgets, Decode.Error)
+decode_attachment_budgets : JsonValue, Str -> Try(Wire.AttachmentBudgets, Decode.Error)
 decode_attachment_budgets = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["max_description_bytes", "max_file_bytes", "max_files", "max_media_type_bytes", "max_total_bytes"])?
 	decode_attachment_budgets_fields(members, path)
 }
 
-decode_attachment_budgets_fields : List(JsonTree.Member), Str -> Try(Wire.AttachmentBudgets, Decode.Error)
+decode_attachment_budgets_fields : List(Decode.Member), Str -> Try(Wire.AttachmentBudgets, Decode.Error)
 decode_attachment_budgets_fields = |members, path| {
 	f_max_description_bytes = Decode.optional(members, path, "max_description_bytes", Decode.u64)?
 	f_max_file_bytes = Decode.optional(members, path, "max_file_bytes", Decode.u64)?
@@ -469,7 +469,7 @@ decode_attachment_budgets_fields = |members, path| {
 	Ok({ max_description_bytes: f_max_description_bytes, max_file_bytes: f_max_file_bytes, max_files: f_max_files, max_media_type_bytes: f_max_media_type_bytes, max_total_bytes: f_max_total_bytes })
 }
 
-decode_attachment_necessity : JsonTree.Value, Str -> Try(Wire.AttachmentNecessity, Decode.Error)
+decode_attachment_necessity : JsonValue, Str -> Try(Wire.AttachmentNecessity, Decode.Error)
 decode_attachment_necessity = |value, path| {
 	name = Decode.enum_name(value, path)?
 	match name {
@@ -479,7 +479,7 @@ decode_attachment_necessity = |value, path| {
 	}
 }
 
-decode_attachment_relationship : JsonTree.Value, Str -> Try(Wire.AttachmentRelationship, Decode.Error)
+decode_attachment_relationship : JsonValue, Str -> Try(Wire.AttachmentRelationship, Decode.Error)
 decode_attachment_relationship = |value, path| {
 	name = Decode.enum_name(value, path)?
 	match name {
@@ -491,21 +491,21 @@ decode_attachment_relationship = |value, path| {
 	}
 }
 
-decode_bibliography_entry : JsonTree.Value, Str -> Try(Wire.BibliographyEntry, Decode.Error)
+decode_bibliography_entry : JsonValue, Str -> Try(Wire.BibliographyEntry, Decode.Error)
 decode_bibliography_entry = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["target", "text"])?
 	decode_bibliography_entry_fields(members, path)
 }
 
-decode_bibliography_entry_fields : List(JsonTree.Member), Str -> Try(Wire.BibliographyEntry, Decode.Error)
+decode_bibliography_entry_fields : List(Decode.Member), Str -> Try(Wire.BibliographyEntry, Decode.Error)
 decode_bibliography_entry_fields = |members, path| {
 	f_target = Decode.required(members, path, "target", Decode.str)?
 	f_text = Decode.required(members, path, "text", Decode.str)?
 	Ok({ target: f_target, text: f_text })
 }
 
-decode_block : JsonTree.Value, Str -> Try(Wire.Block, Decode.Error)
+decode_block : JsonValue, Str -> Try(Wire.Block, Decode.Error)
 decode_block = |value, path| {
 	members = Decode.members(value, path)?
 	tag = Decode.type_name(members, path)?
@@ -726,21 +726,21 @@ decode_block = |value, path| {
 	}
 }
 
-decode_body_fills : JsonTree.Value, Str -> Try(Wire.BodyFills, Decode.Error)
+decode_body_fills : JsonValue, Str -> Try(Wire.BodyFills, Decode.Error)
 decode_body_fills = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["even", "odd"])?
 	decode_body_fills_fields(members, path)
 }
 
-decode_body_fills_fields : List(JsonTree.Member), Str -> Try(Wire.BodyFills, Decode.Error)
+decode_body_fills_fields : List(Decode.Member), Str -> Try(Wire.BodyFills, Decode.Error)
 decode_body_fills_fields = |members, path| {
 	f_even = Decode.optional(members, path, "even", decode_fill)?
 	f_odd = Decode.optional(members, path, "odd", decode_fill)?
 	Ok({ even: f_even, odd: f_odd })
 }
 
-decode_border : JsonTree.Value, Str -> Try(Wire.Border, Decode.Error)
+decode_border : JsonValue, Str -> Try(Wire.Border, Decode.Error)
 decode_border = |value, path| match Decode.keyed(value, path)? {
 	Keyed("border", payload) => Ok(Border(decode_stroke(payload, Decode.child(path, "border"))?))
 	Bare("border") => Err(Decode.wrong_type(path, "an object with the single key \"border\""))
@@ -750,14 +750,14 @@ decode_border = |value, path| match Decode.keyed(value, path)? {
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
 
-decode_budgets : JsonTree.Value, Str -> Try(Wire.Budgets, Decode.Error)
+decode_budgets : JsonValue, Str -> Try(Wire.Budgets, Decode.Error)
 decode_budgets = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["max_annotations", "max_bibliography_target_bytes", "max_container_depth", "max_content_bytes", "max_content_items", "max_contents_entries", "max_contents_requests", "max_contents_scan_blocks", "max_contents_title_overrides", "max_destination_name_bytes", "max_destinations", "max_drawing_group_depth", "max_flow_reference_layout_work", "max_flow_reference_passes", "max_flow_reference_state_units", "max_font_glyphs", "max_font_mapping_scalars", "max_font_mappings", "max_font_to_unicode_bytes", "max_index_entries", "max_index_locations", "max_index_targets_per_term", "max_index_term_bytes", "max_inline_depth", "max_link_quads", "max_list_depth", "max_objects", "max_outline_depth", "max_outline_entries", "max_outline_title_bytes", "max_page_label_prefix_bytes", "max_page_label_ranges", "max_paint_items", "max_payload_bytes", "max_reference_page_label_bytes", "max_semantic_depth", "max_source_script_runs", "max_table_grid_work", "max_table_key_bytes", "max_text_units", "max_uri_bytes"])?
 	decode_budgets_fields(members, path)
 }
 
-decode_budgets_fields : List(JsonTree.Member), Str -> Try(Wire.Budgets, Decode.Error)
+decode_budgets_fields : List(Decode.Member), Str -> Try(Wire.Budgets, Decode.Error)
 decode_budgets_fields = |members, path| {
 	f_max_annotations = Decode.optional(members, path, "max_annotations", Decode.u64)?
 	f_max_bibliography_target_bytes = Decode.optional(members, path, "max_bibliography_target_bytes", Decode.u64)?
@@ -803,35 +803,35 @@ decode_budgets_fields = |members, path| {
 	Ok({ max_annotations: f_max_annotations, max_bibliography_target_bytes: f_max_bibliography_target_bytes, max_container_depth: f_max_container_depth, max_content_bytes: f_max_content_bytes, max_content_items: f_max_content_items, max_contents_entries: f_max_contents_entries, max_contents_requests: f_max_contents_requests, max_contents_scan_blocks: f_max_contents_scan_blocks, max_contents_title_overrides: f_max_contents_title_overrides, max_destination_name_bytes: f_max_destination_name_bytes, max_destinations: f_max_destinations, max_drawing_group_depth: f_max_drawing_group_depth, max_flow_reference_layout_work: f_max_flow_reference_layout_work, max_flow_reference_passes: f_max_flow_reference_passes, max_flow_reference_state_units: f_max_flow_reference_state_units, max_font_glyphs: f_max_font_glyphs, max_font_mapping_scalars: f_max_font_mapping_scalars, max_font_mappings: f_max_font_mappings, max_font_to_unicode_bytes: f_max_font_to_unicode_bytes, max_index_entries: f_max_index_entries, max_index_locations: f_max_index_locations, max_index_targets_per_term: f_max_index_targets_per_term, max_index_term_bytes: f_max_index_term_bytes, max_inline_depth: f_max_inline_depth, max_link_quads: f_max_link_quads, max_list_depth: f_max_list_depth, max_objects: f_max_objects, max_outline_depth: f_max_outline_depth, max_outline_entries: f_max_outline_entries, max_outline_title_bytes: f_max_outline_title_bytes, max_page_label_prefix_bytes: f_max_page_label_prefix_bytes, max_page_label_ranges: f_max_page_label_ranges, max_paint_items: f_max_paint_items, max_payload_bytes: f_max_payload_bytes, max_reference_page_label_bytes: f_max_reference_page_label_bytes, max_semantic_depth: f_max_semantic_depth, max_source_script_runs: f_max_source_script_runs, max_table_grid_work: f_max_table_grid_work, max_table_key_bytes: f_max_table_key_bytes, max_text_units: f_max_text_units, max_uri_bytes: f_max_uri_bytes })
 }
 
-decode_built_in_face : JsonTree.Value, Str -> Try(Wire.BuiltInFace, Decode.Error)
+decode_built_in_face : JsonValue, Str -> Try(Wire.BuiltInFace, Decode.Error)
 decode_built_in_face = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["family", "style"])?
 	decode_built_in_face_fields(members, path)
 }
 
-decode_built_in_face_fields : List(JsonTree.Member), Str -> Try(Wire.BuiltInFace, Decode.Error)
+decode_built_in_face_fields : List(Decode.Member), Str -> Try(Wire.BuiltInFace, Decode.Error)
 decode_built_in_face_fields = |members, path| {
 	f_family = Decode.required(members, path, "family", decode_font_family)?
 	f_style = Decode.required(members, path, "style", decode_font_style)?
 	Ok({ family: f_family, style: f_style })
 }
 
-decode_callout_panel : JsonTree.Value, Str -> Try(Wire.CalloutPanel, Decode.Error)
+decode_callout_panel : JsonValue, Str -> Try(Wire.CalloutPanel, Decode.Error)
 decode_callout_panel = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["border", "fill"])?
 	decode_callout_panel_fields(members, path)
 }
 
-decode_callout_panel_fields : List(JsonTree.Member), Str -> Try(Wire.CalloutPanel, Decode.Error)
+decode_callout_panel_fields : List(Decode.Member), Str -> Try(Wire.CalloutPanel, Decode.Error)
 decode_callout_panel_fields = |members, path| {
 	f_border = Decode.required(members, path, "border", decode_border)?
 	f_fill = Decode.required(members, path, "fill", decode_fill)?
 	Ok({ border: f_border, fill: f_fill })
 }
 
-decode_caption : JsonTree.Value, Str -> Try(Wire.Caption, Decode.Error)
+decode_caption : JsonValue, Str -> Try(Wire.Caption, Decode.Error)
 decode_caption = |value, path| match Decode.keyed(value, path)? {
 	Keyed("caption", payload) => Ok(Caption(Decode.str(payload, Decode.child(path, "caption"))?))
 	Bare("caption") => Err(Decode.wrong_type(path, "an object with the single key \"caption\""))
@@ -841,7 +841,7 @@ decode_caption = |value, path| match Decode.keyed(value, path)? {
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
 
-decode_cell : JsonTree.Value, Str -> Try(Wire.Cell, Decode.Error)
+decode_cell : JsonValue, Str -> Try(Wire.Cell, Decode.Error)
 decode_cell = |value, path| {
 	members = Decode.members(value, path)?
 	tag = Decode.type_name(members, path)?
@@ -863,7 +863,7 @@ decode_cell = |value, path| {
 	}
 }
 
-decode_cell_align : JsonTree.Value, Str -> Try(Wire.CellAlign, Decode.Error)
+decode_cell_align : JsonValue, Str -> Try(Wire.CellAlign, Decode.Error)
 decode_cell_align = |value, path| match Decode.keyed(value, path)? {
 	Keyed("aligned", payload) => Ok(Aligned(decode_align(payload, Decode.child(path, "aligned"))?))
 	Bare("aligned") => Err(Decode.wrong_type(path, "an object with the single key \"aligned\""))
@@ -873,14 +873,14 @@ decode_cell_align = |value, path| match Decode.keyed(value, path)? {
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
 
-decode_cell_props : JsonTree.Value, Str -> Try(Wire.CellProps, Decode.Error)
+decode_cell_props : JsonValue, Str -> Try(Wire.CellProps, Decode.Error)
 decode_cell_props = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["align", "column_span", "fill", "headers", "key", "row_span"])?
 	decode_cell_props_fields(members, path)
 }
 
-decode_cell_props_fields : List(JsonTree.Member), Str -> Try(Wire.CellProps, Decode.Error)
+decode_cell_props_fields : List(Decode.Member), Str -> Try(Wire.CellProps, Decode.Error)
 decode_cell_props_fields = |members, path| {
 	f_align = Decode.optional(members, path, "align", decode_cell_align)?
 	f_column_span = Decode.optional(members, path, "column_span", Decode.u16)?
@@ -891,21 +891,21 @@ decode_cell_props_fields = |members, path| {
 	Ok({ align: f_align, column_span: f_column_span, fill: f_fill, headers: f_headers, key: f_key, row_span: f_row_span })
 }
 
-decode_citation : JsonTree.Value, Str -> Try(Wire.Citation, Decode.Error)
+decode_citation : JsonValue, Str -> Try(Wire.Citation, Decode.Error)
 decode_citation = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["target", "text"])?
 	decode_citation_fields(members, path)
 }
 
-decode_citation_fields : List(JsonTree.Member), Str -> Try(Wire.Citation, Decode.Error)
+decode_citation_fields : List(Decode.Member), Str -> Try(Wire.Citation, Decode.Error)
 decode_citation_fields = |members, path| {
 	f_target = Decode.required(members, path, "target", Decode.str)?
 	f_text = Decode.required(members, path, "text", Decode.str)?
 	Ok({ target: f_target, text: f_text })
 }
 
-decode_color : JsonTree.Value, Str -> Try(Wire.Color, Decode.Error)
+decode_color : JsonValue, Str -> Try(Wire.Color, Decode.Error)
 decode_color = |value, path| {
 	members = Decode.members(value, path)?
 	tag = Decode.type_name(members, path)?
@@ -938,21 +938,21 @@ decode_color = |value, path| {
 	}
 }
 
-decode_column : JsonTree.Value, Str -> Try(Wire.Column, Decode.Error)
+decode_column : JsonValue, Str -> Try(Wire.Column, Decode.Error)
 decode_column = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["align", "width"])?
 	decode_column_fields(members, path)
 }
 
-decode_column_fields : List(JsonTree.Member), Str -> Try(Wire.Column, Decode.Error)
+decode_column_fields : List(Decode.Member), Str -> Try(Wire.Column, Decode.Error)
 decode_column_fields = |members, path| {
 	f_align = Decode.required(members, path, "align", decode_align)?
 	f_width = Decode.required(members, path, "width", decode_column_width)?
 	Ok({ align: f_align, width: f_width })
 }
 
-decode_column_width : JsonTree.Value, Str -> Try(Wire.ColumnWidth, Decode.Error)
+decode_column_width : JsonValue, Str -> Try(Wire.ColumnWidth, Decode.Error)
 decode_column_width = |value, path| match Decode.keyed(value, path)? {
 	Bare("content") => Ok(Content)
 	Keyed("content", _) => Err(Decode.wrong_type(path, "the string \"content\""))
@@ -964,7 +964,7 @@ decode_column_width = |value, path| match Decode.keyed(value, path)? {
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
 
-decode_compression : JsonTree.Value, Str -> Try(Wire.Compression, Decode.Error)
+decode_compression : JsonValue, Str -> Try(Wire.Compression, Decode.Error)
 decode_compression = |value, path| {
 	name = Decode.enum_name(value, path)?
 	match name {
@@ -975,7 +975,7 @@ decode_compression = |value, path| {
 	}
 }
 
-decode_contents_scope : JsonTree.Value, Str -> Try(Wire.ContentsScope, Decode.Error)
+decode_contents_scope : JsonValue, Str -> Try(Wire.ContentsScope, Decode.Error)
 decode_contents_scope = |value, path| match Decode.keyed(value, path)? {
 	Keyed("under", payload) => Ok(Under(Decode.str(payload, Decode.child(path, "under"))?))
 	Bare("under") => Err(Decode.wrong_type(path, "an object with the single key \"under\""))
@@ -985,28 +985,28 @@ decode_contents_scope = |value, path| match Decode.keyed(value, path)? {
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
 
-decode_contents_title : JsonTree.Value, Str -> Try(Wire.ContentsTitle, Decode.Error)
+decode_contents_title : JsonValue, Str -> Try(Wire.ContentsTitle, Decode.Error)
 decode_contents_title = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["target", "title"])?
 	decode_contents_title_fields(members, path)
 }
 
-decode_contents_title_fields : List(JsonTree.Member), Str -> Try(Wire.ContentsTitle, Decode.Error)
+decode_contents_title_fields : List(Decode.Member), Str -> Try(Wire.ContentsTitle, Decode.Error)
 decode_contents_title_fields = |members, path| {
 	f_target = Decode.required(members, path, "target", Decode.str)?
 	f_title = Decode.required(members, path, "title", Decode.str)?
 	Ok({ target: f_target, title: f_title })
 }
 
-decode_cubic_to : JsonTree.Value, Str -> Try(Wire.CubicTo, Decode.Error)
+decode_cubic_to : JsonValue, Str -> Try(Wire.CubicTo, Decode.Error)
 decode_cubic_to = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["control_1", "control_2", "end"])?
 	decode_cubic_to_fields(members, path)
 }
 
-decode_cubic_to_fields : List(JsonTree.Member), Str -> Try(Wire.CubicTo, Decode.Error)
+decode_cubic_to_fields : List(Decode.Member), Str -> Try(Wire.CubicTo, Decode.Error)
 decode_cubic_to_fields = |members, path| {
 	f_control_1 = Decode.required(members, path, "control_1", decode_point)?
 	f_control_2 = Decode.required(members, path, "control_2", decode_point)?
@@ -1014,7 +1014,7 @@ decode_cubic_to_fields = |members, path| {
 	Ok({ control_1: f_control_1, control_2: f_control_2, end: f_end })
 }
 
-decode_decoration_layer : JsonTree.Value, Str -> Try(Wire.DecorationLayer, Decode.Error)
+decode_decoration_layer : JsonValue, Str -> Try(Wire.DecorationLayer, Decode.Error)
 decode_decoration_layer = |value, path| {
 	name = Decode.enum_name(value, path)?
 	match name {
@@ -1024,14 +1024,14 @@ decode_decoration_layer = |value, path| {
 	}
 }
 
-decode_diagnostic : JsonTree.Value, Str -> Try(Wire.Diagnostic, Decode.Error)
+decode_diagnostic : JsonValue, Str -> Try(Wire.Diagnostic, Decode.Error)
 decode_diagnostic = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["clause_references", "code", "details", "feature", "message", "offset", "path", "requirement_ids", "stage"])?
 	decode_diagnostic_fields(members, path)
 }
 
-decode_diagnostic_fields : List(JsonTree.Member), Str -> Try(Wire.Diagnostic, Decode.Error)
+decode_diagnostic_fields : List(Decode.Member), Str -> Try(Wire.Diagnostic, Decode.Error)
 decode_diagnostic_fields = |members, path| {
 	f_clause_references = Decode.required(members, path, "clause_references", |v1, p1| Decode.list(v1, p1, Decode.str))?
 	f_code = Decode.required(members, path, "code", Decode.str)?
@@ -1045,28 +1045,28 @@ decode_diagnostic_fields = |members, path| {
 	Ok({ clause_references: f_clause_references, code: f_code, details: f_details, feature: f_feature, message: f_message, offset: f_offset, path: f_path, requirement_ids: f_requirement_ids, stage: f_stage })
 }
 
-decode_dimensions : JsonTree.Value, Str -> Try(Wire.Dimensions, Decode.Error)
+decode_dimensions : JsonValue, Str -> Try(Wire.Dimensions, Decode.Error)
 decode_dimensions = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["height", "width"])?
 	decode_dimensions_fields(members, path)
 }
 
-decode_dimensions_fields : List(JsonTree.Member), Str -> Try(Wire.Dimensions, Decode.Error)
+decode_dimensions_fields : List(Decode.Member), Str -> Try(Wire.Dimensions, Decode.Error)
 decode_dimensions_fields = |members, path| {
 	f_height = Decode.required(members, path, "height", Decode.u32)?
 	f_width = Decode.required(members, path, "width", Decode.u32)?
 	Ok({ height: f_height, width: f_width })
 }
 
-decode_document : JsonTree.Value, Str -> Try(Wire.Document, Decode.Error)
+decode_document : JsonValue, Str -> Try(Wire.Document, Decode.Error)
 decode_document = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["associated_files", "contents", "created", "language", "modified", "outline", "page_labels", "templates", "title"])?
 	decode_document_fields(members, path)
 }
 
-decode_document_fields : List(JsonTree.Member), Str -> Try(Wire.Document, Decode.Error)
+decode_document_fields : List(Decode.Member), Str -> Try(Wire.Document, Decode.Error)
 decode_document_fields = |members, path| {
 	f_associated_files = Decode.optional(members, path, "associated_files", |v1, p1| Decode.list(v1, p1, decode_associated_file))?
 	f_contents = Decode.required(members, path, "contents", |v1, p1| Decode.list(v1, p1, decode_block))?
@@ -1080,20 +1080,20 @@ decode_document_fields = |members, path| {
 	Ok({ associated_files: f_associated_files, contents: f_contents, created: f_created, language: f_language, modified: f_modified, outline: f_outline, page_labels: f_page_labels, templates: f_templates, title: f_title })
 }
 
-decode_drawing : JsonTree.Value, Str -> Try(Wire.Drawing, Decode.Error)
+decode_drawing : JsonValue, Str -> Try(Wire.Drawing, Decode.Error)
 decode_drawing = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["commands"])?
 	decode_drawing_fields(members, path)
 }
 
-decode_drawing_fields : List(JsonTree.Member), Str -> Try(Wire.Drawing, Decode.Error)
+decode_drawing_fields : List(Decode.Member), Str -> Try(Wire.Drawing, Decode.Error)
 decode_drawing_fields = |members, path| {
 	f_commands = Decode.required(members, path, "commands", |v1, p1| Decode.list(v1, p1, decode_drawing_command))?
 	Ok({ commands: f_commands })
 }
 
-decode_drawing_command : JsonTree.Value, Str -> Try(Wire.DrawingCommand, Decode.Error)
+decode_drawing_command : JsonValue, Str -> Try(Wire.DrawingCommand, Decode.Error)
 decode_drawing_command = |value, path| {
 	members = Decode.members(value, path)?
 	tag = Decode.type_name(members, path)?
@@ -1132,10 +1132,11 @@ decode_drawing_command = |value, path| {
 	}
 }
 
-decode_error_kind : JsonTree.Value, Str -> Try(Wire.ErrorKind, Decode.Error)
+decode_error_kind : JsonValue, Str -> Try(Wire.ErrorKind, Decode.Error)
 decode_error_kind = |value, path| {
 	name = Decode.enum_name(value, path)?
 	match name {
+		"internal" => Ok(Internal)
 		"invalid_document" => Ok(InvalidDocument)
 		"invalid_request" => Ok(InvalidRequest)
 		"invalid_resource" => Ok(InvalidResource)
@@ -1145,21 +1146,21 @@ decode_error_kind = |value, path| {
 	}
 }
 
-decode_expansion : JsonTree.Value, Str -> Try(Wire.Expansion, Decode.Error)
+decode_expansion : JsonValue, Str -> Try(Wire.Expansion, Decode.Error)
 decode_expansion = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["expanded", "text"])?
 	decode_expansion_fields(members, path)
 }
 
-decode_expansion_fields : List(JsonTree.Member), Str -> Try(Wire.Expansion, Decode.Error)
+decode_expansion_fields : List(Decode.Member), Str -> Try(Wire.Expansion, Decode.Error)
 decode_expansion_fields = |members, path| {
 	f_expanded = Decode.required(members, path, "expanded", Decode.str)?
 	f_text = Decode.required(members, path, "text", Decode.str)?
 	Ok({ expanded: f_expanded, text: f_text })
 }
 
-decode_face_choice : JsonTree.Value, Str -> Try(Wire.FaceChoice, Decode.Error)
+decode_face_choice : JsonValue, Str -> Try(Wire.FaceChoice, Decode.Error)
 decode_face_choice = |value, path| match Decode.keyed(value, path)? {
 	Keyed("face", payload) => Ok(Face(Decode.str(payload, Decode.child(path, "face"))?))
 	Bare("face") => Err(Decode.wrong_type(path, "an object with the single key \"face\""))
@@ -1169,7 +1170,7 @@ decode_face_choice = |value, path| match Decode.keyed(value, path)? {
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
 
-decode_family_choice : JsonTree.Value, Str -> Try(Wire.FamilyChoice, Decode.Error)
+decode_family_choice : JsonValue, Str -> Try(Wire.FamilyChoice, Decode.Error)
 decode_family_choice = |value, path| match Decode.keyed(value, path)? {
 	Keyed("built_in", payload) => Ok(BuiltIn(decode_font_family(payload, Decode.child(path, "built_in"))?))
 	Bare("built_in") => Err(Decode.wrong_type(path, "an object with the single key \"built_in\""))
@@ -1181,14 +1182,14 @@ decode_family_choice = |value, path| match Decode.keyed(value, path)? {
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
 
-decode_family_faces : JsonTree.Value, Str -> Try(Wire.FamilyFaces, Decode.Error)
+decode_family_faces : JsonValue, Str -> Try(Wire.FamilyFaces, Decode.Error)
 decode_family_faces = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["bold", "bold_italic", "italic", "regular"])?
 	decode_family_faces_fields(members, path)
 }
 
-decode_family_faces_fields : List(JsonTree.Member), Str -> Try(Wire.FamilyFaces, Decode.Error)
+decode_family_faces_fields : List(Decode.Member), Str -> Try(Wire.FamilyFaces, Decode.Error)
 decode_family_faces_fields = |members, path| {
 	f_bold = Decode.optional(members, path, "bold", Decode.str)?
 	f_bold_italic = Decode.optional(members, path, "bold_italic", Decode.str)?
@@ -1197,7 +1198,7 @@ decode_family_faces_fields = |members, path| {
 	Ok({ bold: f_bold, bold_italic: f_bold_italic, italic: f_italic, regular: f_regular })
 }
 
-decode_family_selection : JsonTree.Value, Str -> Try(Wire.FamilySelection, Decode.Error)
+decode_family_selection : JsonValue, Str -> Try(Wire.FamilySelection, Decode.Error)
 decode_family_selection = |value, path| match Decode.keyed(value, path)? {
 	Keyed("built_in", payload) => Ok(BuiltIn(decode_font_family(payload, Decode.child(path, "built_in"))?))
 	Bare("built_in") => Err(Decode.wrong_type(path, "an object with the single key \"built_in\""))
@@ -1207,7 +1208,7 @@ decode_family_selection = |value, path| match Decode.keyed(value, path)? {
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
 
-decode_figure_fit : JsonTree.Value, Str -> Try(Wire.FigureFit, Decode.Error)
+decode_figure_fit : JsonValue, Str -> Try(Wire.FigureFit, Decode.Error)
 decode_figure_fit = |value, path| match Decode.keyed(value, path)? {
 	Bare("exact") => Ok(Exact)
 	Keyed("exact", _) => Err(Decode.wrong_type(path, "the string \"exact\""))
@@ -1217,7 +1218,7 @@ decode_figure_fit = |value, path| match Decode.keyed(value, path)? {
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
 
-decode_fill : JsonTree.Value, Str -> Try(Wire.Fill, Decode.Error)
+decode_fill : JsonValue, Str -> Try(Wire.Fill, Decode.Error)
 decode_fill = |value, path| match Decode.keyed(value, path)? {
 	Keyed("fill", payload) => Ok(Fill(decode_color(payload, Decode.child(path, "fill"))?))
 	Bare("fill") => Err(Decode.wrong_type(path, "an object with the single key \"fill\""))
@@ -1227,14 +1228,14 @@ decode_fill = |value, path| match Decode.keyed(value, path)? {
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
 
-decode_first_page_template : JsonTree.Value, Str -> Try(Wire.FirstPageTemplate, Decode.Error)
+decode_first_page_template : JsonValue, Str -> Try(Wire.FirstPageTemplate, Decode.Error)
 decode_first_page_template = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["footer", "gap", "header", "lead"])?
 	decode_first_page_template_fields(members, path)
 }
 
-decode_first_page_template_fields : List(JsonTree.Member), Str -> Try(Wire.FirstPageTemplate, Decode.Error)
+decode_first_page_template_fields : List(Decode.Member), Str -> Try(Wire.FirstPageTemplate, Decode.Error)
 decode_first_page_template_fields = |members, path| {
 	f_footer = Decode.optional(members, path, "footer", decode_region)?
 	f_gap = Decode.optional(members, path, "gap", decode_length)?
@@ -1243,21 +1244,21 @@ decode_first_page_template_fields = |members, path| {
 	Ok({ footer: f_footer, gap: f_gap, header: f_header, lead: f_lead })
 }
 
-decode_flow_page_reference : JsonTree.Value, Str -> Try(Wire.FlowPageReference, Decode.Error)
+decode_flow_page_reference : JsonValue, Str -> Try(Wire.FlowPageReference, Decode.Error)
 decode_flow_page_reference = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["destination", "numbering"])?
 	decode_flow_page_reference_fields(members, path)
 }
 
-decode_flow_page_reference_fields : List(JsonTree.Member), Str -> Try(Wire.FlowPageReference, Decode.Error)
+decode_flow_page_reference_fields : List(Decode.Member), Str -> Try(Wire.FlowPageReference, Decode.Error)
 decode_flow_page_reference_fields = |members, path| {
 	f_destination = Decode.required(members, path, "destination", Decode.str)?
 	f_numbering = Decode.optional(members, path, "numbering", decode_page_reference_numbering)?
 	Ok({ destination: f_destination, numbering: f_numbering })
 }
 
-decode_font : JsonTree.Value, Str -> Try(Wire.Font, Decode.Error)
+decode_font : JsonValue, Str -> Try(Wire.Font, Decode.Error)
 decode_font = |value, path| {
 	members = Decode.members(value, path)?
 	tag = Decode.type_name(members, path)?
@@ -1281,7 +1282,7 @@ decode_font = |value, path| {
 	}
 }
 
-decode_font_family : JsonTree.Value, Str -> Try(Wire.FontFamily, Decode.Error)
+decode_font_family : JsonValue, Str -> Try(Wire.FontFamily, Decode.Error)
 decode_font_family = |value, path| {
 	name = Decode.enum_name(value, path)?
 	match name {
@@ -1292,14 +1293,14 @@ decode_font_family = |value, path| {
 	}
 }
 
-decode_font_limits : JsonTree.Value, Str -> Try(Wire.FontLimits, Decode.Error)
+decode_font_limits : JsonValue, Str -> Try(Wire.FontLimits, Decode.Error)
 decode_font_limits = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["max_bytes", "max_cmap_mappings", "max_glyphs", "max_tables"])?
 	decode_font_limits_fields(members, path)
 }
 
-decode_font_limits_fields : List(JsonTree.Member), Str -> Try(Wire.FontLimits, Decode.Error)
+decode_font_limits_fields : List(Decode.Member), Str -> Try(Wire.FontLimits, Decode.Error)
 decode_font_limits_fields = |members, path| {
 	f_max_bytes = Decode.required(members, path, "max_bytes", Decode.u64)?
 	f_max_cmap_mappings = Decode.required(members, path, "max_cmap_mappings", Decode.u64)?
@@ -1308,7 +1309,7 @@ decode_font_limits_fields = |members, path| {
 	Ok({ max_bytes: f_max_bytes, max_cmap_mappings: f_max_cmap_mappings, max_glyphs: f_max_glyphs, max_tables: f_max_tables })
 }
 
-decode_font_selection : JsonTree.Value, Str -> Try(Wire.FontSelection, Decode.Error)
+decode_font_selection : JsonValue, Str -> Try(Wire.FontSelection, Decode.Error)
 decode_font_selection = |value, path| match Decode.keyed(value, path)? {
 	Keyed("policy", payload) => Ok(Policy(Decode.list(payload, Decode.child(path, "policy"), Decode.str)?))
 	Bare("policy") => Err(Decode.wrong_type(path, "an object with the single key \"policy\""))
@@ -1318,7 +1319,7 @@ decode_font_selection = |value, path| match Decode.keyed(value, path)? {
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
 
-decode_font_style : JsonTree.Value, Str -> Try(Wire.FontStyle, Decode.Error)
+decode_font_style : JsonValue, Str -> Try(Wire.FontStyle, Decode.Error)
 decode_font_style = |value, path| {
 	name = Decode.enum_name(value, path)?
 	match name {
@@ -1330,28 +1331,28 @@ decode_font_style = |value, path| {
 	}
 }
 
-decode_footnote_marker : JsonTree.Value, Str -> Try(Wire.FootnoteMarker, Decode.Error)
+decode_footnote_marker : JsonValue, Str -> Try(Wire.FootnoteMarker, Decode.Error)
 decode_footnote_marker = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["id", "text"])?
 	decode_footnote_marker_fields(members, path)
 }
 
-decode_footnote_marker_fields : List(JsonTree.Member), Str -> Try(Wire.FootnoteMarker, Decode.Error)
+decode_footnote_marker_fields : List(Decode.Member), Str -> Try(Wire.FootnoteMarker, Decode.Error)
 decode_footnote_marker_fields = |members, path| {
 	f_id = Decode.required(members, path, "id", Decode.str)?
 	f_text = Decode.required(members, path, "text", Decode.str)?
 	Ok({ id: f_id, text: f_text })
 }
 
-decode_form_budgets : JsonTree.Value, Str -> Try(Wire.FormBudgets, Decode.Error)
+decode_form_budgets : JsonValue, Str -> Try(Wire.FormBudgets, Decode.Error)
 decode_form_budgets = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["max_field_id_bytes", "max_field_label_bytes", "max_fields"])?
 	decode_form_budgets_fields(members, path)
 }
 
-decode_form_budgets_fields : List(JsonTree.Member), Str -> Try(Wire.FormBudgets, Decode.Error)
+decode_form_budgets_fields : List(Decode.Member), Str -> Try(Wire.FormBudgets, Decode.Error)
 decode_form_budgets_fields = |members, path| {
 	f_max_field_id_bytes = Decode.optional(members, path, "max_field_id_bytes", Decode.u64)?
 	f_max_field_label_bytes = Decode.optional(members, path, "max_field_label_bytes", Decode.u64)?
@@ -1359,7 +1360,7 @@ decode_form_budgets_fields = |members, path| {
 	Ok({ max_field_id_bytes: f_max_field_id_bytes, max_field_label_bytes: f_max_field_label_bytes, max_fields: f_max_fields })
 }
 
-decode_fragmentation : JsonTree.Value, Str -> Try(Wire.Fragmentation, Decode.Error)
+decode_fragmentation : JsonValue, Str -> Try(Wire.Fragmentation, Decode.Error)
 decode_fragmentation = |value, path| {
 	name = Decode.enum_name(value, path)?
 	match name {
@@ -1369,7 +1370,7 @@ decode_fragmentation = |value, path| {
 	}
 }
 
-decode_furniture : JsonTree.Value, Str -> Try(Wire.Furniture, Decode.Error)
+decode_furniture : JsonValue, Str -> Try(Wire.Furniture, Decode.Error)
 decode_furniture = |value, path| {
 	members = Decode.members(value, path)?
 	tag = Decode.type_name(members, path)?
@@ -1388,7 +1389,7 @@ decode_furniture = |value, path| {
 	}
 }
 
-decode_furniture_style : JsonTree.Value, Str -> Try(Wire.FurnitureStyle, Decode.Error)
+decode_furniture_style : JsonValue, Str -> Try(Wire.FurnitureStyle, Decode.Error)
 decode_furniture_style = |value, path| match Decode.keyed(value, path)? {
 	Bare("body_style") => Ok(BodyStyle)
 	Keyed("body_style", _) => Err(Decode.wrong_type(path, "the string \"body_style\""))
@@ -1398,14 +1399,14 @@ decode_furniture_style = |value, path| match Decode.keyed(value, path)? {
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
 
-decode_headings : JsonTree.Value, Str -> Try(Wire.Headings, Decode.Error)
+decode_headings : JsonValue, Str -> Try(Wire.Headings, Decode.Error)
 decode_headings = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["all", "h1", "h2", "h3", "h4", "h5", "h6"])?
 	decode_headings_fields(members, path)
 }
 
-decode_headings_fields : List(JsonTree.Member), Str -> Try(Wire.Headings, Decode.Error)
+decode_headings_fields : List(Decode.Member), Str -> Try(Wire.Headings, Decode.Error)
 decode_headings_fields = |members, path| {
 	f_all = Decode.optional(members, path, "all", decode_text_style)?
 	f_h1 = Decode.optional(members, path, "h1", decode_text_style)?
@@ -1417,14 +1418,14 @@ decode_headings_fields = |members, path| {
 	Ok({ all: f_all, h1: f_h1, h2: f_h2, h3: f_h3, h4: f_h4, h5: f_h5, h6: f_h6 })
 }
 
-decode_image_budgets : JsonTree.Value, Str -> Try(Wire.ImageBudgets, Decode.Error)
+decode_image_budgets : JsonValue, Str -> Try(Wire.ImageBudgets, Decode.Error)
 decode_image_budgets = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["max_decoded_bytes", "max_encoded_bytes", "max_height", "max_identity_comparison_bytes", "max_identity_hash_bytes", "max_markers", "max_resources", "max_width"])?
 	decode_image_budgets_fields(members, path)
 }
 
-decode_image_budgets_fields : List(JsonTree.Member), Str -> Try(Wire.ImageBudgets, Decode.Error)
+decode_image_budgets_fields : List(Decode.Member), Str -> Try(Wire.ImageBudgets, Decode.Error)
 decode_image_budgets_fields = |members, path| {
 	f_max_decoded_bytes = Decode.optional(members, path, "max_decoded_bytes", Decode.u64)?
 	f_max_encoded_bytes = Decode.optional(members, path, "max_encoded_bytes", Decode.u64)?
@@ -1437,7 +1438,7 @@ decode_image_budgets_fields = |members, path| {
 	Ok({ max_decoded_bytes: f_max_decoded_bytes, max_encoded_bytes: f_max_encoded_bytes, max_height: f_max_height, max_identity_comparison_bytes: f_max_identity_comparison_bytes, max_identity_hash_bytes: f_max_identity_hash_bytes, max_markers: f_max_markers, max_resources: f_max_resources, max_width: f_max_width })
 }
 
-decode_image_source : JsonTree.Value, Str -> Try(Wire.ImageSource, Decode.Error)
+decode_image_source : JsonValue, Str -> Try(Wire.ImageSource, Decode.Error)
 decode_image_source = |value, path| {
 	members = Decode.members(value, path)?
 	tag = Decode.type_name(members, path)?
@@ -1458,35 +1459,35 @@ decode_image_source = |value, path| {
 	}
 }
 
-decode_in_language : JsonTree.Value, Str -> Try(Wire.InLanguage, Decode.Error)
+decode_in_language : JsonValue, Str -> Try(Wire.InLanguage, Decode.Error)
 decode_in_language = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["contents", "tag"])?
 	decode_in_language_fields(members, path)
 }
 
-decode_in_language_fields : List(JsonTree.Member), Str -> Try(Wire.InLanguage, Decode.Error)
+decode_in_language_fields : List(Decode.Member), Str -> Try(Wire.InLanguage, Decode.Error)
 decode_in_language_fields = |members, path| {
 	f_contents = Decode.required(members, path, "contents", |v1, p1| Decode.list(v1, p1, decode_inline))?
 	f_tag = Decode.required(members, path, "tag", Decode.str)?
 	Ok({ contents: f_contents, tag: f_tag })
 }
 
-decode_index_entry : JsonTree.Value, Str -> Try(Wire.IndexEntry, Decode.Error)
+decode_index_entry : JsonValue, Str -> Try(Wire.IndexEntry, Decode.Error)
 decode_index_entry = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["destinations", "term"])?
 	decode_index_entry_fields(members, path)
 }
 
-decode_index_entry_fields : List(JsonTree.Member), Str -> Try(Wire.IndexEntry, Decode.Error)
+decode_index_entry_fields : List(Decode.Member), Str -> Try(Wire.IndexEntry, Decode.Error)
 decode_index_entry_fields = |members, path| {
 	f_destinations = Decode.required(members, path, "destinations", |v1, p1| Decode.list(v1, p1, Decode.str))?
 	f_term = Decode.required(members, path, "term", Decode.str)?
 	Ok({ destinations: f_destinations, term: f_term })
 }
 
-decode_inline : JsonTree.Value, Str -> Try(Wire.Inline, Decode.Error)
+decode_inline : JsonValue, Str -> Try(Wire.Inline, Decode.Error)
 decode_inline = |value, path| match Decode.keyed(value, path)? {
 	Keyed("citation", payload) => Ok(Citation(decode_citation(payload, Decode.child(path, "citation"))?))
 	Bare("citation") => Err(Decode.wrong_type(path, "an object with the single key \"citation\""))
@@ -1530,7 +1531,7 @@ decode_inline = |value, path| match Decode.keyed(value, path)? {
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
 
-decode_inline_color : JsonTree.Value, Str -> Try(Wire.InlineColor, Decode.Error)
+decode_inline_color : JsonValue, Str -> Try(Wire.InlineColor, Decode.Error)
 decode_inline_color = |value, path| match Decode.keyed(value, path)? {
 	Bare("inherited") => Ok(Inherited)
 	Keyed("inherited", _) => Err(Decode.wrong_type(path, "the string \"inherited\""))
@@ -1540,7 +1541,7 @@ decode_inline_color = |value, path| match Decode.keyed(value, path)? {
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
 
-decode_inline_font : JsonTree.Value, Str -> Try(Wire.InlineFont, Decode.Error)
+decode_inline_font : JsonValue, Str -> Try(Wire.InlineFont, Decode.Error)
 decode_inline_font = |value, path| match Decode.keyed(value, path)? {
 	Keyed("face", payload) => Ok(Face(Decode.str(payload, Decode.child(path, "face"))?))
 	Bare("face") => Err(Decode.wrong_type(path, "an object with the single key \"face\""))
@@ -1552,35 +1553,35 @@ decode_inline_font = |value, path| match Decode.keyed(value, path)? {
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
 
-decode_inline_internal_link : JsonTree.Value, Str -> Try(Wire.InlineInternalLink, Decode.Error)
+decode_inline_internal_link : JsonValue, Str -> Try(Wire.InlineInternalLink, Decode.Error)
 decode_inline_internal_link = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["contents", "destination"])?
 	decode_inline_internal_link_fields(members, path)
 }
 
-decode_inline_internal_link_fields : List(JsonTree.Member), Str -> Try(Wire.InlineInternalLink, Decode.Error)
+decode_inline_internal_link_fields : List(Decode.Member), Str -> Try(Wire.InlineInternalLink, Decode.Error)
 decode_inline_internal_link_fields = |members, path| {
 	f_contents = Decode.required(members, path, "contents", |v1, p1| Decode.list(v1, p1, decode_inline))?
 	f_destination = Decode.required(members, path, "destination", Decode.str)?
 	Ok({ contents: f_contents, destination: f_destination })
 }
 
-decode_inline_link : JsonTree.Value, Str -> Try(Wire.InlineLink, Decode.Error)
+decode_inline_link : JsonValue, Str -> Try(Wire.InlineLink, Decode.Error)
 decode_inline_link = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["contents", "uri"])?
 	decode_inline_link_fields(members, path)
 }
 
-decode_inline_link_fields : List(JsonTree.Member), Str -> Try(Wire.InlineLink, Decode.Error)
+decode_inline_link_fields : List(Decode.Member), Str -> Try(Wire.InlineLink, Decode.Error)
 decode_inline_link_fields = |members, path| {
 	f_contents = Decode.required(members, path, "contents", |v1, p1| Decode.list(v1, p1, decode_inline))?
 	f_uri = Decode.required(members, path, "uri", Decode.str)?
 	Ok({ contents: f_contents, uri: f_uri })
 }
 
-decode_inline_role : JsonTree.Value, Str -> Try(Wire.InlineRole, Decode.Error)
+decode_inline_role : JsonValue, Str -> Try(Wire.InlineRole, Decode.Error)
 decode_inline_role = |value, path| {
 	name = Decode.enum_name(value, path)?
 	match name {
@@ -1592,14 +1593,14 @@ decode_inline_role = |value, path| {
 	}
 }
 
-decode_inline_roles : JsonTree.Value, Str -> Try(Wire.InlineRoles, Decode.Error)
+decode_inline_roles : JsonValue, Str -> Try(Wire.InlineRoles, Decode.Error)
 decode_inline_roles = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["code", "emphasis", "quote", "strong", "strong_emphasis"])?
 	decode_inline_roles_fields(members, path)
 }
 
-decode_inline_roles_fields : List(JsonTree.Member), Str -> Try(Wire.InlineRoles, Decode.Error)
+decode_inline_roles_fields : List(Decode.Member), Str -> Try(Wire.InlineRoles, Decode.Error)
 decode_inline_roles_fields = |members, path| {
 	f_code = Decode.optional(members, path, "code", decode_inline_style)?
 	f_emphasis = Decode.optional(members, path, "emphasis", decode_inline_style)?
@@ -1609,7 +1610,7 @@ decode_inline_roles_fields = |members, path| {
 	Ok({ code: f_code, emphasis: f_emphasis, quote: f_quote, strong: f_strong, strong_emphasis: f_strong_emphasis })
 }
 
-decode_inline_scale : JsonTree.Value, Str -> Try(Wire.InlineScale, Decode.Error)
+decode_inline_scale : JsonValue, Str -> Try(Wire.InlineScale, Decode.Error)
 decode_inline_scale = |value, path| match Decode.keyed(value, path)? {
 	Bare("inherited") => Ok(Inherited)
 	Keyed("inherited", _) => Err(Decode.wrong_type(path, "the string \"inherited\""))
@@ -1619,14 +1620,14 @@ decode_inline_scale = |value, path| match Decode.keyed(value, path)? {
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
 
-decode_inline_style : JsonTree.Value, Str -> Try(Wire.InlineStyle, Decode.Error)
+decode_inline_style : JsonValue, Str -> Try(Wire.InlineStyle, Decode.Error)
 decode_inline_style = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["color", "font", "scale"])?
 	decode_inline_style_fields(members, path)
 }
 
-decode_inline_style_fields : List(JsonTree.Member), Str -> Try(Wire.InlineStyle, Decode.Error)
+decode_inline_style_fields : List(Decode.Member), Str -> Try(Wire.InlineStyle, Decode.Error)
 decode_inline_style_fields = |members, path| {
 	f_color = Decode.optional(members, path, "color", decode_inline_color)?
 	f_font = Decode.optional(members, path, "font", decode_inline_font)?
@@ -1634,7 +1635,7 @@ decode_inline_style_fields = |members, path| {
 	Ok({ color: f_color, font: f_font, scale: f_scale })
 }
 
-decode_international_text : JsonTree.Value, Str -> Try(Wire.InternationalText, Decode.Error)
+decode_international_text : JsonValue, Str -> Try(Wire.InternationalText, Decode.Error)
 decode_international_text = |value, path| match Decode.keyed(value, path)? {
 	Bare("arabic_latin") => Ok(ArabicLatin)
 	Keyed("arabic_latin", _) => Err(Decode.wrong_type(path, "the string \"arabic_latin\""))
@@ -1650,21 +1651,21 @@ decode_international_text = |value, path| match Decode.keyed(value, path)? {
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
 
-decode_jpeg_image : JsonTree.Value, Str -> Try(Wire.JpegImage, Decode.Error)
+decode_jpeg_image : JsonValue, Str -> Try(Wire.JpegImage, Decode.Error)
 decode_jpeg_image = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["bytes", "orientation"])?
 	decode_jpeg_image_fields(members, path)
 }
 
-decode_jpeg_image_fields : List(JsonTree.Member), Str -> Try(Wire.JpegImage, Decode.Error)
+decode_jpeg_image_fields : List(Decode.Member), Str -> Try(Wire.JpegImage, Decode.Error)
 decode_jpeg_image_fields = |members, path| {
 	f_bytes = Decode.required(members, path, "bytes", Decode.str)?
 	f_orientation = Decode.required(members, path, "orientation", decode_orientation_policy)?
 	Ok({ bytes: f_bytes, orientation: f_orientation })
 }
 
-decode_keep : JsonTree.Value, Str -> Try(Wire.Keep, Decode.Error)
+decode_keep : JsonValue, Str -> Try(Wire.Keep, Decode.Error)
 decode_keep = |value, path| {
 	name = Decode.enum_name(value, path)?
 	match name {
@@ -1674,14 +1675,14 @@ decode_keep = |value, path| {
 	}
 }
 
-decode_label : JsonTree.Value, Str -> Try(Wire.Label, Decode.Error)
+decode_label : JsonValue, Str -> Try(Wire.Label, Decode.Error)
 decode_label = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["align", "color", "origin", "size", "text"])?
 	decode_label_fields(members, path)
 }
 
-decode_label_fields : List(JsonTree.Member), Str -> Try(Wire.Label, Decode.Error)
+decode_label_fields : List(Decode.Member), Str -> Try(Wire.Label, Decode.Error)
 decode_label_fields = |members, path| {
 	f_align = Decode.optional(members, path, "align", decode_align)?
 	f_color = Decode.optional(members, path, "color", decode_color)?
@@ -1691,7 +1692,7 @@ decode_label_fields = |members, path| {
 	Ok({ align: f_align, color: f_color, origin: f_origin, size: f_size, text: f_text })
 }
 
-decode_latin_shaping : JsonTree.Value, Str -> Try(Wire.LatinShaping, Decode.Error)
+decode_latin_shaping : JsonValue, Str -> Try(Wire.LatinShaping, Decode.Error)
 decode_latin_shaping = |value, path| {
 	name = Decode.enum_name(value, path)?
 	match name {
@@ -1701,21 +1702,21 @@ decode_latin_shaping = |value, path| {
 	}
 }
 
-decode_lead_region : JsonTree.Value, Str -> Try(Wire.LeadRegion, Decode.Error)
+decode_lead_region : JsonValue, Str -> Try(Wire.LeadRegion, Decode.Error)
 decode_lead_region = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["contents", "height"])?
 	decode_lead_region_fields(members, path)
 }
 
-decode_lead_region_fields : List(JsonTree.Member), Str -> Try(Wire.LeadRegion, Decode.Error)
+decode_lead_region_fields : List(Decode.Member), Str -> Try(Wire.LeadRegion, Decode.Error)
 decode_lead_region_fields = |members, path| {
 	f_contents = Decode.required(members, path, "contents", |v1, p1| Decode.list(v1, p1, decode_block))?
 	f_height = Decode.required(members, path, "height", decode_length)?
 	Ok({ contents: f_contents, height: f_height })
 }
 
-decode_leader : JsonTree.Value, Str -> Try(Wire.Leader, Decode.Error)
+decode_leader : JsonValue, Str -> Try(Wire.Leader, Decode.Error)
 decode_leader = |value, path| {
 	name = Decode.enum_name(value, path)?
 	match name {
@@ -1725,7 +1726,7 @@ decode_leader = |value, path| {
 	}
 }
 
-decode_length : JsonTree.Value, Str -> Try(Wire.Length, Decode.Error)
+decode_length : JsonValue, Str -> Try(Wire.Length, Decode.Error)
 decode_length = |value, path| match Decode.keyed(value, path)? {
 	Keyed("millipoints", payload) => Ok(Millipoints(Decode.i64(payload, Decode.child(path, "millipoints"))?))
 	Bare("millipoints") => Err(Decode.wrong_type(path, "an object with the single key \"millipoints\""))
@@ -1735,21 +1736,21 @@ decode_length = |value, path| match Decode.keyed(value, path)? {
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
 
-decode_link_style : JsonTree.Value, Str -> Try(Wire.LinkStyle, Decode.Error)
+decode_link_style : JsonValue, Str -> Try(Wire.LinkStyle, Decode.Error)
 decode_link_style = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["color", "underline"])?
 	decode_link_style_fields(members, path)
 }
 
-decode_link_style_fields : List(JsonTree.Member), Str -> Try(Wire.LinkStyle, Decode.Error)
+decode_link_style_fields : List(Decode.Member), Str -> Try(Wire.LinkStyle, Decode.Error)
 decode_link_style_fields = |members, path| {
 	f_color = Decode.optional(members, path, "color", decode_inline_color)?
 	f_underline = Decode.optional(members, path, "underline", decode_link_underline)?
 	Ok({ color: f_color, underline: f_underline })
 }
 
-decode_link_underline : JsonTree.Value, Str -> Try(Wire.LinkUnderline, Decode.Error)
+decode_link_underline : JsonValue, Str -> Try(Wire.LinkUnderline, Decode.Error)
 decode_link_underline = |value, path| match Decode.keyed(value, path)? {
 	Bare("no_underline") => Ok(NoUnderline)
 	Keyed("no_underline", _) => Err(Decode.wrong_type(path, "the string \"no_underline\""))
@@ -1759,27 +1760,27 @@ decode_link_underline = |value, path| match Decode.keyed(value, path)? {
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
 
-decode_list_item : JsonTree.Value, Str -> Try(Wire.ListItem, Decode.Error)
+decode_list_item : JsonValue, Str -> Try(Wire.ListItem, Decode.Error)
 decode_list_item = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["contents"])?
 	decode_list_item_fields(members, path)
 }
 
-decode_list_item_fields : List(JsonTree.Member), Str -> Try(Wire.ListItem, Decode.Error)
+decode_list_item_fields : List(Decode.Member), Str -> Try(Wire.ListItem, Decode.Error)
 decode_list_item_fields = |members, path| {
 	f_contents = Decode.required(members, path, "contents", |v1, p1| Decode.list(v1, p1, decode_block))?
 	Ok({ contents: f_contents })
 }
 
-decode_metadata_budgets : JsonTree.Value, Str -> Try(Wire.MetadataBudgets, Decode.Error)
+decode_metadata_budgets : JsonValue, Str -> Try(Wire.MetadataBudgets, Decode.Error)
 decode_metadata_budgets = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["max_language_bytes", "max_title_bytes", "max_xmp_bytes"])?
 	decode_metadata_budgets_fields(members, path)
 }
 
-decode_metadata_budgets_fields : List(JsonTree.Member), Str -> Try(Wire.MetadataBudgets, Decode.Error)
+decode_metadata_budgets_fields : List(Decode.Member), Str -> Try(Wire.MetadataBudgets, Decode.Error)
 decode_metadata_budgets_fields = |members, path| {
 	f_max_language_bytes = Decode.optional(members, path, "max_language_bytes", Decode.u64)?
 	f_max_title_bytes = Decode.optional(members, path, "max_title_bytes", Decode.u64)?
@@ -1787,7 +1788,7 @@ decode_metadata_budgets_fields = |members, path| {
 	Ok({ max_language_bytes: f_max_language_bytes, max_title_bytes: f_max_title_bytes, max_xmp_bytes: f_max_xmp_bytes })
 }
 
-decode_number_style : JsonTree.Value, Str -> Try(Wire.NumberStyle, Decode.Error)
+decode_number_style : JsonValue, Str -> Try(Wire.NumberStyle, Decode.Error)
 decode_number_style = |value, path| {
 	name = Decode.enum_name(value, path)?
 	match name {
@@ -1800,14 +1801,14 @@ decode_number_style = |value, path| {
 	}
 }
 
-decode_options : JsonTree.Value, Str -> Try(Wire.Options, Decode.Error)
+decode_options : JsonValue, Str -> Try(Wire.Options, Decode.Error)
 decode_options = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["artifact_text_budgets", "attachment_budgets", "budgets", "compression", "fonts", "form_budgets", "image_budgets", "max_pages", "metadata_budgets", "page_size", "profile", "source_budgets", "theme", "wtpdf"])?
 	decode_options_fields(members, path)
 }
 
-decode_options_fields : List(JsonTree.Member), Str -> Try(Wire.Options, Decode.Error)
+decode_options_fields : List(Decode.Member), Str -> Try(Wire.Options, Decode.Error)
 decode_options_fields = |members, path| {
 	f_artifact_text_budgets = Decode.optional(members, path, "artifact_text_budgets", decode_artifact_text_budgets)?
 	f_attachment_budgets = Decode.optional(members, path, "attachment_budgets", decode_attachment_budgets)?
@@ -1826,7 +1827,7 @@ decode_options_fields = |members, path| {
 	Ok({ artifact_text_budgets: f_artifact_text_budgets, attachment_budgets: f_attachment_budgets, budgets: f_budgets, compression: f_compression, fonts: f_fonts, form_budgets: f_form_budgets, image_budgets: f_image_budgets, max_pages: f_max_pages, metadata_budgets: f_metadata_budgets, page_size: f_page_size, profile: f_profile, source_budgets: f_source_budgets, theme: f_theme, wtpdf: f_wtpdf })
 }
 
-decode_orientation_policy : JsonTree.Value, Str -> Try(Wire.OrientationPolicy, Decode.Error)
+decode_orientation_policy : JsonValue, Str -> Try(Wire.OrientationPolicy, Decode.Error)
 decode_orientation_policy = |value, path| {
 	name = Decode.enum_name(value, path)?
 	match name {
@@ -1836,14 +1837,14 @@ decode_orientation_policy = |value, path| {
 	}
 }
 
-decode_outline_entry : JsonTree.Value, Str -> Try(Wire.OutlineEntry, Decode.Error)
+decode_outline_entry : JsonValue, Str -> Try(Wire.OutlineEntry, Decode.Error)
 decode_outline_entry = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["depth", "destination", "open", "title"])?
 	decode_outline_entry_fields(members, path)
 }
 
-decode_outline_entry_fields : List(JsonTree.Member), Str -> Try(Wire.OutlineEntry, Decode.Error)
+decode_outline_entry_fields : List(Decode.Member), Str -> Try(Wire.OutlineEntry, Decode.Error)
 decode_outline_entry_fields = |members, path| {
 	f_depth = Decode.required(members, path, "depth", Decode.u64)?
 	f_destination = Decode.required(members, path, "destination", Decode.str)?
@@ -1852,14 +1853,14 @@ decode_outline_entry_fields = |members, path| {
 	Ok({ depth: f_depth, destination: f_destination, open: f_open, title: f_title })
 }
 
-decode_packed_image : JsonTree.Value, Str -> Try(Wire.PackedImage, Decode.Error)
+decode_packed_image : JsonValue, Str -> Try(Wire.PackedImage, Decode.Error)
 decode_packed_image = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["alpha", "dimensions", "pixels", "row_stride"])?
 	decode_packed_image_fields(members, path)
 }
 
-decode_packed_image_fields : List(JsonTree.Member), Str -> Try(Wire.PackedImage, Decode.Error)
+decode_packed_image_fields : List(Decode.Member), Str -> Try(Wire.PackedImage, Decode.Error)
 decode_packed_image_fields = |members, path| {
 	f_alpha = Decode.optional(members, path, "alpha", decode_alpha_plane)?
 	f_dimensions = Decode.required(members, path, "dimensions", decode_dimensions)?
@@ -1868,14 +1869,14 @@ decode_packed_image_fields = |members, path| {
 	Ok({ alpha: f_alpha, dimensions: f_dimensions, pixels: f_pixels, row_stride: f_row_stride })
 }
 
-decode_page_label_range : JsonTree.Value, Str -> Try(Wire.PageLabelRange, Decode.Error)
+decode_page_label_range : JsonValue, Str -> Try(Wire.PageLabelRange, Decode.Error)
 decode_page_label_range = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["prefix", "start_number", "start_page", "style"])?
 	decode_page_label_range_fields(members, path)
 }
 
-decode_page_label_range_fields : List(JsonTree.Member), Str -> Try(Wire.PageLabelRange, Decode.Error)
+decode_page_label_range_fields : List(Decode.Member), Str -> Try(Wire.PageLabelRange, Decode.Error)
 decode_page_label_range_fields = |members, path| {
 	f_prefix = Decode.required(members, path, "prefix", Decode.str)?
 	f_start_number = Decode.required(members, path, "start_number", Decode.u64)?
@@ -1884,7 +1885,7 @@ decode_page_label_range_fields = |members, path| {
 	Ok({ prefix: f_prefix, start_number: f_start_number, start_page: f_start_page, style: f_style })
 }
 
-decode_page_label_style : JsonTree.Value, Str -> Try(Wire.PageLabelStyle, Decode.Error)
+decode_page_label_style : JsonValue, Str -> Try(Wire.PageLabelStyle, Decode.Error)
 decode_page_label_style = |value, path| {
 	name = Decode.enum_name(value, path)?
 	match name {
@@ -1898,14 +1899,14 @@ decode_page_label_style = |value, path| {
 	}
 }
 
-decode_page_margin : JsonTree.Value, Str -> Try(Wire.PageMargin, Decode.Error)
+decode_page_margin : JsonValue, Str -> Try(Wire.PageMargin, Decode.Error)
 decode_page_margin = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["bottom", "left", "right", "top"])?
 	decode_page_margin_fields(members, path)
 }
 
-decode_page_margin_fields : List(JsonTree.Member), Str -> Try(Wire.PageMargin, Decode.Error)
+decode_page_margin_fields : List(Decode.Member), Str -> Try(Wire.PageMargin, Decode.Error)
 decode_page_margin_fields = |members, path| {
 	f_bottom = Decode.optional(members, path, "bottom", decode_length)?
 	f_left = Decode.optional(members, path, "left", decode_length)?
@@ -1914,14 +1915,14 @@ decode_page_margin_fields = |members, path| {
 	Ok({ bottom: f_bottom, left: f_left, right: f_right, top: f_top })
 }
 
-decode_page_reference : JsonTree.Value, Str -> Try(Wire.PageReference, Decode.Error)
+decode_page_reference : JsonValue, Str -> Try(Wire.PageReference, Decode.Error)
 decode_page_reference = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["align", "destination", "numbering", "width"])?
 	decode_page_reference_fields(members, path)
 }
 
-decode_page_reference_fields : List(JsonTree.Member), Str -> Try(Wire.PageReference, Decode.Error)
+decode_page_reference_fields : List(Decode.Member), Str -> Try(Wire.PageReference, Decode.Error)
 decode_page_reference_fields = |members, path| {
 	f_align = Decode.optional(members, path, "align", decode_align)?
 	f_destination = Decode.required(members, path, "destination", Decode.str)?
@@ -1930,7 +1931,7 @@ decode_page_reference_fields = |members, path| {
 	Ok({ align: f_align, destination: f_destination, numbering: f_numbering, width: f_width })
 }
 
-decode_page_reference_numbering : JsonTree.Value, Str -> Try(Wire.PageReferenceNumbering, Decode.Error)
+decode_page_reference_numbering : JsonValue, Str -> Try(Wire.PageReferenceNumbering, Decode.Error)
 decode_page_reference_numbering = |value, path| {
 	name = Decode.enum_name(value, path)?
 	match name {
@@ -1940,7 +1941,7 @@ decode_page_reference_numbering = |value, path| {
 	}
 }
 
-decode_page_size : JsonTree.Value, Str -> Try(Wire.PageSize, Decode.Error)
+decode_page_size : JsonValue, Str -> Try(Wire.PageSize, Decode.Error)
 decode_page_size = |value, path| match Decode.keyed(value, path)? {
 	Bare("a4") => Ok(A4)
 	Keyed("a4", _) => Err(Decode.wrong_type(path, "the string \"a4\""))
@@ -1956,14 +1957,14 @@ decode_page_size = |value, path| match Decode.keyed(value, path)? {
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
 
-decode_page_template : JsonTree.Value, Str -> Try(Wire.PageTemplate, Decode.Error)
+decode_page_template : JsonValue, Str -> Try(Wire.PageTemplate, Decode.Error)
 decode_page_template = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["footer", "gap", "header"])?
 	decode_page_template_fields(members, path)
 }
 
-decode_page_template_fields : List(JsonTree.Member), Str -> Try(Wire.PageTemplate, Decode.Error)
+decode_page_template_fields : List(Decode.Member), Str -> Try(Wire.PageTemplate, Decode.Error)
 decode_page_template_fields = |members, path| {
 	f_footer = Decode.optional(members, path, "footer", decode_region)?
 	f_gap = Decode.optional(members, path, "gap", decode_length)?
@@ -1971,21 +1972,21 @@ decode_page_template_fields = |members, path| {
 	Ok({ footer: f_footer, gap: f_gap, header: f_header })
 }
 
-decode_page_templates : JsonTree.Value, Str -> Try(Wire.PageTemplates, Decode.Error)
+decode_page_templates : JsonValue, Str -> Try(Wire.PageTemplates, Decode.Error)
 decode_page_templates = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["continuation", "first"])?
 	decode_page_templates_fields(members, path)
 }
 
-decode_page_templates_fields : List(JsonTree.Member), Str -> Try(Wire.PageTemplates, Decode.Error)
+decode_page_templates_fields : List(Decode.Member), Str -> Try(Wire.PageTemplates, Decode.Error)
 decode_page_templates_fields = |members, path| {
 	f_continuation = Decode.required(members, path, "continuation", decode_page_template)?
 	f_first = Decode.required(members, path, "first", decode_first_page_template)?
 	Ok({ continuation: f_continuation, first: f_first })
 }
 
-decode_path_segment : JsonTree.Value, Str -> Try(Wire.PathSegment, Decode.Error)
+decode_path_segment : JsonValue, Str -> Try(Wire.PathSegment, Decode.Error)
 decode_path_segment = |value, path| match Decode.keyed(value, path)? {
 	Bare("close") => Ok(Close)
 	Keyed("close", _) => Err(Decode.wrong_type(path, "the string \"close\""))
@@ -2001,35 +2002,35 @@ decode_path_segment = |value, path| match Decode.keyed(value, path)? {
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
 
-decode_path_style : JsonTree.Value, Str -> Try(Wire.PathStyle, Decode.Error)
+decode_path_style : JsonValue, Str -> Try(Wire.PathStyle, Decode.Error)
 decode_path_style = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["fill", "stroke"])?
 	decode_path_style_fields(members, path)
 }
 
-decode_path_style_fields : List(JsonTree.Member), Str -> Try(Wire.PathStyle, Decode.Error)
+decode_path_style_fields : List(Decode.Member), Str -> Try(Wire.PathStyle, Decode.Error)
 decode_path_style_fields = |members, path| {
 	f_fill = Decode.optional(members, path, "fill", decode_color)?
 	f_stroke = Decode.optional(members, path, "stroke", decode_stroke)?
 	Ok({ fill: f_fill, stroke: f_stroke })
 }
 
-decode_point : JsonTree.Value, Str -> Try(Wire.Point, Decode.Error)
+decode_point : JsonValue, Str -> Try(Wire.Point, Decode.Error)
 decode_point = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["x", "y"])?
 	decode_point_fields(members, path)
 }
 
-decode_point_fields : List(JsonTree.Member), Str -> Try(Wire.Point, Decode.Error)
+decode_point_fields : List(Decode.Member), Str -> Try(Wire.Point, Decode.Error)
 decode_point_fields = |members, path| {
 	f_x = Decode.required(members, path, "x", decode_length)?
 	f_y = Decode.required(members, path, "y", decode_length)?
 	Ok({ x: f_x, y: f_y })
 }
 
-decode_profile : JsonTree.Value, Str -> Try(Wire.Profile, Decode.Error)
+decode_profile : JsonValue, Str -> Try(Wire.Profile, Decode.Error)
 decode_profile = |value, path| {
 	name = Decode.enum_name(value, path)?
 	match name {
@@ -2043,14 +2044,14 @@ decode_profile = |value, path| {
 	}
 }
 
-decode_rect : JsonTree.Value, Str -> Try(Wire.Rect, Decode.Error)
+decode_rect : JsonValue, Str -> Try(Wire.Rect, Decode.Error)
 decode_rect = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["height", "width", "x", "y"])?
 	decode_rect_fields(members, path)
 }
 
-decode_rect_fields : List(JsonTree.Member), Str -> Try(Wire.Rect, Decode.Error)
+decode_rect_fields : List(Decode.Member), Str -> Try(Wire.Rect, Decode.Error)
 decode_rect_fields = |members, path| {
 	f_height = Decode.required(members, path, "height", decode_length)?
 	f_width = Decode.required(members, path, "width", decode_length)?
@@ -2059,14 +2060,14 @@ decode_rect_fields = |members, path| {
 	Ok({ height: f_height, width: f_width, x: f_x, y: f_y })
 }
 
-decode_region : JsonTree.Value, Str -> Try(Wire.Region, Decode.Error)
+decode_region : JsonValue, Str -> Try(Wire.Region, Decode.Error)
 decode_region = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["backdrop", "center", "end", "height", "slot_inset", "start"])?
 	decode_region_fields(members, path)
 }
 
-decode_region_fields : List(JsonTree.Member), Str -> Try(Wire.Region, Decode.Error)
+decode_region_fields : List(Decode.Member), Str -> Try(Wire.Region, Decode.Error)
 decode_region_fields = |members, path| {
 	f_backdrop = Decode.optional(members, path, "backdrop", decode_drawing)?
 	f_center = Decode.optional(members, path, "center", |v1, p1| Decode.list(v1, p1, decode_furniture))?
@@ -2077,14 +2078,14 @@ decode_region_fields = |members, path| {
 	Ok({ backdrop: f_backdrop, center: f_center, end: f_end, height: f_height, slot_inset: f_slot_inset, start: f_start })
 }
 
-decode_request : JsonTree.Value, Str -> Try(Wire.Request, Decode.Error)
+decode_request : JsonValue, Str -> Try(Wire.Request, Decode.Error)
 decode_request = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["document", "options", "schema"])?
 	decode_request_fields(members, path)
 }
 
-decode_request_fields : List(JsonTree.Member), Str -> Try(Wire.Request, Decode.Error)
+decode_request_fields : List(Decode.Member), Str -> Try(Wire.Request, Decode.Error)
 decode_request_fields = |members, path| {
 	f_document = Decode.required(members, path, "document", decode_document)?
 	f_options = Decode.required(members, path, "options", decode_options)?
@@ -2092,14 +2093,14 @@ decode_request_fields = |members, path| {
 	Ok({ document: f_document, options: f_options, schema: f_schema })
 }
 
-decode_reserved_width : JsonTree.Value, Str -> Try(Wire.ReservedWidth, Decode.Error)
+decode_reserved_width : JsonValue, Str -> Try(Wire.ReservedWidth, Decode.Error)
 decode_reserved_width = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["align", "contents", "width"])?
 	decode_reserved_width_fields(members, path)
 }
 
-decode_reserved_width_fields : List(JsonTree.Member), Str -> Try(Wire.ReservedWidth, Decode.Error)
+decode_reserved_width_fields : List(Decode.Member), Str -> Try(Wire.ReservedWidth, Decode.Error)
 decode_reserved_width_fields = |members, path| {
 	f_align = Decode.required(members, path, "align", decode_align)?
 	f_contents = Decode.required(members, path, "contents", |v1, p1| Decode.list(v1, p1, decode_inline))?
@@ -2107,14 +2108,14 @@ decode_reserved_width_fields = |members, path| {
 	Ok({ align: f_align, contents: f_contents, width: f_width })
 }
 
-decode_response : JsonTree.Value, Str -> Try(Wire.Response, Decode.Error)
+decode_response : JsonValue, Str -> Try(Wire.Response, Decode.Error)
 decode_response = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["diagnostics", "error", "truncated"])?
 	decode_response_fields(members, path)
 }
 
-decode_response_fields : List(JsonTree.Member), Str -> Try(Wire.Response, Decode.Error)
+decode_response_fields : List(Decode.Member), Str -> Try(Wire.Response, Decode.Error)
 decode_response_fields = |members, path| {
 	f_diagnostics = Decode.required(members, path, "diagnostics", |v1, p1| Decode.list(v1, p1, decode_diagnostic))?
 	f_error = Decode.required(members, path, "error", decode_error_kind)?
@@ -2122,20 +2123,20 @@ decode_response_fields = |members, path| {
 	Ok({ diagnostics: f_diagnostics, error: f_error, truncated: f_truncated })
 }
 
-decode_row : JsonTree.Value, Str -> Try(Wire.Row, Decode.Error)
+decode_row : JsonValue, Str -> Try(Wire.Row, Decode.Error)
 decode_row = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["cells"])?
 	decode_row_fields(members, path)
 }
 
-decode_row_fields : List(JsonTree.Member), Str -> Try(Wire.Row, Decode.Error)
+decode_row_fields : List(Decode.Member), Str -> Try(Wire.Row, Decode.Error)
 decode_row_fields = |members, path| {
 	f_cells = Decode.required(members, path, "cells", |v1, p1| Decode.list(v1, p1, decode_cell))?
 	Ok({ cells: f_cells })
 }
 
-decode_row_split : JsonTree.Value, Str -> Try(Wire.RowSplit, Decode.Error)
+decode_row_split : JsonValue, Str -> Try(Wire.RowSplit, Decode.Error)
 decode_row_split = |value, path| {
 	name = Decode.enum_name(value, path)?
 	match name {
@@ -2146,20 +2147,20 @@ decode_row_split = |value, path| {
 	}
 }
 
-decode_scale_to_fit : JsonTree.Value, Str -> Try(Wire.ScaleToFit, Decode.Error)
+decode_scale_to_fit : JsonValue, Str -> Try(Wire.ScaleToFit, Decode.Error)
 decode_scale_to_fit = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["minimum_percent"])?
 	decode_scale_to_fit_fields(members, path)
 }
 
-decode_scale_to_fit_fields : List(JsonTree.Member), Str -> Try(Wire.ScaleToFit, Decode.Error)
+decode_scale_to_fit_fields : List(Decode.Member), Str -> Try(Wire.ScaleToFit, Decode.Error)
 decode_scale_to_fit_fields = |members, path| {
 	f_minimum_percent = Decode.required(members, path, "minimum_percent", Decode.u8)?
 	Ok({ minimum_percent: f_minimum_percent })
 }
 
-decode_scope : JsonTree.Value, Str -> Try(Wire.Scope, Decode.Error)
+decode_scope : JsonValue, Str -> Try(Wire.Scope, Decode.Error)
 decode_scope = |value, path| {
 	name = Decode.enum_name(value, path)?
 	match name {
@@ -2170,21 +2171,21 @@ decode_scope = |value, path| {
 	}
 }
 
-decode_scope_templates : JsonTree.Value, Str -> Try(Wire.ScopeTemplates, Decode.Error)
+decode_scope_templates : JsonValue, Str -> Try(Wire.ScopeTemplates, Decode.Error)
 decode_scope_templates = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["continuation", "opening"])?
 	decode_scope_templates_fields(members, path)
 }
 
-decode_scope_templates_fields : List(JsonTree.Member), Str -> Try(Wire.ScopeTemplates, Decode.Error)
+decode_scope_templates_fields : List(Decode.Member), Str -> Try(Wire.ScopeTemplates, Decode.Error)
 decode_scope_templates_fields = |members, path| {
 	f_continuation = Decode.required(members, path, "continuation", decode_page_template)?
 	f_opening = Decode.required(members, path, "opening", decode_page_template)?
 	Ok({ continuation: f_continuation, opening: f_opening })
 }
 
-decode_shaping_provision : JsonTree.Value, Str -> Try(Wire.ShapingProvision, Decode.Error)
+decode_shaping_provision : JsonValue, Str -> Try(Wire.ShapingProvision, Decode.Error)
 decode_shaping_provision = |value, path| {
 	name = Decode.enum_name(value, path)?
 	match name {
@@ -2195,28 +2196,28 @@ decode_shaping_provision = |value, path| {
 	}
 }
 
-decode_size : JsonTree.Value, Str -> Try(Wire.Size, Decode.Error)
+decode_size : JsonValue, Str -> Try(Wire.Size, Decode.Error)
 decode_size = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["height", "width"])?
 	decode_size_fields(members, path)
 }
 
-decode_size_fields : List(JsonTree.Member), Str -> Try(Wire.Size, Decode.Error)
+decode_size_fields : List(Decode.Member), Str -> Try(Wire.Size, Decode.Error)
 decode_size_fields = |members, path| {
 	f_height = Decode.required(members, path, "height", decode_length)?
 	f_width = Decode.required(members, path, "width", decode_length)?
 	Ok({ height: f_height, width: f_width })
 }
 
-decode_source_budgets : JsonTree.Value, Str -> Try(Wire.SourceBudgets, Decode.Error)
+decode_source_budgets : JsonValue, Str -> Try(Wire.SourceBudgets, Decode.Error)
 decode_source_budgets = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["max_foregrounds", "max_input_bytes", "max_lines", "max_output_bytes"])?
 	decode_source_budgets_fields(members, path)
 }
 
-decode_source_budgets_fields : List(JsonTree.Member), Str -> Try(Wire.SourceBudgets, Decode.Error)
+decode_source_budgets_fields : List(Decode.Member), Str -> Try(Wire.SourceBudgets, Decode.Error)
 decode_source_budgets_fields = |members, path| {
 	f_max_foregrounds = Decode.optional(members, path, "max_foregrounds", Decode.u64)?
 	f_max_input_bytes = Decode.optional(members, path, "max_input_bytes", Decode.u64)?
@@ -2225,7 +2226,7 @@ decode_source_budgets_fields = |members, path| {
 	Ok({ max_foregrounds: f_max_foregrounds, max_input_bytes: f_max_input_bytes, max_lines: f_max_lines, max_output_bytes: f_max_output_bytes })
 }
 
-decode_source_default : JsonTree.Value, Str -> Try(Wire.SourceDefault, Decode.Error)
+decode_source_default : JsonValue, Str -> Try(Wire.SourceDefault, Decode.Error)
 decode_source_default = |value, path| match Decode.keyed(value, path)? {
 	Keyed("built_in", payload) => Ok(BuiltIn(decode_built_in_face(payload, Decode.child(path, "built_in"))?))
 	Bare("built_in") => Err(Decode.wrong_type(path, "an object with the single key \"built_in\""))
@@ -2235,7 +2236,7 @@ decode_source_default = |value, path| match Decode.keyed(value, path)? {
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
 
-decode_source_face : JsonTree.Value, Str -> Try(Wire.SourceFace, Decode.Error)
+decode_source_face : JsonValue, Str -> Try(Wire.SourceFace, Decode.Error)
 decode_source_face = |value, path| match Decode.keyed(value, path)? {
 	Keyed("built_in", payload) => Ok(BuiltIn(decode_built_in_face(payload, Decode.child(path, "built_in"))?))
 	Bare("built_in") => Err(Decode.wrong_type(path, "an object with the single key \"built_in\""))
@@ -2247,14 +2248,14 @@ decode_source_face = |value, path| match Decode.keyed(value, path)? {
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
 
-decode_source_foreground : JsonTree.Value, Str -> Try(Wire.SourceForeground, Decode.Error)
+decode_source_foreground : JsonValue, Str -> Try(Wire.SourceForeground, Decode.Error)
 decode_source_foreground = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["color", "end", "start"])?
 	decode_source_foreground_fields(members, path)
 }
 
-decode_source_foreground_fields : List(JsonTree.Member), Str -> Try(Wire.SourceForeground, Decode.Error)
+decode_source_foreground_fields : List(Decode.Member), Str -> Try(Wire.SourceForeground, Decode.Error)
 decode_source_foreground_fields = |members, path| {
 	f_color = Decode.required(members, path, "color", decode_color)?
 	f_end = Decode.required(members, path, "end", Decode.u64)?
@@ -2262,7 +2263,7 @@ decode_source_foreground_fields = |members, path| {
 	Ok({ color: f_color, end: f_end, start: f_start })
 }
 
-decode_source_tabs : JsonTree.Value, Str -> Try(Wire.SourceTabs, Decode.Error)
+decode_source_tabs : JsonValue, Str -> Try(Wire.SourceTabs, Decode.Error)
 decode_source_tabs = |value, path| match Decode.keyed(value, path)? {
 	Keyed("expand_to", payload) => Ok(ExpandTo(Decode.u16(payload, Decode.child(path, "expand_to"))?))
 	Bare("expand_to") => Err(Decode.wrong_type(path, "an object with the single key \"expand_to\""))
@@ -2272,7 +2273,7 @@ decode_source_tabs = |value, path| match Decode.keyed(value, path)? {
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
 
-decode_source_wrap : JsonTree.Value, Str -> Try(Wire.SourceWrap, Decode.Error)
+decode_source_wrap : JsonValue, Str -> Try(Wire.SourceWrap, Decode.Error)
 decode_source_wrap = |value, path| {
 	name = Decode.enum_name(value, path)?
 	match name {
@@ -2282,41 +2283,41 @@ decode_source_wrap = |value, path| {
 	}
 }
 
-decode_stroke : JsonTree.Value, Str -> Try(Wire.Stroke, Decode.Error)
+decode_stroke : JsonValue, Str -> Try(Wire.Stroke, Decode.Error)
 decode_stroke = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["color", "width"])?
 	decode_stroke_fields(members, path)
 }
 
-decode_stroke_fields : List(JsonTree.Member), Str -> Try(Wire.Stroke, Decode.Error)
+decode_stroke_fields : List(Decode.Member), Str -> Try(Wire.Stroke, Decode.Error)
 decode_stroke_fields = |members, path| {
 	f_color = Decode.required(members, path, "color", decode_color)?
 	f_width = Decode.required(members, path, "width", decode_length)?
 	Ok({ color: f_color, width: f_width })
 }
 
-decode_strong_emphasis_style : JsonTree.Value, Str -> Try(Wire.StrongEmphasisStyle, Decode.Error)
+decode_strong_emphasis_style : JsonValue, Str -> Try(Wire.StrongEmphasisStyle, Decode.Error)
 decode_strong_emphasis_style = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["font"])?
 	decode_strong_emphasis_style_fields(members, path)
 }
 
-decode_strong_emphasis_style_fields : List(JsonTree.Member), Str -> Try(Wire.StrongEmphasisStyle, Decode.Error)
+decode_strong_emphasis_style_fields : List(Decode.Member), Str -> Try(Wire.StrongEmphasisStyle, Decode.Error)
 decode_strong_emphasis_style_fields = |members, path| {
 	f_font = Decode.optional(members, path, "font", decode_inline_font)?
 	Ok({ font: f_font })
 }
 
-decode_table : JsonTree.Value, Str -> Try(Wire.Table, Decode.Error)
+decode_table : JsonValue, Str -> Try(Wire.Table, Decode.Error)
 decode_table = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["body_rows", "caption", "columns", "footer_rows", "header_rows", "row_split"])?
 	decode_table_fields(members, path)
 }
 
-decode_table_fields : List(JsonTree.Member), Str -> Try(Wire.Table, Decode.Error)
+decode_table_fields : List(Decode.Member), Str -> Try(Wire.Table, Decode.Error)
 decode_table_fields = |members, path| {
 	f_body_rows = Decode.required(members, path, "body_rows", |v1, p1| Decode.list(v1, p1, decode_row))?
 	f_caption = Decode.required(members, path, "caption", decode_caption)?
@@ -2327,7 +2328,7 @@ decode_table_fields = |members, path| {
 	Ok({ body_rows: f_body_rows, caption: f_caption, columns: f_columns, footer_rows: f_footer_rows, header_rows: f_header_rows, row_split: f_row_split })
 }
 
-decode_table_rule : JsonTree.Value, Str -> Try(Wire.TableRule, Decode.Error)
+decode_table_rule : JsonValue, Str -> Try(Wire.TableRule, Decode.Error)
 decode_table_rule = |value, path| match Decode.keyed(value, path)? {
 	Bare("no_rule") => Ok(NoRule)
 	Keyed("no_rule", _) => Err(Decode.wrong_type(path, "the string \"no_rule\""))
@@ -2337,14 +2338,14 @@ decode_table_rule = |value, path| match Decode.keyed(value, path)? {
 	Keyed(other, _) => Err(Decode.unknown_tag(path, other))
 }
 
-decode_table_style : JsonTree.Value, Str -> Try(Wire.TableStyle, Decode.Error)
+decode_table_style : JsonValue, Str -> Try(Wire.TableStyle, Decode.Error)
 decode_table_style = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["body_fills", "body_rule", "cell_padding", "column_rule", "footer_fill", "frame", "header_color", "header_fill", "row_gap", "row_header_color", "rule"])?
 	decode_table_style_fields(members, path)
 }
 
-decode_table_style_fields : List(JsonTree.Member), Str -> Try(Wire.TableStyle, Decode.Error)
+decode_table_style_fields : List(Decode.Member), Str -> Try(Wire.TableStyle, Decode.Error)
 decode_table_style_fields = |members, path| {
 	f_body_fills = Decode.optional(members, path, "body_fills", decode_body_fills)?
 	f_body_rule = Decode.optional(members, path, "body_rule", decode_table_rule)?
@@ -2360,14 +2361,14 @@ decode_table_style_fields = |members, path| {
 	Ok({ body_fills: f_body_fills, body_rule: f_body_rule, cell_padding: f_cell_padding, column_rule: f_column_rule, footer_fill: f_footer_fill, frame: f_frame, header_color: f_header_color, header_fill: f_header_fill, row_gap: f_row_gap, row_header_color: f_row_header_color, rule: f_rule })
 }
 
-decode_text_style : JsonTree.Value, Str -> Try(Wire.TextStyle, Decode.Error)
+decode_text_style : JsonValue, Str -> Try(Wire.TextStyle, Decode.Error)
 decode_text_style = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["color", "face", "leading", "size"])?
 	decode_text_style_fields(members, path)
 }
 
-decode_text_style_fields : List(JsonTree.Member), Str -> Try(Wire.TextStyle, Decode.Error)
+decode_text_style_fields : List(Decode.Member), Str -> Try(Wire.TextStyle, Decode.Error)
 decode_text_style_fields = |members, path| {
 	f_color = Decode.optional(members, path, "color", decode_color)?
 	f_face = Decode.optional(members, path, "face", decode_face_choice)?
@@ -2376,28 +2377,28 @@ decode_text_style_fields = |members, path| {
 	Ok({ color: f_color, face: f_face, leading: f_leading, size: f_size })
 }
 
-decode_thai_words : JsonTree.Value, Str -> Try(Wire.ThaiWords, Decode.Error)
+decode_thai_words : JsonValue, Str -> Try(Wire.ThaiWords, Decode.Error)
 decode_thai_words = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["revision", "words"])?
 	decode_thai_words_fields(members, path)
 }
 
-decode_thai_words_fields : List(JsonTree.Member), Str -> Try(Wire.ThaiWords, Decode.Error)
+decode_thai_words_fields : List(Decode.Member), Str -> Try(Wire.ThaiWords, Decode.Error)
 decode_thai_words_fields = |members, path| {
 	f_revision = Decode.required(members, path, "revision", Decode.str)?
 	f_words = Decode.required(members, path, "words", |v1, p1| Decode.list(v1, p1, Decode.str))?
 	Ok({ revision: f_revision, words: f_words })
 }
 
-decode_theme : JsonTree.Value, Str -> Try(Wire.Theme, Decode.Error)
+decode_theme : JsonValue, Str -> Try(Wire.Theme, Decode.Error)
 decode_theme = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["body", "bullet_indent", "face", "family", "font_selection", "furniture", "headings", "inline", "international_text", "latin_shaping", "link", "page_margin", "paragraph_spacing", "source_code", "table", "title"])?
 	decode_theme_fields(members, path)
 }
 
-decode_theme_fields : List(JsonTree.Member), Str -> Try(Wire.Theme, Decode.Error)
+decode_theme_fields : List(Decode.Member), Str -> Try(Wire.Theme, Decode.Error)
 decode_theme_fields = |members, path| {
 	f_body = Decode.optional(members, path, "body", decode_text_style)?
 	f_bullet_indent = Decode.optional(members, path, "bullet_indent", decode_length)?
@@ -2418,14 +2419,14 @@ decode_theme_fields = |members, path| {
 	Ok({ body: f_body, bullet_indent: f_bullet_indent, face: f_face, family: f_family, font_selection: f_font_selection, furniture: f_furniture, headings: f_headings, inline: f_inline, international_text: f_international_text, latin_shaping: f_latin_shaping, link: f_link, page_margin: f_page_margin, paragraph_spacing: f_paragraph_spacing, source_code: f_source_code, table: f_table, title: f_title })
 }
 
-decode_theme_scope : JsonTree.Value, Str -> Try(Wire.ThemeScope, Decode.Error)
+decode_theme_scope : JsonValue, Str -> Try(Wire.ThemeScope, Decode.Error)
 decode_theme_scope = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["code", "emphasis", "link", "quote", "strong", "text"])?
 	decode_theme_scope_fields(members, path)
 }
 
-decode_theme_scope_fields : List(JsonTree.Member), Str -> Try(Wire.ThemeScope, Decode.Error)
+decode_theme_scope_fields : List(Decode.Member), Str -> Try(Wire.ThemeScope, Decode.Error)
 decode_theme_scope_fields = |members, path| {
 	f_code = Decode.optional(members, path, "code", decode_inline_color)?
 	f_emphasis = Decode.optional(members, path, "emphasis", decode_inline_color)?
@@ -2436,21 +2437,21 @@ decode_theme_scope_fields = |members, path| {
 	Ok({ code: f_code, emphasis: f_emphasis, link: f_link, quote: f_quote, strong: f_strong, text: f_text })
 }
 
-decode_underline : JsonTree.Value, Str -> Try(Wire.Underline, Decode.Error)
+decode_underline : JsonValue, Str -> Try(Wire.Underline, Decode.Error)
 decode_underline = |value, path| {
 	members = Decode.members(value, path)?
 	Decode.only(members, path, ["offset", "thickness"])?
 	decode_underline_fields(members, path)
 }
 
-decode_underline_fields : List(JsonTree.Member), Str -> Try(Wire.Underline, Decode.Error)
+decode_underline_fields : List(Decode.Member), Str -> Try(Wire.Underline, Decode.Error)
 decode_underline_fields = |members, path| {
 	f_offset = Decode.required(members, path, "offset", decode_length)?
 	f_thickness = Decode.required(members, path, "thickness", decode_length)?
 	Ok({ offset: f_offset, thickness: f_thickness })
 }
 
-decode_validation_stage : JsonTree.Value, Str -> Try(Wire.ValidationStage, Decode.Error)
+decode_validation_stage : JsonValue, Str -> Try(Wire.ValidationStage, Decode.Error)
 decode_validation_stage = |value, path| {
 	name = Decode.enum_name(value, path)?
 	match name {
@@ -2461,7 +2462,7 @@ decode_validation_stage = |value, path| {
 	}
 }
 
-decode_wtpdf_declaration : JsonTree.Value, Str -> Try(Wire.WtpdfDeclaration, Decode.Error)
+decode_wtpdf_declaration : JsonValue, Str -> Try(Wire.WtpdfDeclaration, Decode.Error)
 decode_wtpdf_declaration = |value, path| {
 	name = Decode.enum_name(value, path)?
 	match name {

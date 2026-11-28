@@ -25,6 +25,11 @@
     "url": "https://github.com/lukewilliamboswell/roc-pdf/releases/download/0.5.0/GVRPsFRjhn7Z2vXnrWK9ietEkHGtjFP3b69R5ma792XY.tar.zst",
     "sha256": "6b8e3b3d6f7520571369a3de1bfba82a3db07d54f12163ac72150041b027e64a"
   },
+  "roc_parser": {
+    "version": "6.0.0",
+    "url": "https://github.com/lukewilliamboswell/roc-parser/releases/download/6.0.0/7j67bdgEMRsua6VnhcYASXRymN5pYgUC9qV4bHFupbf9.tar.zst",
+    "sha256": "0a61a0b8a323f7d5999acf665c42301067080f70d95604d7537c8d67a18d2851"
+  },
   "basic_cli": {
     "version": "0.28.1",
     "url": "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst"

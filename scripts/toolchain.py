@@ -24,8 +24,12 @@ CACHE = ROOT / "build" / "cache"
 # Files that pin a package URL, which must agree with pins.json.
 URL_PINS = {
     "roc_pdf": ["shim/app/main.roc", "native/main.roc"],
+    "roc_parser": ["shim/app/main.roc"],
     "basic_cli": ["native/main.roc"],
 }
+
+# Package bundles whose SHA-256 pins.json records and scripts/build.py checks.
+BUNDLE_PINS = ["roc_pdf", "roc_parser"]
 
 
 class Failure(Exception):
@@ -118,10 +122,12 @@ def check_url_pins() -> None:
                 raise Failure(f"{relative} does not use the pinned {key} URL {url}")
 
 
-def check_roc_pdf_bundle() -> None:
-    """The pinned roc-pdf bundle still has the pinned SHA-256."""
-    pin = PINS["roc_pdf"]
-    pinned_download(pin["url"], pin["sha256"], f"roc-pdf-{pin['version']}.tar.zst")
+def check_bundles() -> None:
+    """Each pinned package bundle (roc-pdf, roc-parser) still has its pinned
+    SHA-256."""
+    for key in BUNDLE_PINS:
+        pin = PINS[key]
+        pinned_download(pin["url"], pin["sha256"], f"{key.replace('_', '-')}-{pin['version']}.tar.zst")
 
 
 ROC_SUMMARY = re.compile(r"(\d+) errors? and (\d+) warnings?")

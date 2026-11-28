@@ -15,7 +15,7 @@ const builtin = @import("builtin");
 const abi = @import("roc_platform_abi.zig");
 
 /// Bumped whenever an export is added, removed or changes signature.
-const abi_version: u32 = 3;
+const abi_version: u32 = 4;
 
 /// The default of `max_memory_bytes`, used when `rp_render` is passed 0:
 /// 1 GiB of live Roc heap. The other limits' defaults are in Roc
@@ -310,7 +310,7 @@ export fn rp_render(
     json_len: u32,
     max_json_bytes: u32,
     max_json_depth: u32,
-    max_json_nodes: u32,
+    max_json_items: u32,
     max_resource_count: u32,
     max_resource_bytes: u32,
     max_memory_bytes: u32,
@@ -329,7 +329,7 @@ export fn rp_render(
     const limits = abi.AbiLimits{
         .max_json_bytes = max_json_bytes,
         .max_json_depth = max_json_depth,
-        .max_json_nodes = max_json_nodes,
+        .max_json_items = max_json_items,
         .max_resource_bytes = max_resource_bytes,
         .max_resource_count = max_resource_count,
     };

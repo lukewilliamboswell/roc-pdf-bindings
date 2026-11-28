@@ -1,7 +1,7 @@
-import JsonTree
+import parser.JsonValue
 
 ## The runtime the generated `WireDecode.roc` is written against: shape
-## checks over a `JsonTree.Value`, each reporting the first problem with its
+## checks over a roc-parser `JsonValue`, each reporting the first problem with its
 ## JSON Pointer path and a `wire.*` feature name.
 ##
 ## The glue spec decides which helper each wire type uses (see
@@ -13,6 +13,9 @@ Decode := [].{
 	Error := { feature : Str, message : Str, path : Str }.{
 		is_eq : _
 	}
+
+	## One member of a JSON object, in source order.
+	Member : { key : Str, value : JsonValue }
 
 	## The path of member `key` under `path`, escaping `~` and `/` as RFC 6901
 	## requires.
@@ -33,14 +36,14 @@ Decode := [].{
 	wrong_type = |path, expected| { feature: "wire.wrong_type", message: "expected ${expected}", path }
 
 	## The members of an object.
-	members : JsonTree.Value, Str -> Try(List(JsonTree.Member), Error)
+	members : JsonValue, Str -> Try(List(Decode.Member), Error)
 	members = |value, path| match value {
 		Object(found) => Ok(found)
 		_ => Err(Decode.wrong_type(path, "an object"))
 	}
 
 	## Checks that every key of an object is in `allowed`.
-	only : List(JsonTree.Member), Str, List(Str) -> Try({}, Error)
+	only : List(Decode.Member), Str, List(Str) -> Try({}, Error)
 	only = |found, path, allowed| {
 		for member in found {
 			if !allowed.contains(member.key) {
@@ -50,7 +53,7 @@ Decode := [].{
 		Ok({})
 	}
 
-	lookup : List(JsonTree.Member), Str -> Try(JsonTree.Value, [Missing])
+	lookup : List(Decode.Member), Str -> Try(JsonValue, [Missing])
 	lookup = |found, key| {
 		for member in found {
 			if member.key == key {
@@ -60,20 +63,20 @@ Decode := [].{
 		Err(Missing)
 	}
 
-	required : List(JsonTree.Member), Str, Str, (JsonTree.Value, Str -> Try(a, Error)) -> Try(a, Error)
+	required : List(Decode.Member), Str, Str, (JsonValue, Str -> Try(a, Error)) -> Try(a, Error)
 	required = |found, path, key, decode| match Decode.lookup(found, key) {
 		Ok(value) => decode(value, Decode.child(path, key))
 		Err(Missing) => Err({ feature: "wire.missing_field", message: "missing required field \"${key}\"", path })
 	}
 
 	## A field of type `[Set(T), Unset]`: absent is `Unset`.
-	optional : List(JsonTree.Member), Str, Str, (JsonTree.Value, Str -> Try(a, Error)) -> Try([Set(a), Unset], Error)
+	optional : List(Decode.Member), Str, Str, (JsonValue, Str -> Try(a, Error)) -> Try([Set(a), Unset], Error)
 	optional = |found, path, key, decode| match Decode.lookup(found, key) {
 		Ok(value) => Ok(Set(decode(value, Decode.child(path, key))?))
 		Err(Missing) => Ok(Unset)
 	}
 
-	list : JsonTree.Value, Str, (JsonTree.Value, Str -> Try(a, Error)) -> Try(List(a), Error)
+	list : JsonValue, Str, (JsonValue, Str -> Try(a, Error)) -> Try(List(a), Error)
 	list = |value, path, decode| match value {
 		Array(items) => {
 			var $decoded = List.with_capacity(items.len())
@@ -88,13 +91,13 @@ Decode := [].{
 		_ => Err(Decode.wrong_type(path, "an array"))
 	}
 
-	str : JsonTree.Value, Str -> Try(Str, Error)
+	str : JsonValue, Str -> Try(Str, Error)
 	str = |value, path| match value {
 		String(text) => Ok(text)
 		_ => Err(Decode.wrong_type(path, "a string"))
 	}
 
-	bool : JsonTree.Value, Str -> Try(Bool, Error)
+	bool : JsonValue, Str -> Try(Bool, Error)
 	bool = |value, path| match value {
 		Bool(flag) => Ok(flag)
 		_ => Err(Decode.wrong_type(path, "a boolean"))
@@ -102,7 +105,7 @@ Decode := [].{
 
 	## The text of an integer: JSON number syntax without a fraction or an
 	## exponent. A negative sign is left for the caller's range check.
-	integer_text : JsonTree.Value, Str -> Try(Str, Error)
+	integer_text : JsonValue, Str -> Try(Str, Error)
 	integer_text = |value, path| match value {
 		Number(text) =>
 			if text.contains(".") or text.contains("e") or text.contains("E") {
@@ -116,49 +119,49 @@ Decode := [].{
 	out_of_range : Str, Str, Str -> Error
 	out_of_range = |path, text, range| { feature: "wire.number_out_of_range", message: "${text} is outside ${range}", path }
 
-	u8 : JsonTree.Value, Str -> Try(U8, Error)
+	u8 : JsonValue, Str -> Try(U8, Error)
 	u8 = |value, path| {
 		text = Decode.integer_text(value, path)?
 		U8.from_str(text).map_err(|_| Decode.out_of_range(path, text, "0 to 255"))
 	}
 
-	u16 : JsonTree.Value, Str -> Try(U16, Error)
+	u16 : JsonValue, Str -> Try(U16, Error)
 	u16 = |value, path| {
 		text = Decode.integer_text(value, path)?
 		U16.from_str(text).map_err(|_| Decode.out_of_range(path, text, "0 to 65535"))
 	}
 
-	u32 : JsonTree.Value, Str -> Try(U32, Error)
+	u32 : JsonValue, Str -> Try(U32, Error)
 	u32 = |value, path| {
 		text = Decode.integer_text(value, path)?
 		U32.from_str(text).map_err(|_| Decode.out_of_range(path, text, "0 to 4294967295"))
 	}
 
-	u64 : JsonTree.Value, Str -> Try(U64, Error)
+	u64 : JsonValue, Str -> Try(U64, Error)
 	u64 = |value, path| {
 		text = Decode.integer_text(value, path)?
 		U64.from_str(text).map_err(|_| Decode.out_of_range(path, text, "0 to 18446744073709551615"))
 	}
 
-	i8 : JsonTree.Value, Str -> Try(I8, Error)
+	i8 : JsonValue, Str -> Try(I8, Error)
 	i8 = |value, path| {
 		text = Decode.integer_text(value, path)?
 		I8.from_str(text).map_err(|_| Decode.out_of_range(path, text, "-128 to 127"))
 	}
 
-	i16 : JsonTree.Value, Str -> Try(I16, Error)
+	i16 : JsonValue, Str -> Try(I16, Error)
 	i16 = |value, path| {
 		text = Decode.integer_text(value, path)?
 		I16.from_str(text).map_err(|_| Decode.out_of_range(path, text, "-32768 to 32767"))
 	}
 
-	i32 : JsonTree.Value, Str -> Try(I32, Error)
+	i32 : JsonValue, Str -> Try(I32, Error)
 	i32 = |value, path| {
 		text = Decode.integer_text(value, path)?
 		I32.from_str(text).map_err(|_| Decode.out_of_range(path, text, "-2147483648 to 2147483647"))
 	}
 
-	i64 : JsonTree.Value, Str -> Try(I64, Error)
+	i64 : JsonValue, Str -> Try(I64, Error)
 	i64 = |value, path| {
 		text = Decode.integer_text(value, path)?
 		I64.from_str(text).map_err(|_| Decode.out_of_range(path, text, "-9223372036854775808 to 9223372036854775807"))
@@ -168,7 +171,7 @@ Decode := [].{
 	## Any number syntax is accepted, including a fraction and an exponent, as
 	## long as the value is exactly representable: at most 18 fractional
 	## digits (trailing zeros do not count) and within `Dec`'s range.
-	dec : JsonTree.Value, Str -> Try(Dec, Error)
+	dec : JsonValue, Str -> Try(Dec, Error)
 	dec = |value, path| match value {
 		Number(text) =>
 			match dec_attos(text) {
@@ -184,21 +187,21 @@ Decode := [].{
 	unknown_tag = |path, tag| { feature: "wire.unknown_tag", message: "unknown tag \"${tag}\"", path }
 
 	## A payload-free tag, encoded as its snake_case name.
-	enum_name : JsonTree.Value, Str -> Try(Str, Error)
+	enum_name : JsonValue, Str -> Try(Str, Error)
 	enum_name = |value, path| match value {
 		String(name) => Ok(name)
 		_ => Err(Decode.wrong_type(path, "a string tag"))
 	}
 
 	## The `type` field of a union whose tags carry records.
-	type_name : List(JsonTree.Member), Str -> Try(Str, Error)
+	type_name : List(Decode.Member), Str -> Try(Str, Error)
 	type_name = |found, path| Decode.required(found, path, "type", Decode.str)
 
 	## A tag of a union that mixes scalar payloads and payload-free tags: a
 	## single-key object `{ "tag": payload }` or a bare string `"tag"`.
-	Keyed : [Bare(Str), Keyed(Str, JsonTree.Value)]
+	Keyed : [Bare(Str), Keyed(Str, JsonValue)]
 
-	keyed : JsonTree.Value, Str -> Try(Keyed, Error)
+	keyed : JsonValue, Str -> Try(Keyed, Error)
 	keyed = |value, path| match value {
 		String(name) => Ok(Bare(name))
 		Object(found) => match found {

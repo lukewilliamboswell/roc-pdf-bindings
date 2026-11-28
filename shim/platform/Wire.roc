@@ -30,7 +30,9 @@ Wire := [].{
 	## which are not JSON and have no wire type.
 	Response := { diagnostics : List(Diagnostic), error : ErrorKind, truncated : Bool }
 
-	ErrorKind := [InvalidDocument, InvalidRequest, InvalidResource, LimitExceeded, UnsupportedFeature]
+	## `Internal` is a defect in roc-pdf or the bindings, not a problem with
+	## the request: its diagnostics have code `internal_invariant`.
+	ErrorKind := [Internal, InvalidDocument, InvalidRequest, InvalidResource, LimitExceeded, UnsupportedFeature]
 
 	## One finding. Package diagnostics mirror roc-pdf's
 	## `Conformance.Diagnostic`; `path` is a JSON Pointer into the request and

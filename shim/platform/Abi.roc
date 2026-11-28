@@ -11,7 +11,7 @@ Abi := [].{
 	Limits := {
 		max_json_bytes : U32,
 		max_json_depth : U32,
-		max_json_nodes : U32,
+		max_json_items : U32,
 		max_resource_bytes : U32,
 		max_resource_count : U32,
 	}

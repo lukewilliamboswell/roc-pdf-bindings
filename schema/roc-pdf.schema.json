@@ -1615,7 +1615,7 @@
     },
     "ErrorKind": {
       "type": "string",
-      "enum": ["invalid_document", "invalid_request", "invalid_resource", "limit_exceeded", "unsupported_feature"]
+      "enum": ["internal", "invalid_document", "invalid_request", "invalid_resource", "limit_exceeded", "unsupported_feature"]
     },
     "Expansion": {
       "type": "object",

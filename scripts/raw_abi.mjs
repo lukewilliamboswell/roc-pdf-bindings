@@ -13,7 +13,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const ABI_VERSION = 3;
+const ABI_VERSION = 4;
 // rp_last_trap values.
 const TRAP = { none: 0, memory_cap: 1, out_of_memory: 2, roc_crashed: 3, protocol: 4, host_invariant: 5, unclassified: 6 };
 const MAX_JSON_DEPTH_CEILING = 256;
@@ -78,7 +78,7 @@ class Raw {
   // Renders and returns { status, bytes }, then resets.
   render(json, limits = {}) {
     const bytes = typeof json === "string" ? new TextEncoder().encode(json) : json;
-    const order = ["max_json_bytes", "max_json_depth", "max_json_nodes", "max_resource_count", "max_resource_bytes", "max_memory_bytes"];
+    const order = ["max_json_bytes", "max_json_depth", "max_json_items", "max_resource_count", "max_resource_bytes", "max_memory_bytes"];
     const status = this.call("rp_render", this.put(bytes), bytes.length, ...order.map((name) => limits[name] ?? 0));
     const ptr = this.call("rp_result_ptr");
     const length = this.call("rp_result_len");
@@ -218,13 +218,13 @@ expectTrap(module, "an unknown rp_heap_stat", TRAP.protocol, (raw) => raw.call("
 if (probePath) {
   const probe = new WebAssembly.Module(readFileSync(probePath));
   expectTrap(probe, "probe: a Roc crash", TRAP.roc_crashed, (raw) => raw.render("crash"));
-  expectTrap(probe, "probe: the cap on a Roc allocation", TRAP.memory_cap, (raw) => raw.render("alloc", { max_json_nodes: 2_000_000, max_memory_bytes: 1_000_000 }));
+  expectTrap(probe, "probe: the cap on a Roc allocation", TRAP.memory_cap, (raw) => raw.render("alloc", { max_json_items: 2_000_000, max_memory_bytes: 1_000_000 }));
   const raw = new Raw(probe);
   for (const word of ["dbg", "expect"]) {
     const result = raw.render(word);
     check(result.status === 0 && result.bytes.length === 0 && raw.call("rp_last_trap") === TRAP.none, `probe: ${word} is discarded`);
   }
-  const alloc = raw.render("alloc", { max_json_nodes: 1000 });
+  const alloc = raw.render("alloc", { max_json_items: 1000 });
   check(alloc.status === 0 && alloc.bytes.length === 1000 && alloc.bytes.every((byte) => byte === 7), "probe: alloc returns its bytes");
   raw.addResource("a", new TextEncoder().encode("xyz"));
   raw.addResource("é", new Uint8Array(0));
@@ -234,7 +234,7 @@ if (probePath) {
   check(echoed.status === 0 && Buffer.from(echoed.bytes).equals(Buffer.from(expected)), "probe: resources arrive intact and in order");
   const other = raw.render("anything else");
   check(other.status === 1 && new TextDecoder().decode(other.bytes) === "anything else", "probe: the request arrives intact");
-  for (let index = 0; index < renders; index++) raw.render("alloc", { max_json_nodes: 4096 });
+  for (let index = 0; index < renders; index++) raw.render("alloc", { max_json_items: 4096 });
   check(raw.stats().live_count === 0, "probe: nothing live after reuse");
   console.error("node abi: probe: dbg, expect, alloc, resources and reuse");
 }

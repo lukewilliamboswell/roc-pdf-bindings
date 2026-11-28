@@ -1,15 +1,17 @@
 app [render] {
 	pf: platform "../platform/main.roc",
 	pdf: "https://github.com/lukewilliamboswell/roc-pdf/releases/download/0.5.0/GVRPsFRjhn7Z2vXnrWK9ietEkHGtjFP3b69R5ma792XY.tar.zst",
+	parser: "https://github.com/lukewilliamboswell/roc-parser/releases/download/6.0.0/7j67bdgEMRsua6VnhcYASXRymN5pYgUC9qV4bHFupbf9.tar.zst",
 }
 
 import pf.Abi
 import pf.Wire
 import pdf.Pdf
+import parser.JsonValue
 import Decode
 import Diagnostics
-import JsonTree
 import Limits
+import RequestJson
 import ToDocument
 import WireDecode
 
@@ -26,7 +28,7 @@ render = |json, resources, limits| match run(json, resources, Limits.select(limi
 run : List(U8), List(Abi.Resource), Limits.Selected -> Try(List(U8), Wire.Response)
 run = |json, resources, limits| {
 	check_resources(resources, limits)?
-	value = JsonTree.parse(json, limits.json).map_err(|error| Diagnostics.parse_error(error, limits.json))?
+	value = RequestJson.parse(json, limits.json).map_err(|error| Diagnostics.parse_error(error, limits.json))?
 	check_schema(value)?
 	request = WireDecode.request(value, "").map_err(Diagnostics.decode_error)?
 	{ document, options } = ToDocument.request(request, resources)?
@@ -58,7 +60,7 @@ check_resources = |resources, limits| {
 ## again.
 package_error : Pdf.Error, List(U8), Limits.Selected -> Wire.Response
 package_error = |error, json, limits| {
-	request = match JsonTree.parse(json, limits.json) {
+	request = match RequestJson.parse(json, limits.json) {
 		Ok(value) => value
 		Err(_) => Null
 	}
@@ -67,7 +69,7 @@ package_error = |error, json, limits| {
 
 ## The schema version is checked before anything else is decoded, so a
 ## request written for another version reports that and nothing else.
-check_schema : JsonTree.Value -> Try({}, Wire.Response)
+check_schema : JsonValue -> Try({}, Wire.Response)
 check_schema = |value| {
 	members = Decode.members(value, "").map_err(Diagnostics.decode_error)?
 	schema = Decode.required(members, "", "schema", Decode.u32).map_err(Diagnostics.decode_error)?

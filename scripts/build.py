@@ -7,7 +7,7 @@
 Steps:
 
 1. Check the pins: the Roc and Zig versions, the package URLs in the app
-   headers, and the SHA-256 of the roc-pdf bundle.
+   headers, and the SHA-256 of the roc-pdf and roc-parser bundles.
 2. Check that every generated file matches its source (regenerate.py --check).
 3. Compile shim/host/host.zig with Zig to the relocatable wasm32 object
    shim/platform/targets/wasm32/host.wasm.
@@ -34,7 +34,7 @@ import time
 from pathlib import Path
 
 import regenerate
-from toolchain import ROOT, Failure, check_roc_clean, check_roc_pdf_bundle, check_url_pins, log, main_guard, roc, run, sha256_file, zig
+from toolchain import ROOT, Failure, check_roc_clean, check_bundles, check_url_pins, log, main_guard, roc, run, sha256_file, zig
 
 HOST_OBJECT = ROOT / "shim" / "platform" / "targets" / "wasm32" / "host.wasm"
 MODULE = ROOT / "dist" / "roc_pdf.wasm"
@@ -106,7 +106,7 @@ def main(argv: list[str]) -> int:
     roc_path = roc()
     zig_path = zig()
     check_url_pins()
-    check_roc_pdf_bundle()
+    check_bundles()
     regenerate.main(["--check"])
     build_host(zig_path, args.debug_host)
     if args.debug_host:

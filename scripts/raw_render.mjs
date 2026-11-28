@@ -14,11 +14,11 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 
-const ABI_VERSION = 3;
+const ABI_VERSION = 4;
 // rp_last_trap values, by name.
 const TRAPS = ["none", "memory_cap", "out_of_memory", "roc_crashed", "protocol", "host_invariant", "unclassified"];
 // The order of the limit arguments of rp_render, after json_ptr and json_len.
-const LIMITS = ["max_json_bytes", "max_json_depth", "max_json_nodes", "max_resource_count", "max_resource_bytes", "max_memory_bytes"];
+const LIMITS = ["max_json_bytes", "max_json_depth", "max_json_items", "max_resource_count", "max_resource_bytes", "max_memory_bytes"];
 
 function usage(message) {
   console.error(message);

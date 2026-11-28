@@ -11,7 +11,7 @@ import pf.Abi
 ## - `crash`: a Roc `crash`.
 ## - `dbg`: a `dbg`, then the empty PDF.
 ## - `expect`: a failing `expect`, then the empty PDF.
-## - `alloc`: a list of `max_json_nodes` bytes of 7, returned as the PDF.
+## - `alloc`: a list of `max_json_items` bytes of 7, returned as the PDF.
 ## - `resources`: each resource as `name=bytes;`, returned as the PDF.
 ## - anything else: the request bytes, returned as the diagnostics.
 render : List(U8), List(Abi.Resource), Abi.Limits -> Abi.Outcome
@@ -30,7 +30,7 @@ render = |json, resources, limits| {
 			expect command == "never"
 			Pdf([])
 		}
-		"alloc" => Pdf(List.repeat(7, limits.max_json_nodes.to_u64()))
+		"alloc" => Pdf(List.repeat(7, limits.max_json_items.to_u64()))
 		"resources" => {
 			var $out = []
 			for resource in resources {

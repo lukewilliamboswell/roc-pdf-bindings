@@ -17,7 +17,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const ABI_VERSION = 3;
+const ABI_VERSION = 4;
 
 const [modulePath, suiteDir, decisionsPath] = process.argv.slice(2);
 if (!decisionsPath) {

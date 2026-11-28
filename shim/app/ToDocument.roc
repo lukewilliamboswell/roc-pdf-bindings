@@ -86,6 +86,7 @@ Context : { faces : List(NamedFace), resources : List(Abi.Resource) }
 rejection : Wire.ErrorKind, Str, Str, Str -> Wire.Response
 rejection = |kind, feature, path, message| {
 	code = match kind {
+		Internal => "internal_invariant"
 		InvalidResource => "invalid_resource"
 		InvalidDocument => "invalid_document"
 		InvalidRequest => "invalid_request"

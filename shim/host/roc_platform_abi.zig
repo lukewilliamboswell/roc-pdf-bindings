@@ -835,7 +835,7 @@ comptime {
 pub const AbiLimits = if (@sizeOf(usize) == 4) extern struct {
     @"max_json_bytes": u32,
     @"max_json_depth": u32,
-    @"max_json_nodes": u32,
+    @"max_json_items": u32,
     @"max_resource_bytes": u32,
     @"max_resource_count": u32,
     /// Recursively decrement Roc-owned fields.
@@ -854,7 +854,7 @@ pub const AbiLimits = if (@sizeOf(usize) == 4) extern struct {
 } else extern struct {
     @"max_json_bytes": u32,
     @"max_json_depth": u32,
-    @"max_json_nodes": u32,
+    @"max_json_items": u32,
     @"max_resource_bytes": u32,
     @"max_resource_count": u32,
     /// Recursively decrement Roc-owned fields.

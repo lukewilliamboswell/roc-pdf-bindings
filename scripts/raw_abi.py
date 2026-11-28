@@ -19,11 +19,11 @@ from pathlib import Path
 
 import wasmtime
 
-ABI_VERSION = 3
+ABI_VERSION = 4
 # rp_last_trap values.
 TRAP = {"none": 0, "memory_cap": 1, "out_of_memory": 2, "roc_crashed": 3, "protocol": 4, "host_invariant": 5, "unclassified": 6}
 MAX_JSON_DEPTH_CEILING = 256
-LIMITS = ["max_json_bytes", "max_json_depth", "max_json_nodes", "max_resource_count", "max_resource_bytes", "max_memory_bytes"]
+LIMITS = ["max_json_bytes", "max_json_depth", "max_json_items", "max_resource_count", "max_resource_bytes", "max_memory_bytes"]
 
 failures = 0
 
@@ -257,12 +257,12 @@ def main(argv: list[str]) -> int:
     if args.probe:
         probe = wasmtime.Module.from_file(engine, args.probe)
         expect_trap(engine, probe, "probe: a Roc crash", TRAP["roc_crashed"], lambda raw: raw.render("crash"))
-        expect_trap(engine, probe, "probe: the cap on a Roc allocation", TRAP["memory_cap"], lambda raw: raw.render("alloc", max_json_nodes=2_000_000, max_memory_bytes=1_000_000))
+        expect_trap(engine, probe, "probe: the cap on a Roc allocation", TRAP["memory_cap"], lambda raw: raw.render("alloc", max_json_items=2_000_000, max_memory_bytes=1_000_000))
         raw = Raw(engine, probe)
         for word in ["dbg", "expect"]:
             status, result = raw.render(word)
             check(status == 0 and result == b"" and raw.call("rp_last_trap") == TRAP["none"], f"probe: {word} is discarded")
-        status, result = raw.render("alloc", max_json_nodes=1000)
+        status, result = raw.render("alloc", max_json_items=1000)
         check(status == 0 and result == b"\x07" * 1000, "probe: alloc returns its bytes")
         raw.add_resource("a", b"xyz")
         raw.add_resource("é", b"")
@@ -272,7 +272,7 @@ def main(argv: list[str]) -> int:
         status, result = raw.render("anything else")
         check(status == 1 and result == b"anything else", "probe: the request arrives intact")
         for _ in range(args.renders):
-            raw.render("alloc", max_json_nodes=4096)
+            raw.render("alloc", max_json_items=4096)
         check(raw.stats()["live_count"] == 0, "probe: nothing live after reuse")
         print("python abi: probe: dbg, expect, alloc, resources and reuse", file=sys.stderr)
 

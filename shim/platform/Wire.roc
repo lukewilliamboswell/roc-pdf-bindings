@@ -2,7 +2,7 @@
 ##
 ## Every JSON document a wrapper sends, and every generated type in the
 ## JavaScript and Python packages, is a mechanical image of the types below
-## (see docs/wire-format.md). Change the format here, then run
+## (see docs/contributing.md and docs/wire-format.md). Change the format here, then run
 ## `scripts/regenerate.py`.
 ##
 ## This module imports nothing, holds only plain data, and declares every

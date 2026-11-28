@@ -99,48 +99,15 @@ Rules still to implement:
 
 ## Wire types
 
-`Wire.roc` is a hand-written module of plain records and tag unions that mirrors the `Pdf` facade, and it is the only place the document format is defined.
+WP2 completed `Wire.roc` and `ToDocument.roc` over the whole flow facade. The
+design rules, the mapping's failure modes and the shapes that differ from the
+facade are in [wire-format.md](wire-format.md); the inventory of facade items
+is `shim/app/FACADE_COVERAGE.md`.
 
-The package's own types cannot serve this role. The facade is a set of functions, and `Document.Block`, `Pdf.Cell` and `Pdf.Inline` are opaque. Their backing types (`DocumentCell`, `DocumentBlock`) are the internal representation, which must not become a public schema.
-
-A sketch of the shape, to be completed against the facade:
-
-```roc
-Wire := [].{
-    Request := { schema : U32, options : Options, document : Document }
-
-    Document := {
-        language : Str,
-        title : Str,
-        contents : List(Block),
-        associated_files : [Set(List(AssociatedFile)), Unset],
-    }
-
-    Block := [
-        Title({ text : Str }),
-        Heading({ level : U8, text : Str }),
-        Paragraph({ inlines : List(Inline) }),
-        Table(Table),
-    ]
-
-    ColumnWidth := [Share(U16), Fixed(U32)]
-}
-```
-
-The rules the glue spec enforces are in [contributing.md](contributing.md#wire-types). Three more apply as WP2 completes the types:
-
-- **Field names follow roc-pdf's diagnostic paths.** Where the package reports `contents[2].inlines[1]` or `body_rows[0].cells[0]`, the wire fields are `contents`, `inlines`, `body_rows` and `cells`.
-- **Bytes are references.** A field named for a resource holds a `Str` key into the request's resource table, never `List(U8)`.
-- **Numbers.** Lengths follow the facade's unit types. `U64` is allowed because roc-pdf's limits are `U64`; the Roc decoder parses integer text exactly, and the wrappers reject a number that is not a safe integer in their language.
-
-The WP0 `Wire.roc` covers title, heading, rich paragraph (`Text`, `Strong`) and table; `ColumnWidth.Fixed` is whole points mapped through `Layout.Unit.points`. WP2 replaces it with the full facade.
-
-`ToDocument.roc` is the hand-written mapping from wire values to the facade. It walks a `Wire.Request` and calls `Pdf.document`, `Pdf.table`, `Pdf.header_cell` and the rest. Two properties make it the safety net:
-
-- If roc-pdf adds a required field to a props record, `ToDocument.roc` stops compiling until the wire type follows.
-- A `match` over `Wire.Block` is exhaustive, so a new wire variant cannot be forgotten in the mapping.
-
-One gap remains: a new `Pdf.*` constructor in roc-pdf does not break the build until someone adds its wire variant. CI runs `roc bump` against the pinned roc-pdf version on each pin update and fails if the public API grew without a matching entry in a facade coverage list kept beside `ToDocument.roc`.
+Still to implement: a new `Pdf.*` constructor in roc-pdf does not break the
+build until someone adds its wire variant. CI runs `roc bump` against the
+pinned roc-pdf version on each pin update and fails if the public API grew
+without a matching entry in `shim/app/FACADE_COVERAGE.md`.
 
 ## JSON format
 
@@ -158,9 +125,10 @@ The encoding rules and strictness checks implemented so far are in [contributing
       { "type": "heading", "level": 1, "text": "Payment" }
     ],
     "associated_files": [
-      { "resource": "invoice.xml", "filename": "invoice.xml",
+      { "bytes": "invoice.xml", "filename": "invoice.xml",
         "media_type": "application/xml", "relationship": "data",
-        "necessity": "supplemental" }
+        "necessity": "supplemental", "modified": "2026-09-14T00:00:00Z",
+        "description": "Invoice line items" }
     ]
   }
 }
@@ -168,9 +136,9 @@ The encoding rules and strictness checks implemented so far are in [contributing
 
 The JSON stays strict: a list of inline content is always an array. The wrappers accept a bare string and expand it before serialising.
 
-**Resources.** Fonts, images, ICC profiles and associated files travel as raw bytes in a table keyed by name, passed beside the JSON. A reference to a missing key, or a key nobody references, is a diagnostic.
+**Resources.** Fonts, images and associated files travel as raw bytes in a table keyed by name, passed beside the JSON (see [wire-format.md](wire-format.md)). The facade takes no caller ICC profile.
 
-**Options and limits.** `options` mirrors the facade's options record, including every limit roc-pdf exposes. The shim adds its own limits for the work it performs before the package sees the document:
+**Options and limits.** `options` mirrors the facade's options record, including every limit roc-pdf exposes (WP2, done). The shim adds its own limits for the work it performs before the package sees the document. They are not in the JSON: they travel as `u32` arguments to `rp_render`, `0` meaning the module default, because the parser must enforce the JSON limits before it has read anything:
 
 | Limit | Bounds | Enforced by |
 | --- | --- | --- |
@@ -181,9 +149,7 @@ The JSON stays strict: a list of inline content is always an array. The wrappers
 | `max_resource_bytes` | Total resource bytes | Roc shim |
 | `max_memory_bytes` | Live bytes allocated by Roc during the call | Zig host allocator |
 
-Work package 2 chooses each default and records what it bounds in the user guide. Each needs one test that exhausts it and one that succeeds with an override.
-
-Open design point for WP2, WP3 and WP5: the three JSON limits cannot be overridden from inside `options`, because the parser must enforce them before it has read `options`. Pass them outside the JSON instead, as `rp_render` arguments or a small fixed-layout limits buffer, which is an ABI change. `JsonTree.parse` already takes a `Limits` record; `main.roc` passes `JsonTree.default_limits` for now.
+Work package 3 implements them and chooses each default; WP9 records what each bounds in the user guide. Each needs one test that exhausts it and one that succeeds with an override.
 
 **Diagnostics.** A rejected request returns JSON, never free text:
 
@@ -358,13 +324,12 @@ Three version numbers exist, and each wrapper release bundles one exact module, 
 
 ## Work packages
 
-Ten packages. WP0 (walking skeleton), WP1 (repository and build) and WP4 (glue spec, schema and decoder) are done; their results are described in [contributing.md](contributing.md).
+Ten packages. WP0 (walking skeleton), WP1 (repository and build), WP2 (wire types and mapping) and WP4 (glue spec, schema and decoder) are done; their results are described in [contributing.md](contributing.md).
 
 | WP | Outcome | Depends on | Can run beside |
 | --- | --- | --- | --- |
-| 2 | Facade inventory, complete wire types, `ToDocument.roc`, limits |  | 3 |
-| 3 | Bounded JSON parser and diagnostics encoding |  | 2 |
-| 5 | Zig host: full ABI, memory cap, lifecycle | 2, 3 |  |
+| 3 | Bounded JSON parser, diagnostics encoding, shim limits |  |  |
+| 5 | Zig host: full ABI, memory cap, lifecycle | 3 |  |
 | 6 | Corpus, native hash generator, fuzz targets | 5 | 7, 8 |
 | 7 | TypeScript emitter and npm package | 5 | 6, 8 |
 | 8 | Python emitter and Python package | 5 | 6, 7 |
@@ -372,21 +337,13 @@ Ten packages. WP0 (walking skeleton), WP1 (repository and build) and WP4 (glue s
 
 Every agent reads this document, roc-pdf's `AGENTS.md` and `docs/architecture.adoc`, and the Roc compiler's `src/glue/README.md` before starting. Roc code follows the same rules as roc-pdf: current syntax, uniquely owned accumulators, finite limits with overrides, no silent fallback.
 
-### WP2: wire types and mapping
-
-Files owned: `shim/platform/Wire.roc`, `shim/app/ToDocument.roc`, the coverage list, and the matching documents in `native/` and `corpus/`. Regenerate after changing `Wire.roc`; a rule the glue spec rejects names the offending type.
-
-- Inventory every public item of the `Pdf` facade and its options from the pinned roc-pdf sources and manual. Record each as covered, deferred or excluded, with a reason, in a coverage list beside `ToDocument.roc`.
-- Write `Wire.roc` under the wire-type rules and `ToDocument.roc` over it.
-- Define the shim limits, choose defaults, and thread the facade's own limits through `options`.
-- Done when `roc check` passes, the coverage list has no unexplained gap, and `roc test` covers each mapping function with at least one `expect`.
-
 ### WP3: JSON parser and diagnostics
 
 Files owned: `shim/app/JsonTree.roc` and `shim/app/Diagnostics.roc`. Keep `JsonTree.Value`, `Member`, `Limits`, `Error` and `parse`, which the decoder depends on, and the `Diagnostics` functions `main.roc` calls. The WP0 parser is strict and bounded but checks duplicate keys in O(n²) per object, and `pdf_error` does not yet translate package paths to JSON Pointers.
 
 - Implement or vendor a pure Roc JSON parser that produces a value tree with byte offsets, enforces the three JSON limits, rejects duplicate keys and invalid UTF-8, and keeps number text exact.
-- Implement `Diagnostics.roc`, which encodes decoder errors and `Pdf.Error` values as the response JSON.
+- Implement `Diagnostics.roc`, which encodes decoder errors and `Pdf.Error` values as the response JSON. The path translator must also handle the forms listed under "Shapes that differ from the facade" in [wire-format.md](wire-format.md) (`templates` for `page_templates`, variant segments).
+- Implement the six shim limits as `u32` `rp_render` arguments (`0` is the module default) and choose their defaults. `ToDocument.request` already rejects duplicate and unreferenced resources; the count and byte limits belong before it.
 - Done when the parser passes a standard JSON conformance suite for accept and reject cases, and scaling evidence shows linear work in input size.
 
 ### WP5: host
@@ -439,7 +396,7 @@ Every question that could have changed the design was settled on 2026-11-28 by e
 | Does roc-pdf build to `wasm32` and run? | Yes, on the compiler's own `test/wasm/platform` host. A 200-row tagged table under the accessible archive profile rendered a 43 KB PDF in Node | Proceed; use that host as the starting point |
 | Which optimisation mode? | `--opt=speed` renders the document in 30 to 67 ms warm and 166 ms on the first call. `--opt=size` takes about 525 ms and is not smaller | Build with `--opt=speed`. The build takes about 2 minutes |
 | How large is the module? | 19.9 MB raw, 7.0 MB gzipped, 5.0 MB with Brotli. Code is 3.4 MB; 16.4 MB is data, mostly the packaged font families and Unicode tables | Accept for this work. Moving packaged fonts out of the module into resources is the size lever, listed as follow-up |
-| How much memory, and does it leak? | Linear memory peaked at 28 MB for that document. Allocations and deallocations balanced exactly (100,908 each) over six renders in one instance | Reuse instances; default `max_memory_bytes` is chosen in WP2 against the corpus |
+| How much memory, and does it leak? | Linear memory peaked at 28 MB for that document. Allocations and deallocations balanced exactly (100,908 each) over six renders in one instance | Reuse instances; default `max_memory_bytes` is chosen in WP3 against the corpus |
 | Is Python cold start acceptable? | `wasmtime compile` took 1.5 s wall time for the module. Node compiled it in about 10 ms | wasmtime's on-disk compilation cache is on by default |
 | Is the default stack enough? | The 8 MB default handled the test document | Keep the default, set it explicitly, and add a deep-nesting corpus case bounded by `max_json_depth` |
 | Can package diagnostics point into the caller's JSON? | Yes. roc-pdf diagnostics carry authored paths in `details`, such as `contents[2].inlines[1]` and `contents[0].table.body_rows[0].cells[0]`, plus a code, feature, stage and clause references | Wire field names reuse the package's path segment names, and the shim translates each path to a JSON Pointer |
@@ -510,6 +467,5 @@ The Roc compiler checkout used was at commit `3ff191391f` (2026-11-19).
 
 ### Order of work
 
-WP2 and WP3 can run in parallel now, and after WP5 so can WP6, WP7 and
-WP8. Publishing to npm and PyPI is not part of this
+WP3 runs now, and after WP5 WP6, WP7 and WP8 can run in parallel. Publishing to npm and PyPI is not part of this
 work and needs the owner's approval.

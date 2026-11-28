@@ -8,7 +8,7 @@ Each is **covered** (a wire type and a mapping in `ToDocument.roc`),
 (out of scope for the bindings), with the reason. When the pin changes, add
 every new public item here before the change lands.
 
-Counts, by row: 77 covered, 5 deferred, 17 excluded.
+Counts, by row: 77 covered, 4 deferred, 18 excluded.
 
 ## Document
 
@@ -120,7 +120,7 @@ Counts, by row: 77 covered, 5 deferred, 17 excluded.
 | `Font.Registry.register_packaged` | excluded | Takes a `KernelBuiltInFonts.Slot`, which the package does not expose |
 | `Font.Registry.store`, `prepared_face`, `policy_faces`, `plan` | excluded | Advanced boundary |
 | `RocFont.register`, `RocFont.theme`, `RocFont.Faces` | deferred | Registers the ten packaged faces beside caller fonts; needs a naming scheme for the faces it returns. `Theme.family: BuiltIn(...)` already selects the packaged families |
-| `RocFont.licenses` | deferred | Belongs with the packages' licence files (WP9) |
+| `RocFont.licenses` | excluded | The packages ship the same licence texts as files, in `licenses/` |
 | `Theme` (every field: `body`, `bullet_indent`, `face`, `family`, `font_selection`, `furniture`, `headings`, `inline`, `international_text`, `latin_shaping`, `link`, `page_margin`, `paragraph_spacing`, `source_code`, `table`, `title`) | covered | `Theme` |
 | `BodyStyle`, `TitleStyle`, `HeadingStyle`, `FaceChoice`, `FamilyChoice`, `FurnitureStyle`, `Headings`, `LevelStyle` | covered | `TextStyle`, `FaceChoice`, `FamilyChoice`, `FurnitureStyle`, `Headings` |
 | `InlineRoles`, `InlineStyle`, `StrongEmphasisStyle`, `InlineColor`, `InlineFont`, `InlineScale`, `Font.FamilySelection`, `Font.FamilyFaces` | covered | the same names, `FamilySelection`, `FamilyFaces` |
@@ -142,7 +142,7 @@ Counts, by row: 77 covered, 5 deferred, 17 excluded.
 | `Options.chunk_retention`, `ChunkRetention` | excluded | Applies only to chunked output |
 | `prepare`, `to_bytes_prepared`, `Prepared` | covered | The shim's render path |
 | `to_bytes`, `to_bytes_with` | covered | Byte-identical to `prepare` then `to_bytes_prepared` |
-| `to_chunks`, `to_chunks_with`, `to_chunks_prepared`, `next_chunk`, `Encode`, `ChunkStep` | excluded | Chunked output is a follow-up work package |
+| `to_chunks`, `to_chunks_with`, `to_chunks_prepared`, `next_chunk`, `Encode`, `ChunkStep` | excluded | Chunked output is a follow-up (`docs/design.md`, Roadmap) |
 | `prepare_with_report`, `Report` and its records, `ReportProps`, `ReportBudget` | deferred | A second output beside the PDF; needs a response shape |
 | `Error`, `Conformance.Diagnostic`, `DiagnosticBatch` | excluded | Output, mapped by `Diagnostics.roc`, not by the wire types |
 | `Feature` | excluded | Carried inside diagnostics only |

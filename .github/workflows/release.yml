@@ -1,0 +1,344 @@
+name: Release
+
+# On a version tag (v0.1.0): build roc_pdf.wasm once, build the npm tarball
+# and the Python wheel around that one file, run both package suites on
+# them, check that a clean machine can install them and follow the guides,
+# and attach everything to a draft GitHub release. Nothing is published to
+# a registry: the publish jobs at the end are disabled until the owner
+# approves publishing.
+
+on:
+  push:
+    tags: ["v*"]
+  # A manual run builds and tests the release artifacts; on a tag it also
+  # drafts the release. `publish` is the only way to reach the publish jobs,
+  # and they also require the repository variable PUBLISHING_APPROVED.
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to npm and PyPI. Needs the owner's approval and the PUBLISHING_APPROVED variable.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the release artifacts
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: 3.14.0
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: npm/package-lock.json
+
+      # The npm and Python packages share one version, a tag must name it,
+      # and it must have release notes.
+      - name: Check the version
+        id: version
+        run: |
+          version="$(python3 -c 'import json; print(json.load(open("npm/package.json"))["version"])')"
+          python3 -c 'import sys, tomllib; v = tomllib.load(open("python/pyproject.toml", "rb"))["project"]["version"]; sys.exit(None if v == sys.argv[1] else f"python/pyproject.toml has version {v}, npm/package.json {sys.argv[1]}")' "$version"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "the tag $GITHUB_REF_NAME does not name the package version $version"
+            exit 1
+          fi
+          test -f "docs/releases/$version.md" || { echo "docs/releases/$version.md is missing"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Read pinned Roc nightly
+        run: printf 'ROC_NIGHTLY_TAG=%s\n' "$(python3 -c 'import json; print(json.load(open("pins.json"))["roc"]["nightly"])')" >> "$GITHUB_ENV"
+
+      - name: Install Roc
+        id: roc
+        uses: lukewilliamboswell/roc-automation/actions/setup-roc-nightly@dd30a5dd576973b6e224db70d96e3e12c96bcc95
+        with:
+          nightly-tag: ${{ env.ROC_NIGHTLY_TAG }}
+
+      - name: Install Zig
+        run: python3 scripts/install_zig.py >> "$GITHUB_PATH"
+
+      - name: Build dist/roc_pdf.wasm
+        env:
+          ROC: ${{ steps.roc.outputs.roc }}
+        run: python3 scripts/build.py
+
+      - name: Install jsonschema and the pinned build tools
+        run: |
+          python3 -c 'import json; p = json.load(open("pins.json")); open("requirements.txt", "w").write("".join(f"{line}\n" for line in ["jsonschema" + p["jsonschema"], "build" + p["python_tools"]["build"], "hatchling" + p["python_tools"]["hatchling"]]))'
+          python3 -m pip install -r requirements.txt
+
+      - name: Roc tests, generated-file drift and the schema against the corpus
+        env:
+          ROC: ${{ steps.roc.outputs.roc }}
+        run: python3 scripts/test.py --suite roc --suite schema
+
+      - name: Build the npm tarball around dist/roc_pdf.wasm
+        working-directory: npm
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node scripts/build.mjs --module ../dist/roc_pdf.wasm
+          mkdir -p ../release
+          npm pack --ignore-scripts --pack-destination ../release
+
+      - name: Build the wheel around dist/roc_pdf.wasm
+        run: python3 python/build_wheel.py --module dist/roc_pdf.wasm --out build/python/dist
+
+      - name: Collect the release files
+        run: |
+          cp dist/roc_pdf.wasm dist/roc_pdf.wasm.sha256 schema/roc-pdf.schema.json build/python/dist/*.whl release/
+          (cd release && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: roc-pdf-release
+          path: release/
+          if-no-files-found: error
+          retention-days: 90
+
+  npm:
+    name: npm package on Node 24 (${{ matrix.os }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: 3.14.0
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: npm/package-lock.json
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: roc-pdf-release
+          path: release
+
+      - name: Test the package around the release module
+        run: python scripts/test.py --suite npm --npm-runtime node --module release/roc_pdf.wasm
+
+  npm-runtimes:
+    name: npm package on ${{ matrix.runtime }}
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime: [deno, bun, chrome]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: 3.14.0
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: npm/package-lock.json
+
+      - if: matrix.runtime == 'deno'
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.9.8
+
+      - if: matrix.runtime == 'bun'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: roc-pdf-release
+          path: release
+
+      - name: Test the package around the release module on ${{ matrix.runtime }}
+        run: python scripts/test.py --suite npm --npm-runtime ${{ matrix.runtime }} --module release/roc_pdf.wasm
+
+  python:
+    name: Python package ${{ matrix.python }} (${{ matrix.os }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.11", "3.15"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: roc-pdf-release
+          path: release
+
+      - name: Install wasmtime and the pinned test tools
+        shell: bash
+        run: |
+          python -c 'import json; p = json.load(open("pins.json")); open("requirements.txt", "w").write("".join(f"{line}\n" for line in ["wasmtime" + p["wasmtime"]] + [name + spec for name, spec in p["python_tools"].items()]))'
+          python -m pip install -r requirements.txt
+
+      - name: Test the release wheel
+        shell: bash
+        run: python scripts/test.py --suite pypkg --module release/roc_pdf.wasm --wheel release/*.whl
+
+  # A clean scratch directory installs only the release tarball and wheel
+  # (and wasmtime from PyPI) and follows each guide to a rendered PDF.
+  fresh-install:
+    name: Fresh install (${{ matrix.os }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: 3.14.0
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: roc-pdf-release
+          path: release
+
+      - name: Install the artifacts in a clean directory and follow the guides
+        shell: bash
+        run: python scripts/fresh_install_check.py --tarball release/roc-pdf-*.tgz --wheel release/*.whl --work "$RUNNER_TEMP/fresh-install" --record "fresh-install-${{ matrix.os }}.json"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: fresh-install-${{ matrix.os }}
+          path: fresh-install-${{ matrix.os }}.json
+          if-no-files-found: error
+          retention-days: 90
+
+  draft-release:
+    name: Draft GitHub release
+    if: github.ref_type == 'tag'
+    needs: [build, npm, npm-runtimes, python, fresh-install]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: roc-pdf-release
+          path: release
+
+      - name: Create the draft release with the artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "roc-pdf-bindings $VERSION" --notes-file "docs/releases/$VERSION.md"
+
+  # Publishing to npm (with provenance) and PyPI (trusted publishing) needs
+  # the owner's approval, and both jobs are disabled until it is given. A tag
+  # push never reaches them: they run only on a manual run on a tag with
+  # `publish` checked, and only while the repository variable
+  # PUBLISHING_APPROVED is `true`, which is not set. Enabling publishing
+  # means setting that variable, giving the `npm` and `pypi` environments
+  # required reviewers, adding the NPM_TOKEN secret, and registering this
+  # workflow as the package's trusted publisher on PyPI.
+  publish-npm:
+    name: Publish to npm (disabled)
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && vars.PUBLISHING_APPROVED == 'true'
+    needs: [build, draft-release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: roc-pdf-release
+          path: release
+
+      - name: Publish the tested tarball with provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish release/roc-pdf-*.tgz --provenance --access public
+
+  publish-pypi:
+    name: Publish to PyPI (disabled)
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && vars.PUBLISHING_APPROVED == 'true'
+    needs: [build, draft-release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: roc-pdf-release
+          path: release
+
+      - name: Keep only the wheel
+        run: mkdir wheel && mv release/*.whl wheel/
+
+      - name: Publish the tested wheel with trusted publishing
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: wheel

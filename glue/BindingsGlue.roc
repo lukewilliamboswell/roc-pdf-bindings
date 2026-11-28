@@ -563,7 +563,7 @@ decl_schema = |decl| match decl {
 		}
 }
 
-## The response in the plan's diagnostics shape, used only when the type
+## The response in the diagnostics shape of contributing.md, used only when the type
 ## table has no `Wire.Response`.
 fallback_response : List(Decl)
 fallback_response = {

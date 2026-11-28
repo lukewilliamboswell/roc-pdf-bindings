@@ -104,6 +104,15 @@ def nested(depth: int) -> str:
     return '{"schema":1,"options":{},"document":{"language":"en","title":' + "[" * depth + "]" * depth + ',"contents":[]}}'
 
 
+def nested_sections(depth: int) -> str:
+    """Sections nested to JSON depth `depth` (even, at least 6): the deepest
+    request the decoder and roc-pdf walk, which the parser alone does not."""
+    inner = '{"type":"paragraph","text":"x"}'
+    for _ in range((depth - 4) // 2):
+        inner = '{"type":"section","contents":[' + inner + "]}"
+    return '{"schema":1,"options":{},"document":{"language":"en","title":"t","contents":[' + inner + "]}}"
+
+
 def expect_trap(engine, module, name: str, kind: int, body) -> None:
     """Expects `body` (given a fresh instance) to trap with `kind`, and the
     instance to stay poisoned afterwards."""
@@ -156,6 +165,8 @@ def main(argv: list[str]) -> int:
 
     status, deep = raw.render(nested(MAX_JSON_DEPTH_CEILING - 3), max_json_depth=MAX_JSON_DEPTH_CEILING)
     check(status == 1 and feature(deep) == "wire.wrong_type", f"nesting to the max_json_depth ceiling ({MAX_JSON_DEPTH_CEILING}) parses")
+    status, sections = raw.render(nested_sections(MAX_JSON_DEPTH_CEILING), max_json_depth=MAX_JSON_DEPTH_CEILING)
+    check(status == 1 and feature(sections) == "semantics.container_depth", f"sections nested to the ceiling ({MAX_JSON_DEPTH_CEILING}) decode and reach roc-pdf's depth budget")
     check(raw.call("rp_last_trap") == TRAP["none"] and raw.stats()["live_count"] == 0, "no trap and nothing live after the checks")
     print("python abi: render, diagnostics, empty request, many resources and the depth ceiling", file=sys.stderr)
 
@@ -206,7 +217,8 @@ def main(argv: list[str]) -> int:
     trap("an unknown rp_heap_stat", "protocol", lambda raw: raw.call("rp_heap_stat", 3))
 
     # A trap the host does not raise, here an engine stack too small for the
-    # deepest request the ceiling allows, is reported as unclassified.
+    # deepest request the ceiling allows (about 250 KiB), is reported as
+    # unclassified.
     small_stack = wasmtime.Config()
     small_stack.max_wasm_stack = 64 * 1024
     small_engine = wasmtime.Engine(small_stack)
@@ -215,7 +227,7 @@ def main(argv: list[str]) -> int:
         wasmtime.Module.from_file(small_engine, args.module),
         "an exhausted engine stack",
         TRAP["unclassified"],
-        lambda raw: raw.render(nested(MAX_JSON_DEPTH_CEILING - 3), max_json_depth=MAX_JSON_DEPTH_CEILING),
+        lambda raw: raw.render(nested_sections(MAX_JSON_DEPTH_CEILING), max_json_depth=MAX_JSON_DEPTH_CEILING),
     )
 
     # Reuse: one instance renders the skeleton `renders` times. After each

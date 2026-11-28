@@ -49,7 +49,7 @@ defers or excludes, and why, is recorded in
   `metadata_budgets`, `attachment_budgets`, `form_budgets`, `image_budgets`,
   `source_budgets` and `artifact_text_budgets`, each field optional.
   `chunk_retention` is absent because the module returns one buffer. The
-  shim's own limits (JSON size, depth and nodes, resource count and bytes,
+  shim's own limits (JSON size, depth and items, resource count and bytes,
   live memory) are not in the request; they are `rp_render` arguments.
 
 ## Mapping failures
@@ -68,16 +68,12 @@ and each failure is a diagnostic with a JSON Pointer, never a substitute:
 | `font.invalid_resource` | `invalid_resource` | The package rejected a font, at its `options.fonts` entry |
 | `font.invalid_policy` | `invalid_resource` | The package rejected the font policy |
 | `wire.keep_with_next_contents` | `invalid_request` | `keep_with_next.contents` does not hold exactly one block |
-| `wire.page_break_placeholder` | `invalid_request` | `page_break.page_break` is not `true` |
 
 ## Shapes that differ from the facade
 
 - **`keep_with_next`** takes `keep` and `contents`, a list that must hold
   exactly one block, because the package reports the kept block at
   `contents[i].contents[0]`.
-- **`page_break`** is `{ "type": "page_break", "page_break": true }`. The glue
-  spec cannot yet encode a payload-free tag in a union whose other tags
-  carry records; when it can, the field goes away.
 - **Cells.** `Pdf.cell` and `Pdf.header_cell` are `data` and `header` cells
   without `layout`; with `layout` (the `CellProps` record) they are
   `cell_with` and `header_cell_with`.
@@ -88,11 +84,10 @@ and each failure is a diagnostic with a JSON Pointer, never a substitute:
 - **Document templates** are `templates`, the package's path segment, not
   the props field `page_templates`; a page scope's templates keep
   `page_templates`, as the package's paths do.
-- **Nested inline paths.** `Inline` is a keyed union (`{ "strong": [...] }`,
-  `"line_break"`), so a package path below the first inline level, such as
-  `contents[2].inlines[1].inlines[0]`, does not translate and the diagnostic
-  has no `path` (its `details` keep the package path). Translating it needs
-  inline containers as records with an `inlines` field, which needs the glue
-  spec to allow payload-free tags (`line_break`, `page_label`,
-  `running_label`) in a union of records; the same change removes the
-  `page_break` placeholder.
+- **Inline content** is written like a block: `{ "type": "text", "text":
+  "a" }`, `{ "type": "strong", "inlines": [...] }`, `{ "type": "line_break" }`.
+  Every inline that holds inline content holds it in `inlines`, the
+  package's path segment (`contents[2].inlines[1].inlines[0]`), including
+  `reserved_width`, whose facade field is `contents`, and `in_language`,
+  `inline_link` and `inline_internal_link`, which take it as an argument.
+  `code` holds `text`; `page_number` and `total_pages` hold `style`.

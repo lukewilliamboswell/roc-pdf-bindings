@@ -94,6 +94,13 @@ class Raw {
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const response = (bytes) => JSON.parse(new TextDecoder().decode(bytes));
 const nested = (depth) => `{"schema":1,"options":{},"document":{"language":"en","title":${"[".repeat(depth)}${"]".repeat(depth)},"contents":[]}}`;
+// Sections nested to JSON depth `depth` (even, at least 6): the deepest
+// request the decoder and roc-pdf walk, which the parser alone does not.
+const nestedSections = (depth) => {
+  let inner = '{"type":"paragraph","text":"x"}';
+  for (let level = 0; level < (depth - 4) / 2; level++) inner = `{"type":"section","contents":[${inner}]}`;
+  return `{"schema":1,"options":{},"document":{"language":"en","title":"t","contents":[${inner}]}}`;
+};
 
 // Expects `body` (given a fresh instance) to trap with `kind`, and the
 // instance to stay poisoned afterwards.
@@ -137,6 +144,11 @@ const skeletonHash = readFileSync(join(skeletonDir, "expected.sha256"), "utf8").
 
   const deep = raw.render(nested(MAX_JSON_DEPTH_CEILING - 3), { max_json_depth: MAX_JSON_DEPTH_CEILING });
   check(deep.status === 1 && response(deep.bytes).diagnostics[0].feature === "wire.wrong_type", `nesting to the max_json_depth ceiling (${MAX_JSON_DEPTH_CEILING}) parses`);
+  const sections = raw.render(nestedSections(MAX_JSON_DEPTH_CEILING), { max_json_depth: MAX_JSON_DEPTH_CEILING });
+  check(
+    sections.status === 1 && response(sections.bytes).diagnostics[0].feature === "semantics.container_depth",
+    `sections nested to the ceiling (${MAX_JSON_DEPTH_CEILING}) decode and reach roc-pdf's depth budget`,
+  );
   check(raw.call("rp_last_trap") === TRAP.none && raw.stats().live_count === 0, "no trap and nothing live after the checks");
   console.error("node abi: render, diagnostics, empty request, many resources and the depth ceiling");
 }

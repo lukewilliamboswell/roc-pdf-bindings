@@ -15,7 +15,7 @@ they are the `u32` arguments of `rp_render`, and `0` selects the default.
 | --- | --- | --- | --- |
 | `max_json_bytes` | Size of the request JSON in bytes, checked before parsing | 16 MiB (16,777,216) | `limit_exceeded`, feature `wire.max_json_bytes` |
 | `max_json_depth` | Nesting depth of arrays and objects in the JSON; an override is at most 256 | 128 | `limit_exceeded`, feature `wire.max_json_depth` |
-| `max_json_nodes` | Total number of JSON values (objects, arrays, strings, numbers, booleans and nulls) | 1,000,000 | `limit_exceeded`, feature `wire.max_json_nodes` |
+| `max_json_items` | Items in any one JSON array, or members in any one object | 1,000,000 | `limit_exceeded`, feature `wire.max_json_items` |
 | `max_resource_count` | Entries in the resource table | 1,024 | `limit_exceeded`, feature `wire.max_resource_count` |
 | `max_resource_bytes` | Total bytes of all resources | 256 MiB (268,435,456) | `limit_exceeded`, feature `wire.max_resource_bytes` |
 | `max_memory_bytes` | Live bytes the render holds on the module's heap at any moment, including the request JSON and the resources | 1 GiB (1,073,741,824) | The module traps |
@@ -35,10 +35,13 @@ Pointer `path` where parsing stopped.
   containers, 4 nested lists and 8 nested inline levels inside a table cell,
   which is about 80 levels of JSON. 128 leaves room for that, and is half
   the ceiling the engines' stacks allow ([The stack](#the-stack)).
-- **`max_json_nodes`, 1,000,000.** Request JSON runs at about one value per
-  16 bytes, so at the byte default this limit binds at about the same
-  document size. It bounds the parsed tree, which is the largest allocation
-  the shim makes from the JSON.
+- **`max_json_items`, 1,000,000.** The parser builds each array and object
+  as one list, so this bounds the largest single list the shim allocates
+  from the JSON, a few tens of megabytes at most. It equals the
+  facade's largest default count budget, `max_text_units`; a longer list of
+  blocks, rows, cells or inlines cannot render under the facade's defaults.
+  The size of the whole parsed value is bounded by `max_json_bytes` (one
+  value takes at least two bytes of JSON) and by `max_memory_bytes`.
 - **`max_resource_count`, 1,024.** This is far more fonts, images and
   attachments than a document uses. Each entry has a fixed cost before any
   byte is read.
@@ -51,6 +54,12 @@ Pointer `path` where parsing stopped.
   table at about 6.2 MB, so ordinary documents use a small fraction of the
   cap. The cap is a bound, not a reservation: memory grows only as a render
   needs it.
+
+There is no limit on the length of one JSON string. A string is at most
+`max_json_bytes` long, it is a view of the request rather than a copy unless
+it has escapes, and the facade bounds the text it accepts with its own
+budgets (`max_text_units`, `max_title_bytes`, `max_uri_bytes` and the rest),
+so a separate limit would add an `rp_render` argument and bound nothing new.
 
 ## Overriding a limit
 
@@ -88,21 +97,25 @@ An embedder's own memory limit, such as a browser's, ends the same way.
 ## The stack
 
 The module's shadow stack is 8 MiB, at the start of linear memory, so its
-overflow traps. The engine's native stack is smaller and binds first.
-Nesting arrays with `max_json_depth` raised as far as it would go, measured
-on Node 23.9 and wasmtime 51:
+overflow traps. The engine's native stack is smaller and binds first. The
+JSON parser keeps its nesting on an explicit stack, so nesting alone costs
+almost no native stack: 253 nested arrays parse on an 8 KiB wasmtime stack.
+The decoder and roc-pdf recurse once per level of the document they walk.
+The smallest wasmtime stack each request at the ceiling needs, measured with
+wasmtime 51:
 
-| Nesting | Node (default stack, about 1 MB) | wasmtime (default `max_wasm_stack`, 512 KiB) |
-| --- | --- | --- |
-| 700 | parses | parses |
-| 800 to 900 | parses | stack exhausted |
-| 1,500 and more | stack exhausted | stack exhausted |
+| Request nested to `max_json_depth` 256 | Native stack |
+| --- | --- |
+| 253 nested arrays as the `title` (rejected by the decoder at the top) | under 8 KiB |
+| 125 nested `strong` inlines in a `rich_paragraph` | about 92 KiB |
+| 126 nested `section` blocks | about 250 KiB |
 
-The parser takes about 700 bytes of native stack per level. 256, the
-ceiling, keeps the deepest request at about a third of wasmtime's default
-stack, leaving the rest to the decoder and roc-pdf, whose own nesting
-budgets bound the document's depth. An exhausted engine stack still ends in
-a trap, never a wrong result, but the host cannot tell it apart from other
+Both deep documents decode and end in roc-pdf's own depth budget
+(`semantics.inline_depth`, `semantics.container_depth`) on the engines'
+default stacks: wasmtime's `max_wasm_stack` of 512 KiB and Node's of about
+1 MB. 256, the ceiling, keeps the deepest request at about half of
+wasmtime's default stack. An exhausted engine stack still ends in a trap,
+never a wrong result, but the host cannot tell it apart from other
 unexpected traps (`rp_last_trap` returns 6), so the wrappers report it as an
 internal error. The wrappers keep the engines' default stacks; a thread with
 a smaller stack than the default lowers the depth that fits.

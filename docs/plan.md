@@ -154,27 +154,24 @@ emitter over the same model:
 | `npm/src/generated/types.ts` | A TypeScript type per wire type and a constructor function per block, inline and cell variant | The npm package (WP7) |
 | `python/src/roc_pdf/_generated.py` | A frozen keyword-only dataclass per record, an enum or union per tag union, and `to_json` | The Python package (WP8) |
 
-The constructor functions give the idiomatic feel in each language. Hand-written code in the wrappers stays limited to loading the module, calling it, and mapping errors. Constructors take named arguments, because the type table carries no source order; positional shorthand is only for single-field payloads.
+The constructor functions give the idiomatic feel in each language. Hand-written code in the wrappers stays limited to loading the module, calling it, and mapping errors. Constructors take named arguments, because the type table carries no source order; positional shorthand is only for single-field payloads. The emitters follow the union encodings in [contributing.md](contributing.md#the-model): a payload-free tag is a string in an `Enum` or `Keyed` union and `{ "type": ... }` in a `Tagged` one, so `Inline` constructors such as `lineBreak()` and `text("a")` build objects.
 
 ## WASM module
 
-The module is done (WP5). Its ABI (version 3), call protocol, trap kinds,
+The module is done (WP5). Its ABI (version 4), call protocol, trap kinds,
 memory accounting and the lifecycle rules wrappers follow are in
 [contributing.md](contributing.md#module-abi); the memory, stack and 4 GiB
-limits are in [limits.md](limits.md). Open for later packages:
+limits are in [limits.md](limits.md). A response whose `error` is
+`internal` is what WP7 and WP8 report as their internal error. Open for
+later packages:
 
-- **Internal errors in diagnostics.** roc-pdf's `InternalGenerationFailure`
-  arrives as `invalid_document` with code `internal_invariant`. WP7 and WP8
-  report that code as their internal error, as contributing.md says. A
-  separate `internal` value of `Wire.ErrorKind` would say the same in the
-  response itself; WP2 may add it, with the schema and both wrappers
-  following.
-- **Depth at the ceiling.** WP6 adds a corpus document nested as deeply as
-  the facade allows within `max_json_depth` 256, and checks it renders from
-  both runtimes on their default stacks. The ceiling was measured with the
-  WP0 wire types, which do not recurse.
+- **Depth at the ceiling.** The raw ABI tests already decode sections
+  nested to `max_json_depth` 256 on both runtimes' default stacks, ending in
+  roc-pdf's container depth budget. WP6 adds a corpus document nested as
+  deeply as the facade's budgets allow to render, and checks it renders
+  from both runtimes on their default stacks.
 
-**Build facts.** `--opt=speed` renders about eight times faster than `--opt=size` at the same module size. The module is 19,557,795 bytes and builds in about two minutes.
+**Build facts.** `--opt=speed` renders about eight times faster than `--opt=size` at the same module size. The module is about 22.5 MB and builds in about two and a half minutes.
 
 ## npm package
 
@@ -267,7 +264,7 @@ The central check is byte equality: for every corpus document, the module's outp
 - **Fuzzing.** A fuzz target feeds arbitrary bytes to the JSON parser and decoder, and a second feeds structurally valid requests to the full render. The invariant is that every input ends in a PDF, a diagnostics response or a limit, never a crash. Seed it from the corpus.
 - **Mapping coverage.** A test asserts that every tag of every wire union appears in at least one corpus document or rejection test.
 - **Generation drift.** CI regenerates the four files and fails on any diff.
-- **Scaling.** Render a small and a large generated document of the same shape and record JSON parse work and peak live bytes. The purpose is to catch super-linear decoding, not to meet a number.
+- **Scaling.** Render a small and a large generated document of the same shape and record render time and peak live bytes. The purpose is to catch super-linear decoding or mapping, not to meet a number; parser scaling is roc-parser's own evidence (contributing.md).
 - **Memory hygiene.** After `rp_reset` the host reports zero live allocations (`rp_heap_stat`) for every corpus document; the raw ABI test checks it for the skeleton, and WP6 extends it to the corpus.
 
 Independent validators such as veraPDF stay optional local tools, as they are in roc-pdf. Byte equality with the package means its conformance evidence carries over without repeating it here.
@@ -347,7 +344,7 @@ Every question that could have changed the design was settled on 2026-11-28 by e
 | How large is the module? | 19.9 MB raw, 7.0 MB gzipped, 5.0 MB with Brotli. Code is 3.4 MB; 16.4 MB is data, mostly the packaged font families and Unicode tables | Accept for this work. Moving packaged fonts out of the module into resources is the size lever, listed as follow-up |
 | How much memory, and does it leak? | Linear memory peaked at 28 MB for that document. Allocations and deallocations balanced exactly (100,908 each) over six renders in one instance | Reuse instances; default `max_memory_bytes` is 1 GiB (see limits.md) |
 | Is Python cold start acceptable? | `wasmtime compile` took 1.5 s wall time for the module. Node compiled it in about 10 ms | wasmtime's on-disk compilation cache is on by default |
-| Is the default stack enough? | The 8 MB default handled the test document. WP5 found the engines' native stacks bind first: wasmtime's default runs out near 750 levels of JSON nesting, Node's near 1,000 | Keep the 8 MiB stack, set it explicitly, and cap `max_json_depth` overrides at 256 (limits.md) |
+| Is the default stack enough? | The 8 MB default handled the test document. WP5 found the engines' native stacks bind first: with the recursive WP3 parser, wasmtime's default ran out near 750 levels of JSON nesting and Node's near 1,000; limits.md has the measurements with roc-parser | Keep the 8 MiB stack, set it explicitly, and cap `max_json_depth` overrides at 256 (limits.md) |
 | Can package diagnostics point into the caller's JSON? | Yes. roc-pdf diagnostics carry authored paths in `details`, such as `contents[2].inlines[1]` and `contents[0].table.body_rows[0].cells[0]`, plus a code, feature, stage and clause references | Wire field names reuse the package's path segment names, and the shim translates each path to a JSON Pointer |
 
 WP0 repeated the end-to-end path on the pinned nightly and confirmed byte equality with a native build from Node and Python.

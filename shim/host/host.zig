@@ -14,7 +14,8 @@ const std = @import("std");
 const builtin = @import("builtin");
 const abi = @import("roc_platform_abi.zig");
 
-/// Bumped whenever an export is added, removed or changes signature.
+/// Bumped whenever an export is added, removed or changes signature, or an
+/// argument changes meaning (4: `max_json_items` replaced `max_json_nodes`).
 const abi_version: u32 = 4;
 
 /// The default of `max_memory_bytes`, used when `rp_render` is passed 0:
@@ -22,12 +23,11 @@ const abi_version: u32 = 4;
 /// (`shim/app/Limits.roc`).
 const default_max_memory_bytes: u32 = 1024 * 1024 * 1024;
 
-/// The largest `max_json_depth` a caller may pass. The parser recurses once
-/// per level of nesting, about 700 bytes of the engine's native stack per
-/// level, and wasmtime's default 512 KiB stack runs out near 750 levels
-/// (Node's near 1,000). 256 keeps the deepest request a third of the way to
-/// that, with room for the decoder and roc-pdf. A larger override is refused
-/// with a protocol trap, never lowered.
+/// The largest `max_json_depth` a caller may pass. The parser does not
+/// recurse, but the decoder and roc-pdf do, once per level of the document:
+/// sections nested to depth 256 take about 250 KiB of the engine's native
+/// stack, half of wasmtime's default 512 KiB (docs/limits.md). A larger
+/// override is refused with a protocol trap, never lowered.
 const max_json_depth_ceiling: u32 = 256;
 
 /// Safety-checked builds (`scripts/build.py --debug-host`) also assert that

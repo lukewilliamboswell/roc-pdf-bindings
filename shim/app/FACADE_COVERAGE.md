@@ -33,7 +33,7 @@ Counts, by row: 77 covered, 5 deferred, 17 excluded.
 | `bullets` | covered | `Bullets` |
 | `bullet_list`, `list_item`, `ListItem` | covered | `BulletList`, `ListItem` |
 | `numbered_list`, `NumberedList`, `NumberStyle` | covered | `NumberedList`, `NumberStyle` |
-| `page_break` | covered | `PageBreak` (placeholder field, see `docs/wire-format.md`) |
+| `page_break` | covered | `PageBreak` |
 | `keep_together` | covered | `KeepTogether` |
 | `keep_with_next`, `Keep` | covered | `KeepWithNext` (`contents` holds exactly one block) |
 | `spacer` | covered | `Spacer` |

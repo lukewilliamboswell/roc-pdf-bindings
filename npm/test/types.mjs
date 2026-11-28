@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Type-checks the README's TypeScript examples and test/types/api.ts under
+// Type-checks the README's TypeScript examples (every ```ts block, including
+// the ```ts no-run ones) and test/types/api.ts under
 // `strict` against the built declarations (dist/*.d.ts), importing the
 // package by its name as a user does. Run after scripts/build.mjs.
 //
@@ -10,6 +11,8 @@ import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "no
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { readmeExamples } from "./readme.mjs";
+
 const PACKAGE = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 // Inside the package directory, so `import "roc-pdf"` resolves to the
 // package itself through its "exports".
@@ -18,11 +21,10 @@ const OUT = join(PACKAGE, "build", "types");
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 
-const readme = readFileSync(join(PACKAGE, "README.md"), "utf8");
-const examples = [...readme.matchAll(/^```ts\n([\s\S]*?)^```$/gm)].map((match) => match[1]);
-if (examples.length === 0) throw new Error("README.md has no ```ts examples");
+const examples = readmeExamples(readFileSync(join(PACKAGE, "README.md"), "utf8")).map((example) => example.source);
 examples.forEach((source, index) => writeFileSync(join(OUT, `readme-${index + 1}.ts`), source));
 copyFileSync(join(PACKAGE, "test", "types", "api.ts"), join(OUT, "api.ts"));
+copyFileSync(join(PACKAGE, "test", "types", "node.d.ts"), join(OUT, "node.d.ts"));
 
 writeFileSync(
   join(OUT, "tsconfig.json"),

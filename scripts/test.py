@@ -438,6 +438,7 @@ def suite_npm(module: Path, runtimes: list[str] | None) -> None:
         run([npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund"], cwd=NPM)
     run([node, "scripts/build.mjs", "--module", str(module)], cwd=NPM)
     run([node, "test/types.mjs"], cwd=NPM)
+    run([node, "test/examples.mjs"], cwd=NPM)
     run([node, "test/pack.mjs"], cwd=NPM)
     commands = {
         "node": lambda: [node, "test/node.mjs"],

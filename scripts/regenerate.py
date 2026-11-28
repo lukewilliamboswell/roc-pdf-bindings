@@ -32,6 +32,7 @@ BINDINGS_FILES = [
     "shim/app/WireDecode.roc",
     "npm/src/generated/types.ts",
     "python/src/roc_pdf/_generated.py",
+    "docs/reference.md",
 ]
 
 ZIG_GLUE_FILES = {"roc_platform_abi.zig": "shim/host/roc_platform_abi.zig"}

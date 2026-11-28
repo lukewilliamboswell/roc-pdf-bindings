@@ -11,8 +11,9 @@
 ##
 ## Emitters: the Roc decoder (`emit_wire_decode`), the JSON Schema
 ## (`emit_schema`) and the TypeScript types, constructors and encoder of the
-## npm package (`emit_types_ts`), and the Python types, constructors and
-## encoders of the Python package (`emit_python`).
+## npm package (`emit_types_ts`), the Python types, constructors and
+## encoders of the Python package (`emit_python`), and the Markdown reference
+## of every wire type (`emit_reference`).
 app [make_glue] { pf: platform glue }
 
 import pf.Types
@@ -33,12 +34,14 @@ make_glue = |types_list| {
 	wire_decode = emit_wire_decode(model)?
 	types_ts = emit_types_ts(model)?
 	python = emit_python(model)?
+	reference = emit_reference(model)?
 	Ok(
 		[
 			{ name: "schema/roc-pdf.schema.json", content: schema },
 			{ name: "shim/app/WireDecode.roc", content: wire_decode },
 			{ name: "npm/src/generated/types.ts", content: types_ts },
 			{ name: "python/src/roc_pdf/_generated.py", content: python },
+			{ name: "docs/reference.md", content: reference },
 		],
 	)
 }
@@ -2245,6 +2248,256 @@ expect {
 expect py_emitted([fx_union("Wire.Inline", [fx_tag("Strong", [1])]), fx_anon([])]) == Err("Wire.Inline: the string shorthand for inline content needs a tagged union with a tag Text carrying a record of one Str field")
 
 # ---------------------------------------------------------------------------
+# Emitter: docs/reference.md
+# ---------------------------------------------------------------------------
+#
+# A Markdown reference of every wire type, in model order, from the same
+# declarations as the schema (`schema_decls`):
+#
+# - Record: a table of its fields (name, type, required) and an example.
+# - `Enum` union: its JSON strings.
+# - `Tagged` union: per tag a subsection with the TypeScript and Python
+#   constructors, a table of the fields including `type`, and an example.
+# - `Keyed` union: a table of its tags, each with its payload and an example.
+#
+# A type is `string`, `boolean`, `decimal number`, `integer <min> to <max>`
+# (from `int_range`), a link to a named type's section, or `array of` one of
+# those. An example is minimal JSON: the required fields only, each with a
+# placeholder of its type (`"…"`, `0`, `false`, `[]`, or the example of the
+# named type, which for a union is its first payload-free tag, else its
+# first tag). Wire types recurse only through `List`, whose example is
+# `[]`, so examples are finite.
+
+## A GitHub heading anchor of a type name: the name in lower case.
+md_anchor : Str -> Str
+md_anchor = |name| {
+	bytes = name.to_utf8()
+	var $out = List.with_capacity(bytes.len())
+	for byte in bytes {
+		$out = $out.append(if is_upper(byte) byte + 32 else byte)
+	}
+	Str.from_utf8_lossy($out)
+}
+
+md_link : Str -> Str
+md_link = |name| "[`${name}`](#${md_anchor(name)})"
+
+md_leaf : Leaf -> Str
+md_leaf = |leaf| match leaf {
+	Str => "string"
+	Bool => "boolean"
+	Dec => "decimal number"
+	Int(kind) => {
+		range = int_range(kind)
+		"integer ${range.min} to ${range.max}"
+	}
+	Named(name) => md_link(name)
+}
+
+md_ty : Ty -> Str
+md_ty = |ty| {
+	var $text = md_leaf(ty.leaf)
+	var $depth = ty.lists
+	while $depth > 0 {
+		$text = "array of ${$text}"
+		$depth = $depth - 1
+	}
+	$text
+}
+
+md_find : List(Decl), Str -> Try(Decl, Str)
+md_find = |decls, name| match decls.find_first(|decl| decl_name(decl) == name) {
+	Ok(decl) => Ok(decl)
+	Err(NotFound) => Err("Wire.${name} is referenced but not declared")
+}
+
+## The minimal example of a value of type `ty`.
+md_example_ty : List(Decl), Ty -> Try(Str, Str)
+md_example_ty = |decls, ty| {
+	if ty.lists > 0 {
+		return Ok("[]")
+	}
+	match ty.leaf {
+		Str => Ok("\"…\"")
+		Bool => Ok("false")
+		Dec => Ok("0")
+		Int(_) => Ok("0")
+		Named(name) => md_example_decl(decls, md_find(decls, name)?)
+	}
+}
+
+## An object of `leading` members, then each required field's example.
+md_example_object : List(Decl), List(Str), List(Field) -> Try(Str, Str)
+md_example_object = |decls, leading, fields| {
+	var $members = leading
+	for field in fields {
+		if !field.optional {
+			value = md_example_ty(decls, field.ty)?
+			$members = $members.append("${json_string(field.name)}: ${value}")
+		}
+	}
+	if $members.is_empty() Ok("{}") else Ok("{ ${Str.join_with($members, ", ")} }")
+}
+
+md_tag_fields : Tag -> List(Field)
+md_tag_fields = |tag| match tag.payload {
+	Fields(record) | RecordRef(record) => record.fields
+	_ => []
+}
+
+md_example_tag : List(Decl), UnionShape, Tag -> Try(Str, Str)
+md_example_tag = |decls, union, tag| match union.encoding {
+	Enum => Ok(json_string(tag.json))
+	Tagged => md_example_object(decls, ["\"type\": ${json_string(tag.json)}"], md_tag_fields(tag))
+	Keyed =>
+		match tag.payload {
+			Value(ty) => {
+				value = md_example_ty(decls, ty)?
+				Ok("{ ${json_string(tag.json)}: ${value} }")
+			}
+			_ => Ok(json_string(tag.json))
+		}
+}
+
+md_example_decl : List(Decl), Decl -> Try(Str, Str)
+md_example_decl = |decls, decl| match decl {
+	Record(record) => md_example_object(decls, [], record.fields)
+	Union(union) => {
+		chosen = match union.tags.find_first(|tag| tag.payload == NoPayload) {
+			Ok(tag) => Ok(tag)
+			Err(NotFound) => union.tags.get(0)
+		}
+		match chosen {
+			Ok(tag) => md_example_tag(decls, union, tag)
+			Err(_) => Err("Wire.${union.name} has no tags")
+		}
+	}
+}
+
+md_field_table : List(Str), List(Field) -> List(Str)
+md_field_table = |leading, fields| {
+	rows = fields.map(
+		|field| {
+			required = if field.optional "no" else "yes"
+			"| `${field.name}` | ${md_ty(field.ty)} | ${required} |"
+		},
+	)
+	["| Field | Type | Required |", "| --- | --- | --- |"].concat(leading).concat(rows)
+}
+
+md_record : List(Decl), RecordShape -> Try(List(Str), Str)
+md_record = |decls, record| {
+	example = md_example_object(decls, [], record.fields)?
+	body =
+		if record.fields.is_empty() {
+			["An object with no fields.", ""]
+		} else {
+			["An object.", ""].concat(md_field_table([], record.fields)).append("")
+		}
+	Ok(body.append("Example: `${example}`"))
+}
+
+md_quoted_json : Str -> Str
+md_quoted_json = |json| "`${json_string(json)}`"
+
+md_tagged : List(Decl), UnionShape, List(TsCtor), List(PyCtor) -> Try(List(Str), Str)
+md_tagged = |decls, union, ts_ctors, py_ctors| {
+	var $lines = ["An object whose `type` names the variant.", ""]
+	for tag in union.tags {
+		example = md_example_tag(decls, union, tag)?
+		ts_name = match ts_ctors.find_first(|ctor| ctor.union == union.name and ctor.tag.name == tag.name) {
+			Ok(ctor) => ctor.name
+			Err(NotFound) => return Err("Wire.${union.name}.${tag.name} has no TypeScript constructor")
+		}
+		py_name = match py_ctors.find_first(|ctor| ctor.union.name == union.name and ctor.tag.name == tag.name) {
+			Ok(ctor) => ctor.name
+			Err(NotFound) => return Err("Wire.${union.name}.${tag.name} has no Python constructor")
+		}
+		$lines = $lines.append("### ${union.name}: `${tag.json}`").append("")
+		$lines = $lines.append("TypeScript `${ts_name}()`; Python `${py_name}()`, class `${py_variant(union, tag)}`.").append("")
+		match tag.payload {
+			RecordRef(record) => {
+				$lines = $lines.append("The fields of ${md_link(record.name)}, and `type`.").append("")
+			}
+			_ => {}
+		}
+		type_row = "| `type` | ${md_quoted_json(tag.json)} | yes |"
+		$lines = $lines.concat(md_field_table([type_row], md_tag_fields(tag))).append("")
+		$lines = $lines.append("Example: `${example}`").append("")
+	}
+	Ok($lines.drop_last(1))
+}
+
+md_keyed : List(Decl), UnionShape -> Try(List(Str), Str)
+md_keyed = |decls, union| {
+	var $rows = []
+	for tag in union.tags {
+		example = md_example_tag(decls, union, tag)?
+		row = match tag.payload {
+			Value(ty) => "| `${tag.json}` | ${md_ty(ty)} | `${py_variant(union, tag)}(value)` | `${example}` |"
+			_ => "| `${tag.json}` | none | the string | `${example}` |"
+		}
+		$rows = $rows.append(row)
+	}
+	Ok(
+		["A string for a variant without a payload, or an object with one member, named after the variant, holding its payload.", "", "| Variant | Payload | Python | Example |", "| --- | --- | --- | --- |"]
+			.concat($rows),
+	)
+}
+
+md_decl : List(Decl), List(TsCtor), List(PyCtor), Decl -> Try(List(Str), Str)
+md_decl = |decls, ts_ctors, py_ctors, decl| {
+	body = match decl {
+		Record(record) => md_record(decls, record)?
+		Union(union) =>
+			match union.encoding {
+				Enum => ["A string, one of ${Str.join_with(union.tags.map(|tag| md_quoted_json(tag.json)), ", ")}."]
+				Tagged => md_tagged(decls, union, ts_ctors, py_ctors)?
+				Keyed => md_keyed(decls, union)?
+			}
+	}
+	Ok(["## ${decl_name(decl)}", ""].concat(body).append(""))
+}
+
+md_preamble : List(Str)
+md_preamble = [
+	"<!-- ${generated_note} -->",
+	"",
+	"# Wire type reference",
+	"",
+	"Every type of the render request and of the rejection response, generated",
+	"from the module's wire types, in name order. A request is a",
+	"[`Request`](#request), and a rejection response a [`Response`](#response).",
+	"The [JSON Schema](../schema/roc-pdf.schema.json) is generated from the same",
+	"types, and the TypeScript and Python types carry the same names.",
+	"",
+	"- A required field must be present. An optional one may be left out, and is",
+	"  never `null`. A field the type does not list is rejected.",
+	"- An integer is JSON integer text, with no fraction or exponent, in the",
+	"  range given.",
+	"- A decimal number is any JSON number, read exactly as decimal text: at most",
+	"  18 digits after the point.",
+	"- An array of `Inline` also takes a string in the TypeScript and Python",
+	"  constructors, which becomes one `text` inline.",
+	"- Each example is minimal: the required fields only, with placeholder values",
+	"  (`\"…\"`, `0`, `false`, `[]`).",
+	"",
+]
+
+emit_reference : Model -> Try(Str, Str)
+emit_reference = |model| {
+	decls = schema_decls(model)?
+	ts_ctors = ts_constructors(decls)?
+	py_ctors = py_constructors({ decls: decls })
+	var $lines = md_preamble
+	for decl in decls {
+		section = md_decl(decls, ts_ctors, py_ctors, decl)?
+		$lines = $lines.concat(section)
+	}
+	Ok("${Str.join_with($lines.drop_last(1), "\n")}\n")
+}
+
+# ---------------------------------------------------------------------------
 # Tests on small fixture tables
 # ---------------------------------------------------------------------------
 
@@ -2977,6 +3230,55 @@ expect {
 					and ts.contains("const __fields_Request: __Fields = {\n  \"schema\": __u32,\n};\n")
 					and ts.contains("export function encodeRequest(request: Request): string {\n  return __enc_Request(request, \"\");\n}\n")
 					and !ts.contains("InlineContent")
+				Err(_) => False
+			}
+		Err(_) => False
+	}
+}
+
+# Reference emitter.
+expect md_anchor("PageBreak") == "pagebreak"
+expect md_ty({ leaf: Int(U8), lists: 2 }) == "array of array of integer 0 to 255"
+expect md_ty({ leaf: Named("Row"), lists: 1 }) == "array of [`Row`](#row)"
+expect md_ty(scalar_ty(Dec)) == "decimal number"
+expect emit_reference({ decls: [] }) == Err("the type table has no Wire.Request, the root of the request schema")
+expect md_example_ty([], scalar_ty(Named("Missing"))) == Err("Wire.Missing is referenced but not declared")
+
+expect {
+	# A required field of a union type takes the union's first payload-free
+	# tag as its example; optional fields are left out; lists are empty.
+	record = Record({ name: "R", fields: [fx_req("a", scalar_ty(Named("Width"))), { name: "b", optional: True, ty: scalar_ty(Str) }, fx_req("c", { leaf: Bool, lists: 1 })] })
+	width = Union({ encoding: Keyed, name: "Width", tags: [{ json: "share", name: "Share", payload: Value(scalar_ty(Int(U16))) }, { json: "content", name: "Content", payload: NoPayload }] })
+	md_example_decl([record, width], record) == Ok("{ \"a\": \"content\", \"c\": [] }")
+}
+
+expect {
+	model = build_model(
+		table(
+			[
+				fx_record("Wire.Request", [fx_field("contents", 1), fx_field("level", 4), fx_field("width", 5)]),
+				RocList(2),
+				fx_union("Wire.Block", [fx_tag("Title", [3]), fx_tag("PageBreak", [])]),
+				fx_anon([fx_field("text", 6)]),
+				fx_optional(7),
+				fx_union("Wire.Width", [fx_tag("Share", [8]), fx_tag("Content", [])]),
+				RocStr,
+				RocU8,
+				RocU16,
+			],
+		),
+	)
+	match model {
+		Ok(m) =>
+			match emit_reference(m) {
+				Ok(md) =>
+					md.starts_with("<!-- GENERATED by glue/BindingsGlue.roc from shim/platform/Wire.roc. Do not edit; run scripts/regenerate.py. -->\n\n# Wire type reference\n")
+					and md.contains("## Block\n\nAn object whose `type` names the variant.\n\n### Block: `page_break`\n\nTypeScript `pageBreak()`; Python `page_break()`, class `PageBreakBlock`.\n\n| Field | Type | Required |\n| --- | --- | --- |\n| `type` | `\"page_break\"` | yes |\n\nExample: `{ \"type\": \"page_break\" }`\n\n### Block: `title`\n")
+					and md.contains("| `type` | `\"title\"` | yes |\n| `text` | string | yes |\n\nExample: `{ \"type\": \"title\", \"text\": \"…\" }`\n")
+					and md.contains("## Request\n\nAn object.\n\n| Field | Type | Required |\n| --- | --- | --- |\n| `contents` | array of [`Block`](#block) | yes |\n| `level` | integer 0 to 255 | no |\n| `width` | [`Width`](#width) | yes |\n\nExample: `{ \"contents\": [], \"width\": \"content\" }`\n")
+					and md.contains("| `content` | none | the string | `\"content\"` |\n| `share` | integer 0 to 65535 | `ShareWidth(value)` | `{ \"share\": 0 }` |\n")
+					and md.contains("## ErrorKind\n\nA string, one of `\"internal\"`, ")
+					and md.ends_with("|\n")
 				Err(_) => False
 			}
 		Err(_) => False

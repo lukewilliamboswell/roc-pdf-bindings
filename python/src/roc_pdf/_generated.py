@@ -2896,22 +2896,22 @@ def anchored_figure(
     caption: str,
     drawing: Drawing,
 ) -> AnchoredFigureBlock:
-    """A `Block`, `AnchoredFigureBlock`: `{"type": "anchored_figure", ...}`."""
+    """`AnchoredFigureBlock`, one `Block`: `{"type": "anchored_figure", ...}`."""
     return AnchoredFigureBlock(alt=alt, anchor=anchor, caption=caption, drawing=drawing)
 
 
 def bibliography(entries: Sequence[BibliographyEntry]) -> BibliographyBlock:
-    """A `Block`, `BibliographyBlock`: `{"type": "bibliography", ...}`."""
+    """`BibliographyBlock`, one `Block`: `{"type": "bibliography", ...}`."""
     return BibliographyBlock(entries=entries)
 
 
 def bullet_list(items: Sequence[ListItem]) -> BulletListBlock:
-    """A `Block`, `BulletListBlock`: `{"type": "bullet_list", ...}`."""
+    """`BulletListBlock`, one `Block`: `{"type": "bullet_list", ...}`."""
     return BulletListBlock(items=items)
 
 
 def bullets(items: Sequence[str]) -> BulletsBlock:
-    """A `Block`, `BulletsBlock`: `{"type": "bullets", ...}`."""
+    """`BulletsBlock`, one `Block`: `{"type": "bullets", ...}`."""
     return BulletsBlock(items=items)
 
 
@@ -2923,7 +2923,7 @@ def callout(
     padding: Length | None = None,
     panel: CalloutPanel | None = None,
 ) -> CalloutBlock:
-    """A `Block`, `CalloutBlock`: `{"type": "callout", ...}`."""
+    """`CalloutBlock`, one `Block`: `{"type": "callout", ...}`."""
     return CalloutBlock(contents=contents, fragmentation=fragmentation, name=name, padding=padding, panel=panel)
 
 
@@ -2935,7 +2935,7 @@ def contents_entry(
     reference: PageReference,
     title: InlineContent,
 ) -> ContentsEntryBlock:
-    """A `Block`, `ContentsEntryBlock`: `{"type": "contents_entry", ...}`."""
+    """`ContentsEntryBlock`, one `Block`: `{"type": "contents_entry", ...}`."""
     return ContentsEntryBlock(gap=gap, indent=indent, leader=leader, reference=reference, title=title)
 
 
@@ -2946,7 +2946,7 @@ def decoration(
     drawing: Drawing,
     layer: DecorationLayer | None = None,
 ) -> DecorationBlock:
-    """A `Block`, `DecorationBlock`: `{"type": "decoration", ...}`."""
+    """`DecorationBlock`, one `Block`: `{"type": "decoration", ...}`."""
     return DecorationBlock(above=above, below=below, drawing=drawing, layer=layer)
 
 
@@ -2956,7 +2956,7 @@ def destination_heading(
     name: str,
     text: str,
 ) -> DestinationHeadingBlock:
-    """A `Block`, `DestinationHeadingBlock`: `{"type": "destination_heading", ...}`."""
+    """`DestinationHeadingBlock`, one `Block`: `{"type": "destination_heading", ...}`."""
     return DestinationHeadingBlock(level=level, name=name, text=text)
 
 
@@ -2965,12 +2965,12 @@ def destination_paragraph(
     name: str,
     text: str,
 ) -> DestinationParagraphBlock:
-    """A `Block`, `DestinationParagraphBlock`: `{"type": "destination_paragraph", ...}`."""
+    """`DestinationParagraphBlock`, one `Block`: `{"type": "destination_paragraph", ...}`."""
     return DestinationParagraphBlock(name=name, text=text)
 
 
 def division(contents: Sequence[Block]) -> DivisionBlock:
-    """A `Block`, `DivisionBlock`: `{"type": "division", ...}`."""
+    """`DivisionBlock`, one `Block`: `{"type": "division", ...}`."""
     return DivisionBlock(contents=contents)
 
 
@@ -2981,7 +2981,7 @@ def figure(
     drawing: Drawing,
     fit: FigureFit | None = None,
 ) -> FigureBlock:
-    """A `Block`, `FigureBlock`: `{"type": "figure", ...}`."""
+    """`FigureBlock`, one `Block`: `{"type": "figure", ...}`."""
     return FigureBlock(alt=alt, caption=caption, drawing=drawing, fit=fit)
 
 
@@ -2991,7 +2991,7 @@ def footnote_definition(
     id: str,
     label: str,
 ) -> FootnoteDefinitionBlock:
-    """A `Block`, `FootnoteDefinitionBlock`: `{"type": "footnote_definition", ...}`."""
+    """`FootnoteDefinitionBlock`, one `Block`: `{"type": "footnote_definition", ...}`."""
     return FootnoteDefinitionBlock(body=body, id=id, label=label)
 
 
@@ -3006,7 +3006,7 @@ def generated_contents(
     page_width: Length | None = None,
     scope: ContentsScope | None = None,
 ) -> GeneratedContentsBlock:
-    """A `Block`, `GeneratedContentsBlock`: `{"type": "generated_contents", ...}`."""
+    """`GeneratedContentsBlock`, one `Block`: `{"type": "generated_contents", ...}`."""
     return GeneratedContentsBlock(depth=depth, gap=gap, indent_step=indent_step, leader=leader, numbering=numbering, overrides=overrides, page_width=page_width, scope=scope)
 
 
@@ -3015,7 +3015,7 @@ def heading(
     level: int,
     text: str,
 ) -> HeadingBlock:
-    """A `Block`, `HeadingBlock`: `{"type": "heading", ...}`."""
+    """`HeadingBlock`, one `Block`: `{"type": "heading", ...}`."""
     return HeadingBlock(level=level, text=text)
 
 
@@ -3025,7 +3025,7 @@ def index(
     numbering: PageReferenceNumbering | None = None,
     page_width: Length | None = None,
 ) -> IndexBlock:
-    """A `Block`, `IndexBlock`: `{"type": "index", ...}`."""
+    """`IndexBlock`, one `Block`: `{"type": "index", ...}`."""
     return IndexBlock(entries=entries, numbering=numbering, page_width=page_width)
 
 
@@ -3034,12 +3034,12 @@ def internal_link(
     destination: str,
     text: str,
 ) -> InternalLinkBlock:
-    """A `Block`, `InternalLinkBlock`: `{"type": "internal_link", ...}`."""
+    """`InternalLinkBlock`, one `Block`: `{"type": "internal_link", ...}`."""
     return InternalLinkBlock(destination=destination, text=text)
 
 
 def keep_together(contents: Sequence[Block]) -> KeepTogetherBlock:
-    """A `Block`, `KeepTogetherBlock`: `{"type": "keep_together", ...}`."""
+    """`KeepTogetherBlock`, one `Block`: `{"type": "keep_together", ...}`."""
     return KeepTogetherBlock(contents=contents)
 
 
@@ -3048,7 +3048,7 @@ def keep_with_next(
     contents: Sequence[Block],
     keep: Keep,
 ) -> KeepWithNextBlock:
-    """A `Block`, `KeepWithNextBlock`: `{"type": "keep_with_next", ...}`."""
+    """`KeepWithNextBlock`, one `Block`: `{"type": "keep_with_next", ...}`."""
     return KeepWithNextBlock(contents=contents, keep=keep)
 
 
@@ -3057,7 +3057,7 @@ def link(
     text: str,
     uri: str,
 ) -> LinkBlock:
-    """A `Block`, `LinkBlock`: `{"type": "link", ...}`."""
+    """`LinkBlock`, one `Block`: `{"type": "link", ...}`."""
     return LinkBlock(text=text, uri=uri)
 
 
@@ -3068,7 +3068,7 @@ def multi_column(
     gutter: Length,
     second: Length,
 ) -> MultiColumnBlock:
-    """A `Block`, `MultiColumnBlock`: `{"type": "multi_column", ...}`."""
+    """`MultiColumnBlock`, one `Block`: `{"type": "multi_column", ...}`."""
     return MultiColumnBlock(contents=contents, first=first, gutter=gutter, second=second)
 
 
@@ -3078,12 +3078,12 @@ def numbered_list(
     start: int | None = None,
     style: NumberStyle | None = None,
 ) -> NumberedListBlock:
-    """A `Block`, `NumberedListBlock`: `{"type": "numbered_list", ...}`."""
+    """`NumberedListBlock`, one `Block`: `{"type": "numbered_list", ...}`."""
     return NumberedListBlock(items=items, start=start, style=style)
 
 
 def page_break() -> PageBreakBlock:
-    """A `Block`, `PageBreakBlock`: `{"type": "page_break"}`."""
+    """`PageBreakBlock`, one `Block`: `{"type": "page_break"}`."""
     return PageBreakBlock()
 
 
@@ -3093,22 +3093,22 @@ def page_scope(
     page_templates: ScopeTemplates | None = None,
     running_label: str | None = None,
 ) -> PageScopeBlock:
-    """A `Block`, `PageScopeBlock`: `{"type": "page_scope", ...}`."""
+    """`PageScopeBlock`, one `Block`: `{"type": "page_scope", ...}`."""
     return PageScopeBlock(contents=contents, page_templates=page_templates, running_label=running_label)
 
 
 def paragraph(text: str) -> ParagraphBlock:
-    """A `Block`, `ParagraphBlock`: `{"type": "paragraph", ...}`."""
+    """`ParagraphBlock`, one `Block`: `{"type": "paragraph", ...}`."""
     return ParagraphBlock(text=text)
 
 
 def part(contents: Sequence[Block]) -> PartBlock:
-    """A `Block`, `PartBlock`: `{"type": "part", ...}`."""
+    """`PartBlock`, one `Block`: `{"type": "part", ...}`."""
     return PartBlock(contents=contents)
 
 
 def rich_paragraph(inlines: InlineContent) -> RichParagraphBlock:
-    """A `Block`, `RichParagraphBlock`: `{"type": "rich_paragraph", ...}`."""
+    """`RichParagraphBlock`, one `Block`: `{"type": "rich_paragraph", ...}`."""
     return RichParagraphBlock(inlines=inlines)
 
 
@@ -3117,12 +3117,12 @@ def scoped(
     contents: Sequence[Block],
     scope: ThemeScope,
 ) -> ScopedBlock:
-    """A `Block`, `ScopedBlock`: `{"type": "scoped", ...}`."""
+    """`ScopedBlock`, one `Block`: `{"type": "scoped", ...}`."""
     return ScopedBlock(contents=contents, scope=scope)
 
 
 def section(contents: Sequence[Block]) -> SectionBlock:
-    """A `Block`, `SectionBlock`: `{"type": "section", ...}`."""
+    """`SectionBlock`, one `Block`: `{"type": "section", ...}`."""
     return SectionBlock(contents=contents)
 
 
@@ -3140,12 +3140,12 @@ def source_block(
     text: str,
     wrap: SourceWrap | None = None,
 ) -> SourceBlockBlock:
-    """A `Block`, `SourceBlockBlock`: `{"type": "source_block", ...}`."""
+    """`SourceBlockBlock`, one `Block`: `{"type": "source_block", ...}`."""
     return SourceBlockBlock(background=background, color=color, face=face, foregrounds=foregrounds, fragmentation=fragmentation, leading=leading, padding=padding, size=size, tabs=tabs, text=text, wrap=wrap)
 
 
 def spacer(amount: Length) -> SpacerBlock:
-    """A `Block`, `SpacerBlock`: `{"type": "spacer", ...}`."""
+    """`SpacerBlock`, one `Block`: `{"type": "spacer", ...}`."""
     return SpacerBlock(amount=amount)
 
 
@@ -3158,12 +3158,12 @@ def table(
     header_rows: Sequence[Row] | None = None,
     row_split: RowSplit | None = None,
 ) -> TableBlock:
-    """A `Block`, `TableBlock`: `{"type": "table", ...}`."""
+    """`TableBlock`, one `Block`: `{"type": "table", ...}`."""
     return TableBlock(body_rows=body_rows, caption=caption, columns=columns, footer_rows=footer_rows, header_rows=header_rows, row_split=row_split)
 
 
 def title(text: str) -> TitleBlock:
-    """A `Block`, `TitleBlock`: `{"type": "title", ...}`."""
+    """`TitleBlock`, one `Block`: `{"type": "title", ...}`."""
     return TitleBlock(text=text)
 
 
@@ -3172,7 +3172,7 @@ def data(
     inlines: InlineContent,
     layout: CellProps | None = None,
 ) -> DataCell:
-    """A `Cell`, `DataCell`: `{"type": "data", ...}`."""
+    """`DataCell`, one `Cell`: `{"type": "data", ...}`."""
     return DataCell(inlines=inlines, layout=layout)
 
 
@@ -3182,7 +3182,7 @@ def header(
     layout: CellProps | None = None,
     scope: Scope,
 ) -> HeaderCell:
-    """A `Cell`, `HeaderCell`: `{"type": "header", ...}`."""
+    """`HeaderCell`, one `Cell`: `{"type": "header", ...}`."""
     return HeaderCell(inlines=inlines, layout=layout, scope=scope)
 
 
@@ -3191,17 +3191,17 @@ def citation(
     target: str,
     text: str,
 ) -> CitationInline:
-    """A `Inline`, `CitationInline`: `{"type": "citation", ...}`."""
+    """`CitationInline`, one `Inline`: `{"type": "citation", ...}`."""
     return CitationInline(target=target, text=text)
 
 
 def code(text: str) -> CodeInline:
-    """A `Inline`, `CodeInline`: `{"type": "code", ...}`."""
+    """`CodeInline`, one `Inline`: `{"type": "code", ...}`."""
     return CodeInline(text=text)
 
 
 def emphasis(inlines: InlineContent) -> EmphasisInline:
-    """A `Inline`, `EmphasisInline`: `{"type": "emphasis", ...}`."""
+    """`EmphasisInline`, one `Inline`: `{"type": "emphasis", ...}`."""
     return EmphasisInline(inlines=inlines)
 
 
@@ -3210,7 +3210,7 @@ def expansion(
     expanded: str,
     text: str,
 ) -> ExpansionInline:
-    """A `Inline`, `ExpansionInline`: `{"type": "expansion", ...}`."""
+    """`ExpansionInline`, one `Inline`: `{"type": "expansion", ...}`."""
     return ExpansionInline(expanded=expanded, text=text)
 
 
@@ -3219,7 +3219,7 @@ def flow_page_reference(
     destination: str,
     numbering: PageReferenceNumbering | None = None,
 ) -> FlowPageReferenceInline:
-    """A `Inline`, `FlowPageReferenceInline`: `{"type": "flow_page_reference", ...}`."""
+    """`FlowPageReferenceInline`, one `Inline`: `{"type": "flow_page_reference", ...}`."""
     return FlowPageReferenceInline(destination=destination, numbering=numbering)
 
 
@@ -3228,7 +3228,7 @@ def footnote_marker(
     id: str,
     text: str,
 ) -> FootnoteMarkerInline:
-    """A `Inline`, `FootnoteMarkerInline`: `{"type": "footnote_marker", ...}`."""
+    """`FootnoteMarkerInline`, one `Inline`: `{"type": "footnote_marker", ...}`."""
     return FootnoteMarkerInline(id=id, text=text)
 
 
@@ -3237,7 +3237,7 @@ def in_language(
     inlines: InlineContent,
     tag: str,
 ) -> InLanguageInline:
-    """A `Inline`, `InLanguageInline`: `{"type": "in_language", ...}`."""
+    """`InLanguageInline`, one `Inline`: `{"type": "in_language", ...}`."""
     return InLanguageInline(inlines=inlines, tag=tag)
 
 
@@ -3246,7 +3246,7 @@ def inline_internal_link(
     destination: str,
     inlines: InlineContent,
 ) -> InlineInternalLinkInline:
-    """A `Inline`, `InlineInternalLinkInline`: `{"type": "inline_internal_link", ...}`."""
+    """`InlineInternalLinkInline`, one `Inline`: `{"type": "inline_internal_link", ...}`."""
     return InlineInternalLinkInline(destination=destination, inlines=inlines)
 
 
@@ -3255,22 +3255,22 @@ def inline_link(
     inlines: InlineContent,
     uri: str,
 ) -> InlineLinkInline:
-    """A `Inline`, `InlineLinkInline`: `{"type": "inline_link", ...}`."""
+    """`InlineLinkInline`, one `Inline`: `{"type": "inline_link", ...}`."""
     return InlineLinkInline(inlines=inlines, uri=uri)
 
 
 def line_break() -> LineBreakInline:
-    """A `Inline`, `LineBreakInline`: `{"type": "line_break"}`."""
+    """`LineBreakInline`, one `Inline`: `{"type": "line_break"}`."""
     return LineBreakInline()
 
 
 def page_label() -> PageLabelInline:
-    """A `Inline`, `PageLabelInline`: `{"type": "page_label"}`."""
+    """`PageLabelInline`, one `Inline`: `{"type": "page_label"}`."""
     return PageLabelInline()
 
 
 def page_number(style: NumberStyle) -> PageNumberInline:
-    """A `Inline`, `PageNumberInline`: `{"type": "page_number", ...}`."""
+    """`PageNumberInline`, one `Inline`: `{"type": "page_number", ...}`."""
     return PageNumberInline(style=style)
 
 
@@ -3281,12 +3281,12 @@ def page_reference(
     numbering: PageReferenceNumbering | None = None,
     width: Length,
 ) -> PageReferenceInline:
-    """A `Inline`, `PageReferenceInline`: `{"type": "page_reference", ...}`."""
+    """`PageReferenceInline`, one `Inline`: `{"type": "page_reference", ...}`."""
     return PageReferenceInline(align=align, destination=destination, numbering=numbering, width=width)
 
 
 def quote(inlines: InlineContent) -> QuoteInline:
-    """A `Inline`, `QuoteInline`: `{"type": "quote", ...}`."""
+    """`QuoteInline`, one `Inline`: `{"type": "quote", ...}`."""
     return QuoteInline(inlines=inlines)
 
 
@@ -3296,27 +3296,27 @@ def reserved_width(
     inlines: InlineContent,
     width: Length,
 ) -> ReservedWidthInline:
-    """A `Inline`, `ReservedWidthInline`: `{"type": "reserved_width", ...}`."""
+    """`ReservedWidthInline`, one `Inline`: `{"type": "reserved_width", ...}`."""
     return ReservedWidthInline(align=align, inlines=inlines, width=width)
 
 
 def running_label() -> RunningLabelInline:
-    """A `Inline`, `RunningLabelInline`: `{"type": "running_label"}`."""
+    """`RunningLabelInline`, one `Inline`: `{"type": "running_label"}`."""
     return RunningLabelInline()
 
 
 def strong(inlines: InlineContent) -> StrongInline:
-    """A `Inline`, `StrongInline`: `{"type": "strong", ...}`."""
+    """`StrongInline`, one `Inline`: `{"type": "strong", ...}`."""
     return StrongInline(inlines=inlines)
 
 
 def text(text: str) -> TextInline:
-    """A `Inline`, `TextInline`: `{"type": "text", ...}`."""
+    """`TextInline`, one `Inline`: `{"type": "text", ...}`."""
     return TextInline(text=text)
 
 
 def total_pages(style: NumberStyle) -> TotalPagesInline:
-    """A `Inline`, `TotalPagesInline`: `{"type": "total_pages", ...}`."""
+    """`TotalPagesInline`, one `Inline`: `{"type": "total_pages", ...}`."""
     return TotalPagesInline(style=style)
 
 

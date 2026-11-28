@@ -1227,7 +1227,7 @@ py_constructor = |union, tag, inline| {
 	}
 	signature.concat(
 		[
-			"    \"\"\"A `${union.name}`, `${name}`: ${written}.\"\"\"",
+			"    \"\"\"`${name}`, one `${union.name}`: ${written}.\"\"\"",
 			"    return ${name}(${Str.join_with(fields.map(|field| "${field.name}=${field.name}"), ", ")})",
 			"",
 			"",
@@ -1385,6 +1385,10 @@ py_int_encoder = |kind| {
 	[py_encoder_def(py_int_name(kind), "int"), "    return _w.int_(value, path, ${range.min}, ${range.max})", "", ""]
 }
 
+## Aliases are separated by one blank line; the block ends with two.
+py_blank_after : List(Str) -> List(Str)
+py_blank_after = |lines| if lines.is_empty() [] else lines.append("")
+
 ## `lines` without its trailing empty lines.
 py_trim_end : List(Str) -> List(Str)
 py_trim_end = |lines| {
@@ -1484,9 +1488,7 @@ emit_python = |model| {
 		.concat(["]", "", ""])
 		.concat(records.join_map(|record| py_class({ base: "", class_vars: [], doc: "`Wire.${record.name}`.", fields: record.fields, keyword_only: True, name: record.name }, inline)))
 		.concat(unions.join_map(|union| py_variant_classes(union, inline)))
-		.concat(unions.join_map(py_alias))
-		.concat(inline_lines.alias)
-		.concat([""])
+		.concat(py_blank_after(unions.join_map(py_alias).concat(inline_lines.alias)))
 		.concat(kwargs.join_map(|record| py_kwargs_class(record, inline)))
 		.concat(constructor_unions.join_map(|union| union.tags.join_map(|tag| py_constructor(union, tag, inline))))
 		.concat(ints.join_map(py_int_encoder))
@@ -1494,6 +1496,150 @@ emit_python = |model| {
 		.concat(inline_lines.encoder)
 	Ok("${Str.join_with(py_trim_end(lines), "\n")}\n")
 }
+
+# Python emitter tests, on the fixture helpers of the tests section below.
+
+## `emit_python` over a fixture table.
+py_emitted : List(TypeRepr) -> Try(Str, Str)
+py_emitted = |reprs| emit_python(build_model(table(reprs))?)
+
+expect py_type({ leaf: Named("Inline"), lists: 2 }, True) == "Sequence[InlineContent]"
+expect py_type({ leaf: Named("Inline"), lists: 1 }, False) == "Sequence[Inline]"
+expect py_type({ leaf: Dec, lists: 1 }, False) == "Sequence[int | decimal.Decimal]"
+expect py_encode_call({ leaf: Int(U8), lists: 0 }, False, "v.level", "p") == "_enc_u8(v.level, p)"
+expect py_encode_call({ leaf: Named("Row"), lists: 2 }, False, "v.rows", "p") == "_w.list_(v.rows, p, _w.list_of(_enc_Row))"
+expect py_encode_call({ leaf: Named("Inline"), lists: 1 }, True, "v.inlines", "p") == "_enc_InlineContent(v.inlines, p)"
+expect py_encode_call({ leaf: Named("Inline"), lists: 2 }, True, "v.x", "p") == "_w.list_(v.x, p, _enc_InlineContent)"
+
+# A record: a frozen, keyword-only dataclass whose optional fields default
+# to None, and an encoder that omits them.
+expect {
+	fields = [{ name: "align", optional: True, ty: scalar_ty(Named("Align")) }, { name: "width", optional: False, ty: scalar_ty(Int(U16)) }]
+	py_class({ base: "", class_vars: [], doc: "`Wire.Column`.", fields, keyword_only: True, name: "Column" }, False).concat(py_object_encoder("Column", "", fields, False))
+	== [
+		"@dataclass(frozen=True, kw_only=True, slots=True)",
+		"class Column:",
+		"    \"\"\"`Wire.Column`.\"\"\"",
+		"",
+		"    align: Align | None = None",
+		"    width: int",
+		"",
+		"    def to_json(self) -> JsonValue:",
+		"        \"\"\"This value as wire JSON, checked.\"\"\"",
+		"        return _enc_Column(self, \"\")",
+		"",
+		"",
+		"def _enc_Column(value: object, path: str) -> dict[str, JsonValue]:",
+		"    v = _w.instance(value, Column, path)",
+		"    out: dict[str, JsonValue] = {}",
+		"    if v.align is not None:",
+		"        out[\"align\"] = _enc_Align(v.align, f\"{path}.align\")",
+		"    out[\"width\"] = _enc_u16(v.width, f\"{path}.width\")",
+		"    return out",
+		"",
+		"",
+	]
+}
+
+# A tagged union: a class per tag (an anonymous record's fields, a nominal
+# record as the base class, nothing), each with its `type`, dispatched by
+# class.
+expect {
+	model = build_model(table([fx_union("Wire.Block", [fx_tag("Title", [1]), fx_tag("Table", [3]), fx_tag("PageBreak", [])]), fx_anon([fx_field("text", 2)]), RocStr, fx_record("Wire.Table", [fx_field("caption", 2)])]))
+	match model {
+		Ok({ decls: [Union(union), _] }) => {
+			classes = py_variant_classes(union, False)
+			encoders = py_decl_encoders(Union(union), False)
+			classes.contains("class TableBlock(Table):")
+			and classes.contains("class TitleBlock:")
+			and classes.contains("class PageBreakBlock:")
+			and classes.contains("    type: ClassVar[Literal[\"page_break\"]] = \"page_break\"")
+			and classes.contains("    text: str")
+			and encoders.contains("    out.update(_enc_Table(_w.instance(value, TableBlock, path), path))")
+			and encoders.contains("    out: dict[str, JsonValue] = {\"type\": \"title\"}")
+			and encoders.contains("    return {\"type\": \"page_break\"}")
+			and encoders.contains("    TitleBlock: _enc_TitleBlock,")
+			and encoders.contains("    return _w.variant(value, path, _Block_variants, \"Block\")")
+			and py_alias(union) == ["Block: TypeAlias = (", "    PageBreakBlock", "    | TableBlock", "    | TitleBlock", ")", ""]
+		}
+		_ => False
+	}
+}
+
+# A keyed union: a positional `value` class per tag with a payload, the
+# payload-free tags as a Literal.
+expect {
+	match build_model(table([fx_union("Wire.Width", [fx_tag("Share", [1]), fx_tag("Content", [])]), RocU16])) {
+		Ok({ decls: [Union(union)] }) => {
+			encoders = py_decl_encoders(Union(union), False)
+			py_alias(union) == ["Width: TypeAlias = (", "    Literal[\"content\"]", "    | ShareWidth", ")", ""]
+			and py_variant_classes(union, False).contains("@dataclass(frozen=True, slots=True)")
+			and py_variant_classes(union, False).contains("    key: ClassVar[Literal[\"share\"]] = \"share\"")
+			and encoders.contains("    return {\"share\": _enc_u16(v.value, f\"{path}.value\")}")
+			and encoders.contains("_Width_names: frozenset[str] = frozenset({\"content\"})")
+			and encoders.contains("    if isinstance(value, str):")
+		}
+		_ => False
+	}
+}
+
+expect {
+	match build_model(table([fx_union("Wire.Align", [fx_tag("Start", []), fx_tag("End", [])])])) {
+		Ok({ decls: [Union(union)] }) =>
+			py_alias(union) == ["Align: TypeAlias = Literal[\"end\", \"start\"]", ""]
+			and py_decl_encoders(Union(union), False).contains("    return _w.literal(value, path, _Align_names, \"Align\")")
+		_ => False
+	}
+}
+
+# Constructors: positional for one field, keyword-only for more, none for a
+# payload-free tag; inline lists take a string.
+expect {
+	union = { encoding: Tagged, name: "Block", tags: [] }
+	title = { json: "title", name: "Title", payload: Fields({ name: "Title", fields: [{ name: "text", optional: False, ty: scalar_ty(Str) }] }) }
+	strong = { json: "strong", name: "Strong", payload: Fields({ name: "Strong", fields: [{ name: "inlines", optional: False, ty: { leaf: Named("Inline"), lists: 1 } }] }) }
+	heading = { json: "heading", name: "Heading", payload: Fields({ name: "Heading", fields: [{ name: "level", optional: True, ty: scalar_ty(Int(U8)) }, { name: "text", optional: False, ty: scalar_ty(Str) }] }) }
+	py_constructor(union, title, False).take_first(1) == ["def title(text: str) -> TitleBlock:"]
+	and py_constructor(union, strong, True).take_first(1) == ["def strong(inlines: InlineContent) -> StrongBlock:"]
+	and py_constructor(union, { json: "page_break", name: "PageBreak", payload: NoPayload }, False).take_first(3) == ["def page_break() -> PageBreakBlock:", "    \"\"\"`PageBreakBlock`, one `Block`: `{\"type\": \"page_break\"}`.\"\"\"", "    return PageBreakBlock()"]
+	and py_constructor(union, heading, False).take_first(5) == ["def heading(", "    *,", "    level: int | None = None,", "    text: str,", ") -> HeadingBlock:"]
+	and py_constructor(union, heading, False).contains("    return HeadingBlock(level=level, text=text)")
+}
+
+# The whole file: header, conditional imports, __all__, and the string
+# shorthand for inline content.
+expect {
+	inline = [fx_union("Wire.Inline", [fx_tag("Text", [1]), fx_tag("Strong", [3])]), fx_record("Wire.InlineText", [fx_field("text", 2)]), RocStr, fx_anon([fx_field("inlines", 4)]), RocList(0)]
+	match py_emitted(inline) {
+		Ok(text) =>
+			text.starts_with("# GENERATED by glue/BindingsGlue.roc from shim/platform/Wire.roc.\n# Do not edit; run scripts/regenerate.py.\n\n\"\"\"")
+			and text.contains("\nfrom __future__ import annotations\n\nfrom collections.abc import Callable, Mapping, Sequence\nfrom dataclasses import dataclass\nfrom typing import ClassVar, Literal, TypeAlias\n\nfrom . import _wire as _w\nfrom ._wire import JsonValue\n")
+			and text.contains("__all__ = [\n    \"Inline\",\n    \"InlineContent\",\n    \"InlineText\",\n    \"JsonValue\",\n    \"StrongInline\",\n    \"TextInline\",\n    \"strong\",\n    \"text\",\n]\n")
+			and text.contains("InlineContent: TypeAlias = str | Sequence[Inline]\n")
+			and text.contains("        return [_enc_Inline(TextInline(text=value), f\"{path}[0]\")]\n")
+			and text.contains("def strong(inlines: InlineContent) -> StrongInline:\n")
+			and !text.contains("import decimal")
+			and text.ends_with("    return _w.list_(value, path, _enc_Inline)\n")
+		Err(_) => False
+	}
+}
+
+expect {
+	match py_emitted([fx_record("Wire.R", [fx_field("d", 1), fx_field("n", 2)]), RocDec, RocI64]) {
+		Ok(text) => text.contains("\nimport decimal\n") and text.contains("    d: int | decimal.Decimal\n") and text.contains("    return _w.int_(value, path, -9223372036854775808, 9223372036854775807)\n") and !text.contains("_enc_u8")
+		Err(_) => False
+	}
+}
+
+# Names Python cannot take fail, naming the wire type.
+expect py_emitted([fx_record("Wire.R", [fx_field("from", 1)]), RocStr]) == Err("Wire.R.from: a Python field cannot be named from")
+expect py_emitted([fx_record("Wire.R", [fx_field("to_json", 1)]), RocStr]) == Err("Wire.R.to_json: a Python field cannot be named to_json")
+expect py_emitted([fx_record("Wire.Literal", [])]) == Err("Wire.Literal: its Python name Literal is a Python keyword or a name the generated module uses")
+expect py_emitted([fx_record("Wire.JsonValue", [])]) == Err("Wire.JsonValue: its Python name JsonValue is also the Python name of the JSON value type")
+expect py_emitted([fx_union("Wire.Width", [fx_tag("Share", [1])]), RocU16, fx_record("Wire.ShareWidth", [])]) == Err("Wire.Width.Share: its Python name ShareWidth is also the Python name of Wire.ShareWidth")
+expect py_emitted([fx_union("Wire.Block", [fx_tag("Import", [1])]), fx_anon([])]) == Err("Wire.Block.Import: its Python name import is a Python keyword or a name the generated module uses")
+expect py_emitted([fx_union("Wire.Block", [fx_tag("Start", []), fx_tag("End", [])])]) == Err("Wire.Block: constructor functions are generated only for a tagged union")
+expect py_emitted([fx_union("Wire.Inline", [fx_tag("Strong", [1])]), fx_anon([])]) == Err("Wire.Inline: the string shorthand for inline content needs a tagged union with a tag Text carrying a record of one Str field")
 
 # ---------------------------------------------------------------------------
 # Tests on small fixture tables

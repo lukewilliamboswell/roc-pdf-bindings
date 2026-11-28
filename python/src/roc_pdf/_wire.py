@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import decimal
 import json.encoder
+import typing
 from collections.abc import Callable, Mapping, Sequence
 from typing import TypeAlias, TypeVar
 
@@ -83,8 +84,9 @@ def list_(value: object, path: str, item: Encoder) -> list[JsonValue]:
     """A sequence other than a string or bytes, item by item."""
     if isinstance(value, (str, bytes, bytearray)) or not isinstance(value, Sequence):
         raise TypeError(f"{where(path)}: expected a sequence, got {describe(value)}")
+    items = typing.cast("Sequence[object]", value)
     out: list[JsonValue] = []
-    for index, element in enumerate(value):  # pyright: ignore[reportUnknownVariableType]
+    for index, element in enumerate(items):
         out.append(item(element, f"{path}[{index}]"))
     return out
 
@@ -102,7 +104,7 @@ def variant(value: object, path: str, variants: Mapping[type[object], Encoder], 
     return encoder(value, path)
 
 
-_quote = json.encoder.encode_basestring  # pyright: ignore[reportUnknownMemberType]
+_quote = json.encoder.encode_basestring
 
 
 def dumps(value: JsonValue) -> str:

@@ -24,6 +24,13 @@ Suites:
           `jsonschema` package, then checks that it accepts every corpus
           request and agrees with the decoder on the rejection cases (see
           SCHEMA_VERDICTS).
+- pypkg:  the Python package: builds the wheel around `--module` with
+          python/build_wheel.py (or takes `--wheel`), checks its files,
+          installs it into a scratch directory and runs python/tests
+          (pytest) against it with this interpreter: the corpus, rejection
+          and limit cases, instances, threads, the compilation cache, the
+          wrapper's validation, and `mypy --strict` on the package and the
+          README examples. Needs pins.json's `python_tools`.
 - host:   the raw ABI test from Node and Python on the safety-checked
           build (`--debug-dir`, default build/debug/, written by
           `scripts/build.py --debug-host`), whose rp_reset traps on a live
@@ -40,6 +47,7 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import os
 import re
 import subprocess
 import sys
@@ -49,7 +57,7 @@ from pathlib import Path
 import regenerate
 from toolchain import PINS, ROOT, Failure, check_roc_clean, log, main_guard, roc, run, sha256_file, tool
 
-SUITES = ["roc", "native", "node", "python", "schema", "host"]
+SUITES = ["roc", "native", "node", "python", "pypkg", "schema", "host"]
 # Renders of one instance in the raw ABI reuse test.
 ABI_RENDERS = 1000
 CORPUS = ROOT / "corpus"
@@ -385,6 +393,51 @@ def check_package(name: str) -> None:
         raise Failure(f"{name} {installed} is outside the pinned range {PINS[name]}")
 
 
+def check_tool(name: str) -> None:
+    """Fails unless the Python tool `name` is installed at the exact version
+    pins.json's `python_tools` gives."""
+    from importlib.metadata import PackageNotFoundError, version
+
+    pinned = PINS["python_tools"][name].removeprefix("==")
+    try:
+        installed = version(name)
+    except PackageNotFoundError as error:
+        raise Failure(f"this suite needs {name}=={pinned} in {sys.executable}: {error}")
+    if installed != pinned:
+        raise Failure(f"{name} {installed} is installed; pins.json pins {pinned}")
+
+
+def suite_pypkg(module: Path, wheel: Path | None) -> None:
+    """Builds (or takes) the wheel, checks its files, installs it into a
+    scratch directory and runs python/tests against the installed copy."""
+    check_package("wasmtime")
+    for name in PINS["python_tools"]:
+        check_tool(name)
+    sys.path.insert(0, str(ROOT / "python"))
+    import build_wheel
+
+    if not module.exists():
+        raise Failure(f"{module} does not exist; run scripts/build.py first")
+    if wheel is None:
+        wheel = build_wheel.build(module, ROOT / "build" / "python" / "dist")
+    else:
+        names = build_wheel.check_wheel(wheel, module)
+        log(f"{wheel.name}: {wheel.stat().st_size} bytes, {len(names)} files")
+    with tempfile.TemporaryDirectory(prefix="roc-pdf-pypkg-") as temp:
+        site = Path(temp) / "site"
+        run([sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--no-deps", "--no-index", "--target", str(site), str(wheel)])
+        env = dict(os.environ, PYTHONPATH=str(site), ROC_PDF_TEST_MODULE=str(module))
+        env.pop("ROC_PDF_COMPILATION_CACHE", None)
+        for args in (
+            [sys.executable, "-m", "mypy", "--strict", "--no-incremental", "--python-version", "3.11", "-p", "roc_pdf"],
+            [sys.executable, "-m", "pytest", "python/tests", "-q", "-rs"],
+        ):
+            log(" ".join(args))
+            if subprocess.run(args, cwd=ROOT, env=env).returncode != 0:
+                raise Failure(f"pypkg: {' '.join(args[2:4])} failed against {wheel.name}")
+    log(f"pypkg: {wheel.name} passed on Python {sys.version.split()[0]}")
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--suite", action="append", choices=SUITES, help="run only this suite (repeatable)")
@@ -392,6 +445,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--debug-dir", type=Path, default=ROOT / "build" / "debug", help="host suite: where build.py --debug-host wrote its modules")
     parser.add_argument("--renders", type=int, default=ABI_RENDERS, help="renders of one instance in the reuse test")
     parser.add_argument("--update-hashes", action="store_true", help="native suite: rewrite corpus/*/expected.sha256")
+    parser.add_argument("--wheel", type=Path, help="pypkg suite: test this wheel instead of building one around --module")
     args = parser.parse_args(argv)
     suites = args.suite or SUITES
     module = args.module.resolve()
@@ -412,6 +466,8 @@ def main(argv: list[str]) -> int:
             _, responses = schema_validators()
             suite_runtime("python", [sys.executable, "scripts/raw_render.py"], module, responses)
             suite_abi("python", [sys.executable, "scripts/raw_abi.py"], module, args.renders)
+        elif suite == "pypkg":
+            suite_pypkg(module, args.wheel.resolve() if args.wheel else None)
         elif suite == "host":
             check_package("wasmtime")
             debug_module = args.debug_dir.resolve() / "roc_pdf.wasm"

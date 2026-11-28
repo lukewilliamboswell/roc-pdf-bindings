@@ -17,6 +17,8 @@ generated API, the WebAssembly module and native roc-pdf in agreement.
 | `basic_cli` | The platform of the native reference renderer. |
 | `wasmtime` | The supported range of the Python `wasmtime` package. |
 | `jsonschema` | The Python validator the `schema` and `python` test suites check the generated JSON Schema with. |
+| `roc_pdf_license` | roc-pdf's licence at the pinned release, by URL and SHA-256, shipped in the Python wheel. |
+| `python_tools` | The exact `build`, `hatchling`, `mypy` and `pytest` that build the wheel and run the `pypkg` suite. |
 
 The scripts use `$ROC` or `roc` on `PATH`, and `$ZIG` or `zig` on `PATH`, and
 refuse a compiler whose version differs from the pin. The package URLs in
@@ -27,6 +29,7 @@ Local setup:
 ```sh
 export ROC=/path/to/roc_nightly-<platform>-<pinned date-sha>/roc
 python3 -m venv .venv && .venv/bin/pip install "wasmtime>=51,<52" "jsonschema>=4.23,<5"
+.venv/bin/pip install build==1.6.1 hatchling==1.33.0 mypy==2.4.1 pytest==9.2.0   # pypkg suite
 ```
 
 ## Commands
@@ -36,14 +39,15 @@ python3 -m venv .venv && .venv/bin/pip install "wasmtime>=51,<52" "jsonschema>=4
 | `python3 scripts/build.py` | From a clean checkout: checks the pins and generated files, compiles `shim/host/host.zig` to `shim/platform/targets/wasm32/host.wasm`, builds `dist/roc_pdf.wasm` (about two minutes) and writes its `.sha256`. |
 | `python3 scripts/build.py --debug-host` | Builds the same app on a safety-checked host (Zig `-O safe`, whose `rp_reset` traps on a live allocation) into `build/debug/roc_pdf.wasm`, and the probe app `shim/probe/main.roc` into `build/debug/probe.wasm`. Never shipped. |
 | `python3 scripts/regenerate.py` | Rewrites every generated file. `--check` fails, with a diff, if any is stale. Output is byte-stable. |
-| `python3 scripts/test.py` | Runs every suite: `roc` (Roc tests, checks, drift), `native` (native renders against `corpus/*/expected.sha256`), `node` and `python` (the built module through the raw ABI), `schema` (the generated JSON Schema against the corpus), and `host` (the raw ABI tests on the `--debug-host` build and the probe). `--suite NAME` selects one; `--renders N` sets the reuse test's renders (default 1,000); `--update-hashes` rewrites the expected hashes from the native renderer. |
+| `python3 scripts/test.py` | Runs every suite: `roc` (Roc tests, checks, drift), `native` (native renders against `corpus/*/expected.sha256`), `node` and `python` (the built module through the raw ABI), `pypkg` (the Python package, [below](#python-package)), `schema` (the generated JSON Schema against the corpus), and `host` (the raw ABI tests on the `--debug-host` build and the probe). `--suite NAME` selects one; `--renders N` sets the reuse test's renders (default 1,000); `--update-hashes` rewrites the expected hashes from the native renderer; `--wheel PATH` makes `pypkg` test that wheel instead of building one. |
+| `python3 python/build_wheel.py [--module dist/roc_pdf.wasm] [--out build/python/dist]` | Builds the Python wheel around an already built module and checks its files. Needs `build` and `hatchling` from `python_tools`. |
 | `python3 scripts/install_zig.py` | Downloads and verifies the pinned Zig (used by CI). |
 | `node scripts/raw_render.mjs <wasm> <request.json> <out> [--limit name=value ...] [name=path \| name=zeros:N ...]` | Renders one request from Node with no wrapper. Exit 0: PDF, 3: diagnostics, 4: memory-cap trap, 5: any other trap (by `rp_last_trap`). |
 | `.venv/bin/python scripts/raw_render.py <wasm> <request.json> <out> [...]` | The same from Python with wasmtime. |
 | `node scripts/raw_abi.mjs --module <wasm> --skeleton corpus/skeleton [--renders N] [--probe <wasm>]` | The raw ABI test from Node ([Module ABI](#tests)); `.venv/bin/python scripts/raw_abi.py` takes the same arguments. |
 
-Run the python and schema suites with an interpreter that has `wasmtime` and
-`jsonschema`: `.venv/bin/python scripts/test.py --suite python --suite schema`.
+Run the python, pypkg and schema suites with an interpreter that has the
+packages above: `.venv/bin/python scripts/test.py --suite python --suite pypkg --suite schema`.
 
 `roc build` and `roc check` can print errors and still exit 0 and write a
 binary. The scripts read Roc's problem summary and fail on any error or
@@ -63,6 +67,11 @@ warning.
   that artifact, render the corpus, rejection and limit cases, and run the
   raw ABI test. They never rebuild the module. The python jobs also validate every rejection response
   against the generated JSON Schema.
+- `python-wheel` (Linux) builds the wheel around that artifact with
+  `python/build_wheel.py` and uploads it as `roc_pdf-wheel`.
+- `python-package` (Linux, macOS, Windows; every CPython that is not at end
+  of life, 3.11 to 3.15) downloads the module and the wheel and runs
+  `scripts/test.py --suite pypkg --wheel` on them. It never rebuilds either.
 
 ## Repository layout
 
@@ -86,6 +95,12 @@ warning.
 | `shim/host/roc_platform_abi.zig` | Roc ABI types and ownership helpers | GENERATED by the compiler's `ZigGlue.roc` |
 | `glue/BindingsGlue.roc` | The bindings glue spec | hand-written |
 | `native/` | Native reference renderer on basic-cli; builds each corpus document through the facade | hand-written |
+| `python/pyproject.toml`, `python/README.md` | The Python package's metadata and its user README | hand-written |
+| `python/src/roc_pdf/_generated.py` | Python types, encoders and constructors | GENERATED by `glue/BindingsGlue.roc` |
+| `python/src/roc_pdf/_wire.py` | Runtime of the generated encoders: leaf and shape checks, the JSON writer | hand-written |
+| `python/src/roc_pdf/_render.py`, `_errors.py`, `__init__.py` | Loading the module, instances, `render`, the exceptions | hand-written |
+| `python/build_wheel.py` | Stages and builds the wheel around a built module, and checks its files | hand-written |
+| `python/tests/` | The pytest suite `pypkg` runs against the installed wheel; `bench_threads.py` measures thread scaling | hand-written |
 | `corpus/<name>/` | `request.json`, optional `resources/`, `expected.sha256` | hand-written; hashes from `test.py --update-hashes` |
 | `corpus/rejections.json` | Rejection cases: `request` (or `request_base64` for bytes that are not UTF-8), expected `error`, `feature`, `path` (absent: no path) and optionally `offset` | hand-written |
 | `corpus/acceptances.json` | Requests written differently from `corpus/skeleton/request.json` (escapes, an exact U64) that must render its PDF exactly | hand-written |
@@ -348,6 +363,8 @@ Roc pitfalls met while writing the spec, on the pinned compiler:
   `list.map(Text)`.
 - A `TypeRepr` or `CallableSignature` tag in a fixture is written bare
   (`RocErasedCallable(Opaque)`); the annotation resolves it.
+- `imports` and `module` are reserved words and cannot name a value or an
+  argument.
 
 ### Generated files
 
@@ -388,6 +405,161 @@ every corpus request is valid and that an extra key in any of its objects is
 not, and checks each rejection case against `SCHEMA_VERDICTS`, which records
 per `wire.*` feature whether the schema rejects it, accepts it, or cannot
 see it; a case may override that with a `"schema"` key.
+
+**`python/src/roc_pdf/_generated.py`** (`emit_python`). The Python types,
+their encoders and the constructor functions, over the hand-written
+runtime `python/src/roc_pdf/_wire.py`:
+
+| Model | Python |
+| --- | --- |
+| Record `R` | `@dataclass(frozen=True, kw_only=True, slots=True) class R`, one annotated field per wire field |
+| Optional field | `T \| None = None`; `None` is left out of the JSON |
+| `Enum` union `U` | `U = Literal[...]` of the JSON names |
+| `Tagged` union `U`, tag `T` | A frozen, keyword-only dataclass `TU` whose class variable `type` is the JSON name: a `Fields` payload's fields, a `RecordRef` payload's record as its base class, or no fields. `U` is the union of the classes. |
+| `Keyed` union `U`, tag `T` with a `Value` | `@dataclass(frozen=True, slots=True) class TU` with one positional field `value` and the class variable `key`. `U` is `Literal[...]` of the payload-free tags' names, joined with the classes. |
+| `List(T)`, `List(Inline)` | `Sequence[T]`, refusing a string; `InlineContent` (`str \| Sequence[Inline]`), where a string is one `text` inline |
+| Integers, `Dec`, `Str`, `Bool`, `Named` | `int`, `int \| decimal.Decimal`, `str`, `bool`, the declaration's name |
+
+Each type has an encoder `_enc_<Name>(value, path)` that checks the value
+and returns its JSON: the class, each integer against `int_range` (a `bool`
+is refused although Python counts it as an `int`), each literal, and a
+union's variant by its exact class. Each class exposes its encoder as
+`to_json()`. The path names the value for error messages
+(`document.contents[2].level`): a wrong type is a `TypeError` and a value
+out of range a `ValueError`, raised before the module is called. The tags of
+`Block`, `Inline` and `Cell` get constructor functions named by their JSON
+name, as `pdf.title("...")` and `pdf.line_break()`; a constructor takes its
+field positionally when the payload has exactly one field and by keyword
+otherwise. `OptionsArgs` is a `TypedDict` of `Options`' fields, the type of
+`render`'s keyword arguments. The three name lists the emitter reads
+(`py_constructor_unions`, `py_inline_union` with `py_inline_text_tag`,
+`py_kwargs_records`) are Python API choices, not wire rules.
+
+Why these shapes:
+
+- **`Literal`, not `enum.Enum`.** The wire value is the string, so callers
+  write `profile="accessible_archive"` and the type checker checks it, as
+  TypeScript's string unions do; an `Enum` would add an import and a
+  conversion for every value and gain nothing at run time.
+- **`None` for an omitted field, not a sentinel.** No wire type has a null,
+  so `None` cannot be confused with a value, and it is what type checkers
+  narrow and callers expect.
+- **A class per tag, named `<Tag><Union>`.** Each value must know its tag,
+  and two tags can carry the same record (`ImageSource`'s `Gray8` and
+  `Rgb8` both carry `PackedImage`). `<Union><Tag>` would collide with
+  declarations (`Inline.Text` against `InlineText`).
+- **A nominal record payload is the base class.** `PageReferenceInline` is a
+  `PageReference`. An encoder is chosen by the declared type, so as a
+  contents entry's `reference` the same value is written without `type`,
+  while a plain `PageReference` is not accepted as an `Inline`.
+
+`emit_python` fails, naming the wire type, on a field that is a Python
+keyword or `to_json`, on a generated name that is a keyword or a name the
+module itself uses, and on two equal generated names. The output passes
+`mypy --strict` (the `pypkg` suite checks it) and pyright's strict mode.
+
+## Python package
+
+`python/` is the `roc-pdf` distribution (import `roc_pdf`), version
+`0.1.0.dev0` until the first release: a `py3-none-any` wheel whose only
+runtime dependency is `wasmtime` in the range `pins.json` gives, for
+CPython 3.11 and later. It supports the CPython versions that are not at
+end of life; 3.10 reached it in October 2026, and `requires-python` refuses
+it. wasmtime is the only runtime because it compiles to native code; there
+is no interpreter-only fallback, since a silent tenfold slowdown is worse
+than a clear install error on a platform wasmtime does not support.
+
+### The wheel
+
+`python/build_wheel.py` stages `python/` with the built module as
+`roc_pdf/roc_pdf.wasm`, its build record `roc_pdf/_build_info.json` (the
+package, roc-pdf and Roc versions and the module's SHA-256, which
+`versions()` returns), this repository's licence and roc-pdf's
+(`roc_pdf_license`), and builds the wheel with `python -m build --wheel
+--no-isolation`. `check_wheel` then requires exactly these files, the
+`py3-none-any` tag, `wasmtime` as the only `Requires-Dist`, and the bundled
+module equal to the one given:
+
+```text
+roc_pdf/__init__.py  _build_info.json  _errors.py  _generated.py  _render.py  _wire.py  py.typed  roc_pdf.wasm
+roc_pdf-0.1.0.dev0.dist-info/METADATA  RECORD  WHEEL  licenses/LICENSES/LICENSE  licenses/LICENSES/roc-pdf-LICENSE
+```
+
+The wheel is about 7.2 MB, the deflated 22.5 MB module.
+
+### Lifecycle
+
+`_render.py` follows [Lifecycle for wrapper authors](#lifecycle-for-wrapper-authors):
+
+- **Compile once.** The first render, or `init()`, compiles the module under
+  a lock for the whole process. wasmtime's on-disk compilation cache is on in
+  its default location unless `init(compilation_cache=False)` or
+  `ROC_PDF_COMPILATION_CACHE=0`; `init` also takes the path of a wasmtime
+  cache configuration file. A second `init` with a different setting is an
+  error. On an Apple Silicon laptop with other builds running, compiling
+  took 3.9 to 6.3 s without the cache and 0.17 to 0.18 s from it.
+- **One instance per thread.** A `threading.local` holds each thread's store
+  and instance, created on its first render, with `rp_abi_version` checked.
+- **Drop and replace.** After any `wasmtime.Trap` the wrapper reads
+  `rp_last_trap` and drops the instance; it also drops it after any other
+  exception during the call protocol, since buffers may be pending, and
+  after a render that leaves linear memory above `INSTANCE_MEMORY_THRESHOLD`
+  (128 MiB).
+- **Bytes.** Requests, resources and results are copied with `ctypes`
+  (`memmove`, `string_at`) at the address `Memory.data_ptr` gives, because
+  `Memory.write` copies its input twice. Arguments of 2³¹ or more are passed
+  as their two's complement and results masked with `& 0xFFFFFFFF`.
+- **Checks first.** Before any call the wrapper checks the document (the
+  generated encoders), the option names, each limit (an `int`, not a
+  `bool`, from 1 to 4,294,967,295 and at most 256 for `max_json_depth`), the
+  resources (a mapping of `str` to `bytes`, `bytearray` or `memoryview`) and
+  that the JSON text encodes as UTF-8.
+
+Outcomes map to exceptions, all subclasses of `PdfError` with `.error`,
+`.diagnostics` (the generated `Diagnostic` dataclass), `.truncated` and
+`.trap`:
+
+| Outcome | Exception |
+| --- | --- |
+| Diagnostics with `error` `invalid_request`, `invalid_resource`, `invalid_document` or `unsupported_feature` | `PdfDiagnosticsError` |
+| Diagnostics with `error` `limit_exceeded`; trap `memory_cap` or `out_of_memory` | `PdfLimitError` |
+| Diagnostics with `error` `internal`; any other trap; a response that is not a `Wire.Response` | `PdfInternalError` |
+
+### Threads and the GIL
+
+wasmtime-py calls wasmtime's C API through `ctypes`, which releases the GIL
+for each call, so renders on different threads run in parallel.
+`python/tests/bench_threads.py` measured, rendering the skeleton on an
+8-core Apple Silicon laptop with wasmtime 51: 296 renders/s on one thread,
+1.7 times that on 2 threads, 2.7 times on 4 and 4.0 times on 8. Threads are
+the recommended way to render in parallel; each holds its own instance
+(about 20 MB of linear memory, at most 128 MiB kept after a render).
+Processes work too, each compiling once from the cache.
+
+### Tests
+
+The `pypkg` suite builds the wheel (or takes `--wheel`), installs it into a
+scratch directory with `pip --no-deps --no-index --target`, runs `mypy
+--strict` on the installed package, and runs `python/tests` with that
+directory on `PYTHONPATH`; `conftest.py` refuses to run against
+`python/src`. The tests compile the module with their own cache in
+`build/python/wasmtime-cache`. They cover:
+
+- every `corpus/*/` entry, from its JSON and from the typed API
+  (`tests/typed.py` builds the generated values from the request by reading
+  their annotations, and `to_json` must reproduce the request exactly), so a
+  new corpus entry is tested without a test change;
+- every acceptance, rejection and limit case of `corpus/`, each mapped to its
+  exception, feature, path and offset;
+- instance reuse, replacement after a memory-cap trap, a protocol trap (the
+  limit check bypassed), an interrupted call and the memory threshold, and
+  four threads rendering at once on their own instances;
+- the compilation cache on, off by option and by environment, warm faster
+  than cold, each in a new process;
+- the wrapper's checks, and limits at and above 2³¹;
+- the public names, `versions()` against `pins.json` and the module, and the
+  README's examples, which must run and pass `mypy --strict`, while a
+  wrongly typed call must fail it.
 
 ## Module ABI
 

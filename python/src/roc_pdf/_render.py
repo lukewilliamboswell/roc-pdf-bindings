@@ -129,9 +129,10 @@ def init(*, compilation_cache: bool | str | os.PathLike[str] | None = None) -> N
     its default location, False for none, or the path of a wasmtime cache
     configuration file. None (the default) reads `ROC_PDF_COMPILATION_CACHE`,
     and the cache is on unless that is `0`. The module is compiled once per
-    process, so a second call with a different setting is an error.
+    process: once it is, `init()` does nothing and `init` with a different
+    setting is an error.
     """
-    _load(_cache_setting(compilation_cache))
+    _load(None if compilation_cache is None else _cache_setting(compilation_cache))
 
 
 def _load(cache: bool | str | None = None) -> _Loaded:
@@ -146,7 +147,7 @@ def _load(cache: bool | str | None = None) -> _Loaded:
         if setting is not False:
             config.cache = setting
         engine = wasmtime.Engine(config)
-        module = wasmtime.Module.from_file(engine, str(_MODULE_FILE))
+        module = wasmtime.Module.from_file(engine, str(_MODULE_FILE))  # pyright: ignore[reportUnknownMemberType]
         _loaded = _Loaded(engine, module, setting)
         return _loaded
 
@@ -260,7 +261,7 @@ def _trap_error(kind: int, limits: tuple[int, ...]) -> PdfError:
 
 
 def _diagnostic(member: dict[str, Any]) -> Diagnostic:
-    arguments: dict[str, Any] = {key: tuple(value) if isinstance(value, list) else value for key, value in member.items()}
+    arguments: dict[str, Any] = {key: tuple(typing.cast("list[object]", value)) if isinstance(value, list) else value for key, value in member.items()}
     diagnostic = Diagnostic(**arguments)
     diagnostic.to_json()
     return diagnostic
@@ -289,7 +290,7 @@ def _response_error(result: bytes) -> PdfError:
 
 
 def _limit_args(limits: Mapping[str, object], caller: str) -> tuple[int, ...]:
-    args = []
+    args: list[int] = []
     for name in LIMIT_NAMES:
         if name not in limits:
             args.append(0)
@@ -304,13 +305,15 @@ def _limit_args(limits: Mapping[str, object], caller: str) -> tuple[int, ...]:
     return tuple(args)
 
 
-def _resource_list(resources: Mapping[str, Resource] | None, caller: str) -> list[tuple[bytes, bytes | bytearray]]:
+def _resource_list(resources: object, caller: str) -> list[tuple[bytes, bytes | bytearray]]:
+    """The resources as UTF-8 names and bytes, checked: callers without a
+    type checker reach this with anything."""
     if resources is None:
         return []
     if not isinstance(resources, Mapping):
         raise TypeError(f"{caller}: resources must be a mapping of names to bytes, not {type(resources).__name__}")
     out: list[tuple[bytes, bytes | bytearray]] = []
-    for name, data in resources.items():
+    for name, data in typing.cast("Mapping[object, object]", resources).items():
         if not isinstance(name, str):
             raise TypeError(f"{caller}: a resource name must be a str, not {type(name).__name__}")
         try:
@@ -376,10 +379,13 @@ def render_json(json: str | bytes, *, resources: Mapping[str, Resource] | None =
     unknown = sorted(name for name in limits if name not in LIMIT_NAMES)
     if unknown:
         raise TypeError(f"{caller}: unknown limit {unknown[0]!r}; facade options belong in the request JSON")
-    if isinstance(json, str):
-        request = _utf8(json, caller)
-    elif isinstance(json, (bytes, bytearray, memoryview)):
-        request = bytes(json)
+    source = typing.cast(object, json)  # checked: callers without a type checker pass anything
+    if isinstance(source, str):
+        request = _utf8(source, caller)
+    elif isinstance(source, (bytes, bytearray)):
+        request = bytes(source)
+    elif isinstance(source, memoryview):
+        request = typing.cast("memoryview[int]", source).tobytes()
     else:
-        raise TypeError(f"{caller}: json must be str or bytes, not {type(json).__name__}")
+        raise TypeError(f"{caller}: json must be str or bytes, not {type(source).__name__}")
     return _render_raw(request, _resource_list(resources, caller), _limit_args(limits, caller))

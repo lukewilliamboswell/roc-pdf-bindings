@@ -37,4 +37,4 @@ python_version = "3.11"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-p no:cacheprovider --import-mode=importlib"
+addopts = "-p no:cacheprovider"

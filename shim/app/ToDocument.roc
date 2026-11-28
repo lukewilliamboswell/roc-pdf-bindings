@@ -1534,15 +1534,12 @@ test_options = { profile: Standard }
 flow : List(Document.Block) -> Document
 flow = |contents| Pdf.document({ contents, language: "en", title: "t" })
 
-## Both documents render, to the same bytes. A rejection is printed with
-## `dbg` so a failing test shows why.
+## Both documents render, to the same bytes. (To see why a test fails, `dbg`
+## the rejection here locally; an optimized build warns on `dbg`.)
 same_pdf : Document, Document, Pdf.Options -> Bool
 same_pdf = |mapped, expected, chosen| match (Pdf.to_bytes_with(mapped, chosen), Pdf.to_bytes_with(expected, chosen)) {
 	(Ok(a), Ok(b)) => a == b
-	(Err(problem), _) | (_, Err(problem)) => {
-		dbg Str.inspect(problem)
-		False
-	}
+	_ => False
 }
 
 ## The mapped blocks render exactly as the expected ones.

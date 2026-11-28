@@ -59,14 +59,35 @@ def readme_examples() -> list[str]:
     return re.findall(r"```python\n(.*?)```", README.read_text(encoding="utf-8"), re.DOTALL)
 
 
+# The files the README's examples read, by name, from the repository root;
+# the same as npm/test/readme.mjs's EXAMPLE_FILES.
+EXAMPLE_FILES = {
+    "photo.jpg": "corpus/images/resources/drying-yard.jpg",
+    "PublicSans-Regular.ttf": "corpus/coverage-blocks/resources/PublicSans-Regular.ttf",
+    "PublicSans-Bold.ttf": "corpus/coverage-blocks/resources/PublicSans-Bold.ttf",
+    "invoice.xml": "corpus/invoice-with-data/resources/invoice.xml",
+}
+
+
 def test_readme_examples_run(tmp_path: Path) -> None:
+    """Each example runs as a script beside the files the examples read.
+    Every PDF it writes must be a PDF, and an example that names a `.pdf`
+    file must write a new one."""
     examples = readme_examples()
     assert examples
+    work = tmp_path / "work"
+    work.mkdir()
+    for name, path in EXAMPLE_FILES.items():
+        (work / name).write_bytes((ROOT / path).read_bytes())
     for index, code in enumerate(examples):
         script = tmp_path / f"example_{index}.py"
         script.write_text(code, encoding="utf-8")
-        result = subprocess.run([sys.executable, str(script)], cwd=tmp_path, capture_output=True, text=True)
+        before = set(work.glob("*.pdf"))
+        result = subprocess.run([sys.executable, str(script)], cwd=work, capture_output=True, text=True)
         assert result.returncode == 0, f"README example {index}:\n{code}\n{result.stderr}"
+        written = set(work.glob("*.pdf")) - before
+        assert all(path.read_bytes().startswith(b"%PDF-") for path in written), f"README example {index} wrote a file that is not a PDF"
+        assert written or '.pdf"' not in code, f"README example {index} names a PDF but wrote none:\n{code}"
 
 
 def mypy(path: Path) -> subprocess.CompletedProcess[str]:

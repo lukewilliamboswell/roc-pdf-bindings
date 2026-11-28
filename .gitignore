@@ -5,3 +5,4 @@ dist/
 node_modules/
 # Built by scripts/build.py from shim/host/host.zig.
 shim/platform/targets/
+.claude/

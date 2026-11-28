@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""Run the repository's tests.
+
+    python3 scripts/test.py                    # every suite
+    python3 scripts/test.py --suite roc        # one suite (repeatable)
+    python3 scripts/test.py --update-hashes    # with the native suite: rewrite expected.sha256
+
+Suites:
+
+- roc:    `roc test` on the glue spec and the shim app, `roc check` on every
+          Roc entry point, and `regenerate.py --check`.
+- native: build native/main.roc, render every corpus document directly
+          through the `Pdf` facade, and compare with corpus/*/expected.sha256.
+- node:   render the corpus and the rejection cases through the raw module
+          ABI from Node (scripts/raw_render.mjs).
+- python: the same from Python with wasmtime (scripts/raw_render.py), using
+          this interpreter.
+
+The node and python suites test `--module` (default dist/roc_pdf.wasm),
+which scripts/build.py produces; they never build it.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import regenerate
+from toolchain import PINS, ROOT, Failure, check_roc_clean, log, main_guard, roc, run, sha256_file, tool
+
+SUITES = ["roc", "native", "node", "python"]
+CORPUS = ROOT / "corpus"
+
+# `roc test` on an app also runs the expects of every module it imports.
+ROC_TESTS = ["glue/BindingsGlue.roc", "shim/app/main.roc"]
+ROC_CHECKS = ["shim/app/main.roc", "native/main.roc", "shim/platform/main.roc", "shim/platform/schema-root.roc"]
+
+
+def corpus_entries() -> list[Path]:
+    return sorted(path.parent for path in CORPUS.glob("*/request.json"))
+
+
+def expected_hash(entry: Path) -> str:
+    return (entry / "expected.sha256").read_text(encoding="utf-8").split()[0]
+
+
+def suite_roc() -> None:
+    roc_path = roc()
+    for module in ROC_TESTS:
+        result = run([roc_path, "test", module], capture=True)
+        if not re.search(r"All \(\d+\) tests passed", result.stdout):
+            raise Failure(f"roc test {module} did not pass every test")
+    for module in ROC_CHECKS:
+        check_roc_clean(run([roc_path, "check", module], capture=True).stdout, f"roc check {module}")
+    regenerate.main(["--check"])
+
+
+def suite_native(update: bool) -> None:
+    roc_path = roc()
+    binary = ROOT / "build" / "native-render"
+    binary.parent.mkdir(parents=True, exist_ok=True)
+    result = run([roc_path, "build", "--opt=speed", f"--output={binary}", "native/main.roc"], capture=True)
+    check_roc_clean(result.stdout, "roc build native/main.roc")
+    with tempfile.TemporaryDirectory(prefix="roc-pdf-native-") as temp:
+        run([str(binary), temp])
+        for entry in corpus_entries():
+            pdf = Path(temp) / f"{entry.name}.pdf"
+            if not pdf.exists():
+                raise Failure(f"native/main.roc does not render corpus entry {entry.name}")
+            digest = sha256_file(pdf)
+            if update:
+                (entry / "expected.sha256").write_text(f"{digest}\n", encoding="utf-8")
+                log(f"native {entry.name}: wrote {digest}")
+            elif digest != expected_hash(entry):
+                raise Failure(f"native {entry.name}: sha256 {digest}, expected {expected_hash(entry)}")
+            else:
+                log(f"native {entry.name}: {pdf.stat().st_size} bytes, sha256 {digest}")
+
+
+def raw_render(command: list[str], module: Path, request: Path, output: Path, resources: dict[str, Path]) -> int:
+    args = command + [str(module), str(request), str(output)] + [f"{name}={path}" for name, path in resources.items()]
+    result = subprocess.run(args, cwd=ROOT, text=True, capture_output=True)
+    sys.stderr.write(result.stderr)
+    if result.returncode not in (0, 3):
+        raise Failure(f"{' '.join(command)} failed on {request.name} with exit code {result.returncode}")
+    return result.returncode
+
+
+def suite_runtime(name: str, command: list[str], module: Path) -> None:
+    if not module.exists():
+        raise Failure(f"{module} does not exist; run scripts/build.py first")
+    with tempfile.TemporaryDirectory(prefix=f"roc-pdf-{name}-") as temp:
+        out_dir = Path(temp)
+        for entry in corpus_entries():
+            resources_dir = entry / "resources"
+            resources = {path.name: path for path in sorted(resources_dir.iterdir())} if resources_dir.is_dir() else {}
+            output = out_dir / f"{entry.name}.pdf"
+            status = raw_render(command, module, entry / "request.json", output, resources)
+            if status != 0:
+                raise Failure(f"{name} {entry.name}: rejected: {output.read_text(encoding='utf-8')}")
+            digest = sha256_file(output)
+            if digest != expected_hash(entry):
+                raise Failure(f"{name} {entry.name}: sha256 {digest}, expected {expected_hash(entry)}")
+            log(f"{name} {entry.name}: sha256 {digest} matches native")
+
+        for index, case in enumerate(json.loads((CORPUS / "rejections.json").read_text(encoding="utf-8"))):
+            request = out_dir / f"rejection-{index}.json"
+            request.write_text(case["request"], encoding="utf-8")
+            resources = {}
+            for resource_name, encoded in case.get("resources", {}).items():
+                path = out_dir / f"rejection-{index}-{resource_name}"
+                path.write_bytes(base64.b64decode(encoded))
+                resources[resource_name] = path
+            output = out_dir / f"rejection-{index}.out"
+            if raw_render(command, module, request, output, resources) != 3:
+                raise Failure(f"{name} rejection '{case['name']}': rendered a PDF")
+            response = json.loads(output.read_text(encoding="utf-8"))
+            first = response["diagnostics"][0]
+            actual = (response["error"], first.get("feature"), first.get("path"))
+            expected = (case["error"], case["feature"], case.get("path"))
+            if actual != expected:
+                raise Failure(f"{name} rejection '{case['name']}': got {actual}, expected {expected}")
+            log(f"{name} rejection '{case['name']}': {case['feature']}")
+
+
+def check_wasmtime() -> None:
+    try:
+        import wasmtime  # noqa: F401
+        from importlib.metadata import version
+    except ImportError as error:
+        raise Failure(f"the python suite needs wasmtime ({PINS['wasmtime']}) in {sys.executable}: {error}")
+    installed = version("wasmtime")
+    major = int(installed.split(".")[0])
+    bounds = dict(re.findall(r"(>=|<)(\d+)", PINS["wasmtime"]))
+    if not (int(bounds[">="]) <= major < int(bounds["<"])):
+        raise Failure(f"wasmtime {installed} is outside the pinned range {PINS['wasmtime']}")
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--suite", action="append", choices=SUITES, help="run only this suite (repeatable)")
+    parser.add_argument("--module", type=Path, default=ROOT / "dist" / "roc_pdf.wasm", help="module for the node and python suites")
+    parser.add_argument("--update-hashes", action="store_true", help="native suite: rewrite corpus/*/expected.sha256")
+    args = parser.parse_args(argv)
+    suites = args.suite or SUITES
+    module = args.module.resolve()
+
+    for suite in suites:
+        log(f"suite {suite}")
+        if suite == "roc":
+            suite_roc()
+        elif suite == "native":
+            suite_native(args.update_hashes)
+        elif suite == "node":
+            suite_runtime("node", [tool("NODE", "node"), "scripts/raw_render.mjs"], module)
+        elif suite == "python":
+            check_wasmtime()
+            suite_runtime("python", [sys.executable, "scripts/raw_render.py"], module)
+    log(f"passed: {', '.join(suites)}")
+    return 0
+
+
+if __name__ == "__main__":
+    main_guard(main)

@@ -83,43 +83,19 @@ The module performs no I/O and imports nothing from its embedder. All effects st
 
 ## Repository layout
 
-All of this lives in a new repository, `roc-pdf-bindings`, which consumes a released roc-pdf bundle by URL and hash. roc-pdf itself receives no code.
+WP0 and WP1 built the repository: its layout, `pins.json`, the scripts and CI
+are described in [contributing.md](contributing.md). Still to come:
 
 ```text
-roc-pdf-bindings/
-  shim/
-    platform/
-      main.roc            platform header: provides, wasm32 target, exports
-      Wire.roc            wire types, the single definition (hand-written)
-      targets/wasm32/     host.wasm, built by the Zig step
-    app/
-      main.roc            render entrypoint required by the platform
-      ToDocument.roc      wire values -> Pdf.* constructors (hand-written)
-      WireDecode.roc      JSON value -> wire values (GENERATED)
-      Json.roc            bounded JSON parser (hand-written or vendored)
-      Diagnostics.roc     Pdf diagnostics -> JSON bytes
-    host/
-      host.zig            exports, allocator, limits
-      roc_platform_abi.zig  standard ZigGlue output (GENERATED)
-      build.zig
-  glue/
-    BindingsGlue.roc      the custom glue spec
-    schema-root.roc       glue-only platform that makes Wire types reachable
-  schema/
-    roc-pdf.schema.json   (GENERATED)
-  npm/                    package.json, src/, src/generated/ (GENERATED), test/
-  python/                 pyproject.toml, src/roc_pdf/, _generated.py (GENERATED), tests/
-  corpus/                 documents with expected hashes, shared by all runtimes
-  fuzz/                   decoder fuzz targets
-  scripts/                build.py, regenerate.py, test.py
-  docs/                   user guide and contributor notes
+  schema/roc-pdf.schema.json   (GENERATED, WP4)
+  npm/                         package.json, src/, src/generated/ (GENERATED), test/ (WP7)
+  python/                      pyproject.toml, src/roc_pdf/, _generated.py (GENERATED), tests/ (WP8)
+  fuzz/                        decoder fuzz targets (WP6)
 ```
 
-Rules for the layout:
+Rules still to implement:
 
-- **Pins.** One file records the Roc compiler version, the Zig version, the roc-pdf bundle URL and the `wasmtime` range. Use the same Roc compiler pin as the roc-pdf release being wrapped.
-- **Generated files are committed.** CI regenerates them and fails on any diff, so a reviewer always sees the schema change beside the wire-type change.
-- **One built module.** `scripts/build.py` produces `dist/roc_pdf.wasm` once. Both packages copy that exact file, and its SHA-256 is recorded in each package's metadata.
+- **One built module.** Both packages copy the exact `dist/roc_pdf.wasm` from the CI `build` job, and its SHA-256 is recorded in each package's metadata.
 - **roc-pdf documentation.** After the bindings are published, add one short pointer from the roc-pdf README to the bindings. No architecture change is needed, because the package boundary is untouched.
 
 ## Wire types
@@ -152,17 +128,13 @@ Wire := [].{
 }
 ```
 
-Rules for wire types, which the glue spec relies on:
+The rules the glue spec enforces are in [contributing.md](contributing.md#wire-types). Three more apply as WP2 completes the types:
 
-- **Plain data only.** Records, tag unions, `Str`, `Bool`, integers, `Dec`, and `List`. No functions, no `Box`, no `Dict`, no opaque types, no type parameters. Recursive types recurse through `List`.
-- **No dependencies.** `Wire.roc` imports nothing from roc-pdf. That keeps the format independent of package internals and lets the glue-only platform check it without the package.
-- **Types are nominal and declared inside the `Wire` type module.** The type table then reports them as `Wire.Block`, `Wire.Table` and so on, and those names become the TypeScript and Python type names.
-- **Two structural forms are allowed.** A record written directly as a tag's payload, which generated code names after its tag, and the optional-field union below. The glue spec rejects any other structural type, because the compiler gives it a synthetic name.
-- **Optional fields use one convention.** A field whose type is `[Set(T), Unset]` is optional in JSON.
-- **Field and tag order carry no meaning.** The type table reports them sorted, not in declaration order.
 - **Field names follow roc-pdf's diagnostic paths.** Where the package reports `contents[2].inlines[1]` or `body_rows[0].cells[0]`, the wire fields are `contents`, `inlines`, `body_rows` and `cells`.
 - **Bytes are references.** A field named for a resource holds a `Str` key into the request's resource table, never `List(U8)`.
 - **Numbers.** Lengths follow the facade's unit types. `U64` is allowed because roc-pdf's limits are `U64`; the Roc decoder parses integer text exactly, and the wrappers reject a number that is not a safe integer in their language.
+
+The WP0 `Wire.roc` covers title, heading, rich paragraph (`Text`, `Strong`) and table; `ColumnWidth.Fixed` is whole points mapped through `Layout.Unit.points`. WP2 replaces it with the full facade.
 
 `ToDocument.roc` is the hand-written mapping from wire values to the facade. It walks a `Wire.Request` and calls `Pdf.document`, `Pdf.table`, `Pdf.header_cell` and the rest. Two properties make it the safety net:
 
@@ -173,24 +145,7 @@ One gap remains: a new `Pdf.*` constructor in roc-pdf does not break the build u
 
 ## JSON format
 
-The JSON is a mechanical image of the wire types, so one set of rules covers every type and nobody designs JSON by hand.
-
-| Roc wire type | JSON | Example |
-| --- | --- | --- |
-| Record | Object with the same field names | `{ "language": "en-AU" }` |
-| Field of type `[Set(T), Unset]` | Field may be omitted; present means `Set` | `"span": 2` |
-| Tag with no payload | snake\_case string | `Start` → `"start"` |
-| Tag with a scalar payload | Single-key object | `Share(1)` → `{ "share": 1 }` |
-| Tag with a record payload, in a union of such tags | Object with a `type` field plus the record's fields | `Heading({ level: 1, text })` → `{ "type": "heading", "level": 1, "text": "..." }` |
-| `List(T)` | Array | `[ ... ]` |
-| `Str` | String, must be valid UTF-8 |  |
-| `Bool` | `true` or `false` |  |
-| Integers | JSON number with no fraction or exponent, range-checked |  |
-| `Dec` | JSON number, parsed as decimal text, never through a float |  |
-
-The JSON stays strict: a list of inline content is always an array. The wrappers accept a bare string and expand it before serialising.
-
-A request looks like this:
+The encoding rules and strictness checks implemented so far are in [contributing.md](contributing.md#json-format). A request looks like this:
 
 ```json
 {
@@ -212,7 +167,7 @@ A request looks like this:
 }
 ```
 
-**Strictness.** The decoder rejects unknown fields, duplicate keys, wrong types, out-of-range numbers, unknown tags, and a `schema` value it does not support. Nothing is ignored or repaired, which follows roc-pdf's no-silent-fallback rule.
+The JSON stays strict: a list of inline content is always an array. The wrappers accept a bare string and expand it before serialising.
 
 **Resources.** Fonts, images, ICC profiles and associated files travel as raw bytes in a table keyed by name, passed beside the JSON. A reference to a missing key, or a key nobody references, is a diagnostic.
 
@@ -228,6 +183,8 @@ A request looks like this:
 | `max_memory_bytes` | Live bytes allocated by Roc during the call | Zig host allocator |
 
 Work package 2 chooses each default and records what it bounds in the user guide. Each needs one test that exhausts it and one that succeeds with an override.
+
+Open design point for WP2, WP3 and WP5: the three JSON limits cannot be overridden from inside `options`, because the parser must enforce them before it has read `options`. Pass them outside the JSON instead, as `rp_render` arguments or a small fixed-layout limits buffer, which is an ABI change. `JsonTree.parse` already takes a `Limits` record; `main.roc` passes `JsonTree.default_limits` for now.
 
 **Diagnostics.** A rejected request returns JSON, never free text:
 
@@ -267,16 +224,16 @@ What a glue spec receives, confirmed by reading `src/glue` in the Roc compiler c
 - Field names, tag names and type names are present. Layout facts are also present and this spec ignores them, apart from skipping fields marked `is_padding`.
 - A type is in the table only if it is reachable from a signature in the platform's `provides` or `hosted` entries.
 - Rows that describe the same type share a `shape_id`. The spec emits one declaration per shape.
-- Run it with `roc glue <spec> <output dir> <platform main.roc>`. The compiler ships `CGlue.roc`, `ZigGlue.roc` and `RustGlue.roc` as worked examples of walking the table.
+- Run it with `roc glue <spec> <output dir> <platform main.roc>`; `scripts/regenerate.py` does. The compiler ships `CGlue.roc`, `ZigGlue.roc` and `RustGlue.roc` as worked examples of walking the table.
 
 Naming facts the spec must handle, observed by running `DebugGlue.roc` over a sample `Wire.roc`:
 
 - Nominal types carry their qualified name, such as `Wire.Block`. Strip the `Wire.` prefix for generated names.
 - A record written as a tag payload has `anonymous: True` and a name like `__AnonStruct_bb4c170b4eb0b433`. Name it after the tag that carries it.
 - The optional-field union arrives named `SetOrUnset`, once per payload type, each with its own `shape_id`.
-- Fields and tags arrive sorted. The JSON Schema and the generated types list them in that order.
+- Tags arrive sorted by name, but record fields arrive in layout order (by alignment, then name), not sorted. The spec sorts both by name, and the JSON Schema and generated types list them in that order.
 
-Reachability drives one design choice. The shipping platform's entrypoint takes bytes, so the wire types do not appear in it. `glue/schema-root.roc` is a second, glue-only platform file that is never built into a module. It provides one function whose signature is `Wire.Request -> Wire.Response`, which makes every wire type reachable.
+Reachability drives one design choice. The shipping platform's entrypoint takes bytes, so the wire types do not appear in it. `shim/platform/schema-root.roc` is a second, glue-only platform file that is never built into a module. It provides one function whose signature is `Wire.Request -> Wire.Response`, which makes every wire type reachable.
 
 Generated files:
 
@@ -289,57 +246,20 @@ Generated files:
 
 Requirements on the spec:
 
-- **One traversal, four emitters.** Build one intermediate model (records, unions, optionality, the tag-encoding rule that applies) and emit each file from it. The emitters must not each re-derive the mapping rules.
+- **One traversal, four emitters.** `build_model` in `glue/BindingsGlue.roc` is the one intermediate model (see [contributing.md](contributing.md#glue-spec)), and the decoder emitter exists. Add the schema, TypeScript and Python emitters beside it, and add each new file to `BINDINGS_FILES` in `scripts/regenerate.py`.
 - **Deterministic output.** Emit types in a stable order derived from the table so regeneration is byte-stable.
-- **Fail loudly.** A wire type that breaks a rule from the wire-types section (a function, a `Box`, a type parameter, a 64-bit integer) makes the spec return `Err` with the type name. It never emits a best guess.
+- **Fail loudly.** A wire type that breaks a rule from the wire-types section (a function, a `Box`, a type parameter, a float or a 128-bit integer) makes the spec return `Err` with the type name. It never emits a best guess. `U64` and `I64` are allowed.
 - **Tested as Roc.** The spec has top-level `expect` tests on a small fixture table, run with `roc test`.
-- **Standard ZigGlue too.** The Zig host uses the compiler's own `ZigGlue.roc` against the shipping platform for `RocList`, `RocStr` and the host callbacks. Do not hand-write Roc ABI structs.
 
 The constructor functions give the idiomatic feel in each language. Hand-written code in the wrappers stays limited to loading the module, calling it, and mapping errors.
 
 ## WASM module
 
-The module is a `wasm32` shared build of the shim app with a Zig host, exporting seven functions and importing none.
+The platform, the exports and the WP0 host are described in [contributing.md](contributing.md#module-abi). What WP5 adds:
 
-**Platform.** `shim/platform/main.roc` requires one pure function from the app and declares the target, following the shape the compiler's own glue fixtures use:
-
-```roc
-platform ""
-    requires {} { render : List(U8), List(Resource) -> Outcome }
-    exposes [Wire]
-    packages {}
-    provides { "roc_pdf_render": render_for_host }
-    targets: {
-        inputs_dir: "targets/",
-        wasm32: {
-            inputs: ["host.wasm", app],
-            output: Shared,
-            exports: ["rp_abi_version", "rp_alloc", "rp_add_resource",
-                      "rp_render", "rp_result_ptr", "rp_result_len", "rp_reset"],
-        },
-    }
-```
-
-`Resource` is `{ name : Str, bytes : List(U8) }`. `Outcome` is `[Pdf(List(U8)), Rejected(List(U8))]`, where `Rejected` carries the diagnostics JSON. There are no hosted functions, because the shim performs no effects.
-
-**Exports.** All pointers and lengths are `u32` offsets into linear memory.
-
-| Export | Purpose |
-| --- | --- |
-| `rp_abi_version() -> u32` | Lets a wrapper refuse a module it was not built for |
-| `rp_alloc(len) -> ptr` | Reserves a buffer for the caller to write the JSON or a resource into |
-| `rp_add_resource(name_ptr, name_len, ptr, len)` | Registers a written buffer as a named resource for the next render |
-| `rp_render(json_ptr, json_len, max_memory_bytes) -> status` | Runs the Roc entrypoint. Status is 0 for a PDF, 1 for diagnostics |
-| `rp_result_ptr() -> ptr`, `rp_result_len() -> u32` | Locate the PDF bytes or the diagnostics JSON |
-| `rp_reset()` | Releases the result and all request buffers so the instance can be reused |
-
-**Host responsibilities.**
-
-- **Starting point.** The compiler repository's `test/wasm/platform/host.zig` is a working `wasm32` host. It shows the runtime symbol exports and the allocator module to build against.
-- **Allocator.** Implement the Roc allocation callbacks over `std.heap.wasm_allocator`, counting live bytes. When a request would exceed `max_memory_bytes`, the host traps.
-- **No copy on input.** `rp_alloc` calls the generated `RocList(u8).allocate` and returns the list's data pointer, so the buffer the caller fills is the `List(U8)` handed to Roc.
-- **Ownership.** Use the generated ZigGlue helpers to build arguments and release the returned value. After `rp_reset`, live allocation count must be zero; a debug build asserts it.
-- **Crashes and traps.** A Roc `crash`, an allocation failure and a memory-cap breach all end in a WebAssembly trap. The host does not try to recover inside the module, and `dbg` output is discarded.
+- **Memory cap semantics.** Decide whether request buffers count against `max_memory_bytes` (today they do), and how a wrapper tells a cap trap from any other trap, for example by reading a host-owned "last trap reason" export after the trap.
+- **Limits outside the JSON.** See the open design point in the JSON format section.
+- **Leak assertion.** `rp_reset` traps on live allocations only in a debug or safe host build; add such a build to the test harness.
 
 **Instance lifecycle, owned by the wrappers.**
 
@@ -348,13 +268,7 @@ platform ""
 3. Reuse the instance for the next call unless its linear memory has grown past a reuse threshold, because WebAssembly memory never shrinks. Past the threshold, drop the instance and create a new one.
 4. After any trap, drop the instance. Report a memory-cap trap as `limit_exceeded` and any other trap as an internal error that asks the user to file a bug.
 
-**Build.**
-
-- Compile the host with Zig for `wasm32-freestanding` into `shim/platform/targets/wasm32/host.wasm`.
-- Build the app with `roc build --target=wasm32 --opt=speed`. Measured against `--opt=size`, it renders about eight times faster at the same module size.
-- Expect a module of about 20 MB, 7 MB gzipped, and a build of about 2 minutes.
-- Pass `--wasm-stack-size` explicitly at the compiler's 8 MB default.
-- The 4 GB address space of `wasm32` is an accepted ceiling. Document it as a limit of the bindings.
+**Build facts.** `--opt=speed` renders about eight times faster than `--opt=size` at the same module size. The WP0 module is 19,490,859 bytes and builds in about two minutes. The 4 GB address space of `wasm32` is an accepted ceiling; document it as a limit of the bindings.
 
 ## npm package
 
@@ -440,7 +354,7 @@ Packaging requirements:
 The central check is byte equality: for every corpus document, the module's output must equal what native roc-pdf produces for the same document and options.
 
 - **Corpus.** Each entry under `corpus/` holds `request.json`, a `resources/` directory, and `expected.sha256`. Start with five roc-pdf examples that together cover tables, images, fonts, associated files and a non-Latin script, then grow toward the full example gallery.
-- **Where expected hashes come from.** A native Roc app in this repository builds the same document through the facade directly, using the example's own Roc module, and writes the hash. The JSON is therefore checked against an independent construction of the document, not against itself.
+- **Where expected hashes come from.** `native/main.roc` builds each document through the facade directly, and `scripts/test.py --suite native --update-hashes` writes the hash. For roc-pdf examples, import the example's own Roc module (such as `examples/invoice-with-data/Invoice.roc`) rather than retyping it. The JSON is therefore checked against an independent construction of the document, not against itself.
 - **Cross-runtime equality.** Node, a headless browser, Deno, Bun, and Python on three operating systems each render the corpus and compare against the same hash files.
 - **Rejection tests.** One case per `wire.*` code: unknown field, duplicate key, wrong type, missing required field, unknown tag, number out of range, unsupported schema, missing resource, unreferenced resource. Each asserts the code and the JSON Pointer path.
 - **Limits.** For each limit in the JSON format section, one test exhausts the default and one succeeds with an override.
@@ -471,15 +385,13 @@ Three version numbers exist, and each wrapper release bundles one exact module, 
 
 ## Work packages
 
-Ten packages. WP0 builds the walking skeleton that the others extend. It is not a research gate, because the design questions were settled by experiment.
+Ten packages. WP0 (walking skeleton) and WP1 (repository and build) are done; their results are described in [contributing.md](contributing.md).
 
 | WP | Outcome | Depends on | Can run beside |
 | --- | --- | --- | --- |
-| 0 | Walking skeleton: one document rendered from Node and Python through a glue-generated decoder |  |  |
-| 1 | Repository, pins, build script, CI skeleton | 0 |  |
-| 2 | Facade inventory, complete wire types, `ToDocument.roc`, limits | 1 | 3, 4 |
-| 3 | Bounded JSON parser and diagnostics encoding | 1 | 2, 4 |
-| 4 | Glue spec: intermediate model, schema emitter, Roc decoder emitter | 1 | 2, 3 |
+| 2 | Facade inventory, complete wire types, `ToDocument.roc`, limits |  | 3, 4 |
+| 3 | Bounded JSON parser and diagnostics encoding |  | 2, 4 |
+| 4 | Glue spec: schema emitter, complete decoder emitter, spec tests |  | 2, 3 |
 | 5 | Zig host: full ABI, memory cap, lifecycle | 2, 3, 4 |  |
 | 6 | Corpus, native hash generator, fuzz targets | 5 | 7, 8 |
 | 7 | TypeScript emitter and npm package | 5 | 6, 8 |
@@ -488,21 +400,9 @@ Ten packages. WP0 builds the walking skeleton that the others extend. It is not 
 
 Every agent reads this document, roc-pdf's `AGENTS.md` and `docs/architecture.adoc`, and the Roc compiler's `src/glue/README.md` before starting. Roc code follows the same rules as roc-pdf: current syntax, uniquely owned accumulators, finite limits with overrides, no silent fallback.
 
-### WP0: walking skeleton
-
-Build the thinnest end-to-end path, for a wire type covering title, heading, paragraph and one table.
-
-- Deliver the shim platform, a minimal Zig host, a glue spec that emits only the Roc decoder, and two scripts that render from Node and from Python with `wasmtime`.
-- Start from the setup recorded in the evidence section: the compiler's `test/wasm/platform` host, and a glue-only platform checked with `DebugGlue.roc`.
-- Done when both runtimes produce bytes identical to a native Roc build of the same document.
-
-### WP1: repository and build
-
-- Create the layout from the repository section, the pins file, and `scripts/build.py`, `regenerate.py` and `test.py`.
-- CI builds the module on Linux and uploads it as an artifact. Later jobs consume that artifact and never rebuild it.
-- Done when a clean checkout builds `dist/roc_pdf.wasm` with one command and CI is green.
-
 ### WP2: wire types and mapping
+
+Files owned: `shim/platform/Wire.roc`, `shim/app/ToDocument.roc`, the coverage list, and the matching documents in `native/` and `corpus/`. Regenerate after changing `Wire.roc`; WP4 owns the emitters.
 
 - Inventory every public item of the `Pdf` facade and its options from the pinned roc-pdf sources and manual. Record each as covered, deferred or excluded, with a reason, in a coverage list beside `ToDocument.roc`.
 - Write `Wire.roc` under the wire-type rules and `ToDocument.roc` over it.
@@ -511,24 +411,30 @@ Build the thinnest end-to-end path, for a wire type covering title, heading, par
 
 ### WP3: JSON parser and diagnostics
 
+Files owned: `shim/app/JsonTree.roc` and `shim/app/Diagnostics.roc`. Keep `JsonTree.Value`, `Member`, `Limits`, `Error` and `parse`, which the decoder depends on, and the `Diagnostics` functions `main.roc` calls. The WP0 parser is strict and bounded but checks duplicate keys in O(n²) per object, and `pdf_error` does not yet translate package paths to JSON Pointers.
+
 - Implement or vendor a pure Roc JSON parser that produces a value tree with byte offsets, enforces the three JSON limits, rejects duplicate keys and invalid UTF-8, and keeps number text exact.
 - Implement `Diagnostics.roc`, which encodes decoder errors and `Pdf.Error` values as the response JSON.
 - Done when the parser passes a standard JSON conformance suite for accept and reject cases, and scaling evidence shows linear work in input size.
 
 ### WP4: glue spec, schema and decoder
 
-- Write `glue/schema-root.roc` and `BindingsGlue.roc` with the intermediate model, the JSON Schema emitter and the Roc decoder emitter.
+Files owned: `glue/BindingsGlue.roc`, `shim/app/Decode.roc` and `BINDINGS_FILES` in `scripts/regenerate.py`. The model, the decoder emitter and a few fixture `expect` tests exist.
+
+- Add the JSON Schema emitter (`schema/roc-pdf.schema.json`) and complete the decoder: `Dec` (no `Decode.dec` exists yet, so a `Dec` wire field fails to compile, loudly) and `expect` tests on a fixture table for every rule.
 - The generated decoder reports the first error per object with its JSON Pointer, and checks every rule in the strictness paragraph.
 - Done when the generated decoder compiles, round-trips the WP0 documents, the generated schema validates the same documents in an off-the-shelf validator, and the spec's `expect` tests pass.
 
 ### WP5: host
+
+Files owned: `shim/host/host.zig` and the module ABI section of `docs/contributing.md`. The seven exports, the counting allocator, the cap and zero-copy input exist; the WASM module section lists what remains.
 
 - Implement the seven exports, the counting allocator and memory cap, zero-copy input through the generated list allocator, and the debug-build leak assertion.
 - Done when a raw WebAssembly test harness, using no wrapper, renders a document, receives diagnostics for a bad one, hits the memory cap as a trap, and reuses an instance for 1,000 renders with stable memory.
 
 ### WP6: corpus and fuzzing
 
-- Build the native hash generator and the first five corpus entries, then the rejection and limit cases shared by both wrappers.
+- Extend `native/main.roc` and `corpus/` to the first five roc-pdf examples, then grow `corpus/rejections.json` and add the limit cases shared by both wrappers.
 - Add the two fuzz targets and a short CI fuzz run.
 - Done when the corpus passes against the raw harness and the mapping-coverage test passes.
 
@@ -563,7 +469,7 @@ Every question that could have changed the design was settled on 2026-11-28 by e
 | Does a union that contains itself through `List` need a `Box`? | No. `Wire.Block` holding `List(List(Block))` and `Wire.Inline` holding `List(Inline)` both appear as ordinary list entries pointing back at the union | Recursion through `List`; `Box` stays banned in wire types |
 | Is the `[Set(T), Unset]` convention recognisable? | Yes. It arrives as a union named `SetOrUnset` with both tag names, for `U16`, `U32` and enum payloads alike | Keep the convention |
 | What happens to structural types? | A record written as a tag payload arrives as `__AnonStruct_<hash>` with `anonymous: True`. A structural union such as `[Start, End]` gets the synthetic name `EndOrStart` | Allow anonymous records only as tag payloads; require every other type to be nominal |
-| Is source order available? | No. Fields and tags arrive sorted, not in declaration order | Generated constructors take named arguments; positional shorthand only for single-field payloads |
+| Is source order available? | No. Tags arrive sorted by name and fields in layout order, neither in declaration order | Generated constructors take named arguments; positional shorthand only for single-field payloads |
 | Can a glue-only platform make the wire types reachable? | Yes. A platform with `targets: {}` and one provided function of type `Wire.Request -> Wire.Response` put all 11 nominal wire types in the table | Keep `glue/schema-root.roc` separate from the shipping platform |
 | Can the host hand Roc a caller-filled buffer without copying? | The compiler's ZigGlue output includes `RocList(T).allocate(length, roc_host)` | `rp_alloc` allocates a Roc list and returns its data pointer |
 | Does roc-pdf build to `wasm32` and run? | Yes, on the compiler's own `test/wasm/platform` host. A 200-row tagged table under the accessible archive profile rendered a 43 KB PDF in Node | Proceed; use that host as the starting point |
@@ -574,7 +480,7 @@ Every question that could have changed the design was settled on 2026-11-28 by e
 | Is the default stack enough? | The 8 MB default handled the test document | Keep the default, set it explicitly, and add a deep-nesting corpus case bounded by `max_json_depth` |
 | Can package diagnostics point into the caller's JSON? | Yes. roc-pdf diagnostics carry authored paths in `details`, such as `contents[2].inlines[1]` and `contents[0].table.body_rows[0].cells[0]`, plus a code, feature, stage and clause references | Wire field names reuse the package's path segment names, and the shim translates each path to a JSON Pointer |
 
-One thing the experiment did not check: it compared output length only, not bytes against a native build. Byte equality is the acceptance check of WP0 and the standing corpus test.
+WP0 repeated the end-to-end path on the pinned nightly and confirmed byte equality with a native build from Node and Python.
 
 Assumptions made so work can proceed, each cheap to change:
 
@@ -589,22 +495,11 @@ Everything an implementing agent needs that is not in the sections above.
 
 ### State of this repository
 
-Only this plan, `README.md` and `AGENTS.md` exist. Nothing is implemented. The
-experiments behind the evidence section were run in a throwaway directory and
-are not in the repository; the recipes below reproduce them.
-
-### Toolchain used for the evidence
-
-| Tool | Version | Note |
-| --- | --- | --- |
-| Roc compiler | 0.1.0-RC2 | The locally installed compiler; it built roc-pdf 0.5.0. Use roc-pdf's own compiler pin in WP1 |
-| Zig | 0.17.1 | For the host |
-| Node | 23.9.0 | |
-| wasmtime | 41.0.3 | CLI; the Python package of the same engine was not installed |
-| `wasm-opt`, `wasm-tools`, `wasm-strip`, `brotli` | present | Not used in the build yet |
-
-WP1 records the chosen versions in the pins file. Do not assume the versions
-above are what CI has.
+WP0 and WP1 are done. `corpus/skeleton` renders from Node and Python through
+the glue-generated decoder, byte-identical to the native facade build.
+Toolchain, commands and CI are in [contributing.md](contributing.md). The
+toolchain table below describes the evidence runs only; `pins.json` is the
+pin.
 
 ### Sources to read
 
@@ -627,130 +522,13 @@ The Roc compiler checkout used was at commit `3ff191391f` (2026-11-19).
 
 ### Recipe: inspect the type table for wire types
 
-Create `Wire.roc`:
-
-```roc
-Wire := [].{
-    Request := { schema : U32, options : Options, document : Document }
-    Response := [Pdf(List(U8)), Rejected(List(Diagnostic))]
-    Diagnostic := { code : Str, path : Str, message : Str }
-    Options := { profile : [Set(Profile), Unset], max_json_bytes : [Set(U32), Unset] }
-    Profile := [AccessibleArchive, Archive, Standard]
-    Document := { language : Str, title : Str, contents : List(Block) }
-    Block := [
-        Title({ text : Str }),
-        Heading({ level : U8, text : Str }),
-        Paragraph({ content : List(Inline) }),
-        BulletList({ items : List(List(Block)) }),
-        Table(Table),
-    ]
-    Inline := [Text(Str), Strong(List(Inline))]
-    ColumnWidth := [Share(U16), Fixed(U32)]
-    Table := { columns : List({ width : ColumnWidth, align : [Start, End] }), rows : List(List(Cell)) }
-    Cell := { content : List(Inline), span : [Set(U16), Unset] }
-}
-```
-
-and beside it the glue-only platform `main.roc`:
-
-```roc
-platform ""
-    requires {} { seed : {} -> {} }
-    exposes [Wire]
-    packages {}
-    provides { "schema_root": schema_root_for_host }
-    targets: {}
-
-import Wire
-
-schema_root_for_host : Wire.Request -> Wire.Response
-schema_root_for_host = |_| Rejected([])
-```
-
-Then, with `ROC_SRC` pointing at a Roc compiler checkout:
-
 ```sh
-roc check main.roc
-roc glue $ROC_SRC/src/glue/src/DebugGlue.roc out main.roc    # prints the type table
-roc glue $ROC_SRC/src/glue/src/ZigGlue.roc zigout main.roc   # writes roc_platform_abi.zig
+roc glue $ROC_SRC/src/glue/src/DebugGlue.roc out shim/platform/schema-root.roc   # prints the type table
 ```
 
-This sample is deliberately not the final wire format. It includes the
-structural `[Start, End]` and a structural column record to show the synthetic
-names (`EndOrStart`, `__AnonStruct_...`) that the wire-type rules forbid.
-
-### Recipe: build roc-pdf to `wasm32` and time it
-
-1. Copy `test/wasm/platform/` from the Roc repository, including its prebuilt
-   `targets/wasm32/host.wasm`.
-2. Write `app.roc` beside it. The document must depend on a value read from the
-   host at run time. With a constant document the compiler evaluates the whole
-   render at build time and the timing means nothing.
-
-```roc
-app [main!] {
-	pf: platform "./platform/main.roc",
-	pdf: "<path or URL of the roc-pdf package>",
-}
-
-import pf.FallibleHost
-import pdf.Pdf
-
-main! = || {
-	seed = FallibleHost.json_input!({})
-	var $rows = []
-	var $i = 0
-	while $i < 200 {
-		$rows = $rows.append(Pdf.row([Pdf.header_cell(Row, [Pdf.text("Item ${$i.to_str()} ${seed}")]), Pdf.cell([Pdf.text("4 x 689.00")]), Pdf.cell([Pdf.text("2,756.00")])]))
-		$i = $i + 1
-	}
-	rows = $rows
-	document = Pdf.document({
-		contents: [
-			Pdf.title("Tax invoice ${seed}"),
-			Pdf.paragraph("Harbour & Finch Pty Ltd. Bill to Northstar Cooperative Ltd."),
-			Pdf.table({
-				caption: Pdf.caption("Items supplied"),
-				columns: [{ width: Share(1), align: Start }, { width: Fixed(90), align: End }, { width: Fixed(100), align: End }],
-				header_rows: [Pdf.row([Pdf.header_cell(Column, [Pdf.text("Item")]), Pdf.header_cell(Column, [Pdf.text("Quantity")]), Pdf.header_cell(Column, [Pdf.text("Amount")])])],
-				body_rows: rows,
-				footer_rows: [],
-			}),
-			Pdf.heading(1, "Payment"),
-			Pdf.paragraph("Please pay by 14 October 2026."),
-		],
-		language: "en-AU",
-		title: "Tax invoice",
-	})
-	match Pdf.prepare(document, { profile: Pdf.Profile.AccessibleArchive }) {
-		Err(_) => "prepare failed"
-		Ok(prepared) => match Pdf.to_bytes_prepared(prepared) {
-			Err(_) => "emit failed"
-			Ok(bytes) => "len=${bytes.len().to_str()}"
-		}
-	}
-}
-```
-
-3. Build and measure:
-
-```sh
-roc build --target=wasm32 --opt=speed --output=speed.wasm app.roc   # about 2 minutes
-gzip -9 -c speed.wasm | wc -c
-wasmtime compile speed.wasm -o speed.cwasm                          # cold-start proxy for Python
-```
-
-4. Run it in Node. The module imports `roc_panic`, `roc_dbg`,
-   `roc_expect_failed`, `echo` and two canary functions from `env`; a `Proxy`
-   that returns a no-op for any name satisfies them. Call `wasm_main()` for the
-   result pointer and `wasm_result_len()` for its length. `wasm_alloc_count()`
-   and `wasm_dealloc_count()` report allocator balance.
-
-Expected result on an Apple Silicon laptop: `len=43064`, 30 to 67 ms per warm
-render, about 28 MB of linear memory, equal allocation and deallocation counts.
-
-That test host returns a `Str` and imports from `env`. The real host returns
-bytes and imports nothing, as the WASM module section specifies.
+A structural record outside a tag payload arrives as `__AnonStruct_<hash>`
+with `anonymous: True`, and a structural union such as `[Start, End]` as
+`EndOrStart`; the spec rejects both.
 
 ### Things that will trip you up
 
@@ -764,11 +542,19 @@ bytes and imports nothing, as the WASM module section specifies.
 - **Accumulators.** Follow roc-pdf's `AGENTS.md` rules on uniquely owned
   accumulators in the JSON parser and decoder; violating them turns linear work
   into quadratic copying.
-- **Generated files.** Never edit `WireDecode.roc`, `types.ts`, `_generated.py`
-  or the schema by hand. Change `Wire.roc` or the glue spec and regenerate.
+- **Generated files.** Never edit `WireDecode.roc`, `roc_platform_abi.zig`,
+  `types.ts`, `_generated.py` or the schema by hand. Change `Wire.roc` or the
+  glue spec and run `scripts/regenerate.py`.
+- **`roc build` succeeds with errors.** It prints problems, exits 0 and
+  writes a binary that crashes at the faulty code. The scripts fail on Roc's
+  problem summary instead.
+- **Derived equality.** A nominal type compared with `==`, including in an
+  `expect`, needs `.{ is_eq : _ }`.
+- **basic-cli arguments.** `main!` receives the arguments without the
+  program name, as `OsStr`.
 
 ### Order of work
 
-WP0 first, then WP1. After WP1, WP2, WP3 and WP4 can run in parallel, and after
-WP5 so can WP6, WP7 and WP8. Publishing to npm and PyPI is not part of this
+WP2, WP3 and WP4 can run in parallel now, and after WP5 so can WP6, WP7 and
+WP8. Publishing to npm and PyPI is not part of this
 work and needs the owner's approval.

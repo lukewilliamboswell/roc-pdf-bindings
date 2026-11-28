@@ -1,0 +1,56 @@
+[
+  {
+    "name": "invalid JSON",
+    "request": "{\"schema\":1,",
+    "error": "invalid_request",
+    "feature": "wire.invalid_json"
+  },
+  {
+    "name": "unsupported schema",
+    "request": "{\"schema\":2}",
+    "error": "invalid_request",
+    "feature": "wire.unsupported_schema",
+    "path": "/schema"
+  },
+  {
+    "name": "unknown field",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"t\",\"contents\":[],\"extra\":1}}",
+    "error": "invalid_request",
+    "feature": "wire.unknown_field",
+    "path": "/document/extra"
+  },
+  {
+    "name": "number out of range",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"t\",\"contents\":[{\"type\":\"heading\",\"level\":300,\"text\":\"x\"}]}}",
+    "error": "invalid_request",
+    "feature": "wire.number_out_of_range",
+    "path": "/document/contents/0/level"
+  },
+  {
+    "name": "unknown tag",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"t\",\"contents\":[{\"type\":\"paragraph\",\"inlines\":[{\"bold\":[]}]}]}}",
+    "error": "invalid_request",
+    "feature": "wire.unknown_tag",
+    "path": "/document/contents/0/inlines/0"
+  },
+  {
+    "name": "missing required field",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"contents\":[]}}",
+    "error": "invalid_request",
+    "feature": "wire.missing_field",
+    "path": "/document"
+  },
+  {
+    "name": "unreferenced resource",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"t\",\"contents\":[{\"type\":\"title\",\"text\":\"t\"}]}}",
+    "resources": { "unused.bin": "AAEC" },
+    "error": "invalid_resource",
+    "feature": "wire.unreferenced_resource"
+  },
+  {
+    "name": "package diagnostic",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"t\",\"contents\":[{\"type\":\"table\",\"caption\":\"no_caption\",\"columns\":[{\"width\":\"content\",\"align\":\"start\"}],\"body_rows\":[{\"cells\":[{\"type\":\"data\",\"inlines\":[{\"text\":\"x\"}]}]}]}]}}",
+    "error": "invalid_document",
+    "feature": "table.header_missing"
+  }
+]

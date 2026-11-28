@@ -4,6 +4,13 @@ JavaScript and Python bindings for
 [roc-pdf](https://github.com/lukewilliamboswell/roc-pdf), a pure Roc PDF 2.0
 generator.
 
-**Status: not implemented.** The design and work plan are in
-[docs/plan.md](docs/plan.md). That file is a temporary scaffold and will be
-replaced by user and contributor documentation as the work lands.
+**Status: in development.** One document renders from Node and Python through
+the WebAssembly module, byte-identical to native roc-pdf; the packages do not
+exist yet. Build and contributor notes are in
+[docs/contributing.md](docs/contributing.md); the remaining design and work
+plan is in [docs/plan.md](docs/plan.md), a temporary scaffold.
+
+```sh
+python3 scripts/build.py      # dist/roc_pdf.wasm
+python3 scripts/test.py       # every test suite
+```

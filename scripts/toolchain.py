@@ -18,7 +18,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PINS = json.loads((ROOT / "pins.json").read_text())
+PINS = json.loads((ROOT / "pins.json").read_text(encoding="utf-8"))
 CACHE = ROOT / "build" / "cache"
 
 # Files that pin a package URL, which must agree with pins.json.
@@ -113,7 +113,7 @@ def check_url_pins() -> None:
     for key, files in URL_PINS.items():
         url = PINS[key]["url"]
         for relative in files:
-            text = (ROOT / relative).read_text()
+            text = (ROOT / relative).read_text(encoding="utf-8")
             if f'"{url}"' not in text:
                 raise Failure(f"{relative} does not use the pinned {key} URL {url}")
 

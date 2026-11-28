@@ -178,7 +178,8 @@ def suite_limits(name: str, command: list[str], module: Path, out_dir: Path, res
                 if errors:
                     raise Failure(f"{name} limit '{case['name']}': the response does not match the schema: {errors[0]}")
             first = response["diagnostics"][0]
-            actual = (response["error"], first.get("feature"), first.get("path"))
+            # The path is compared only where the case gives one.
+            actual = (response["error"], first.get("feature"), first.get("path") if "path" in expected else None)
             wanted = (expected["error"], expected["feature"], expected.get("path"))
             if actual != wanted:
                 raise Failure(f"{name} limit '{case['name']}': got {actual}, expected {wanted}")

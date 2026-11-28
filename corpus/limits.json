@@ -31,7 +31,7 @@
     "name": "max_json_depth: an override below the skeleton rejects it",
     "request": { "base": "skeleton" },
     "limits": { "max_json_depth": 3 },
-    "expect": { "error": "limit_exceeded", "feature": "wire.max_json_depth" }
+    "expect": { "error": "limit_exceeded", "feature": "wire.max_json_depth", "path": "/document/contents/0" }
   },
   {
     "name": "max_json_nodes: the default rejects a million-element array",
@@ -48,7 +48,7 @@
     "name": "max_json_nodes: an override below the skeleton rejects it",
     "request": { "base": "skeleton" },
     "limits": { "max_json_nodes": 10 },
-    "expect": { "error": "limit_exceeded", "feature": "wire.max_json_nodes" }
+    "expect": { "error": "limit_exceeded", "feature": "wire.max_json_nodes", "path": "/document/contents/0/text" }
   },
   {
     "name": "max_resource_count: the default rejects 1025 resources",
@@ -93,7 +93,7 @@
   {
     "name": "max_memory_bytes: an override below the skeleton's peak traps",
     "request": { "base": "skeleton" },
-    "limits": { "max_memory_bytes": 1048576 },
+    "limits": { "max_memory_bytes": 262144 },
     "expect": "trap"
   }
 ]

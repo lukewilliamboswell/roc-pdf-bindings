@@ -47,8 +47,10 @@ if (exports.rp_abi_version() !== ABI_VERSION) {
   throw new Error(`module ABI ${exports.rp_abi_version()} is not ${ABI_VERSION}`);
 }
 
+// WebAssembly returns a u32 as a signed JavaScript number: `>>> 0` reads an
+// address above 2 GiB correctly.
 function reserve(length) {
-  return length === 0 ? 0 : exports.rp_alloc(length);
+  return length === 0 ? 0 : exports.rp_alloc(length) >>> 0;
 }
 
 function put(bytes) {
@@ -90,7 +92,7 @@ try {
   throw error;
 }
 const rendered = performance.now();
-const result = new Uint8Array(exports.memory.buffer, exports.rp_result_ptr(), exports.rp_result_len()).slice();
+const result = new Uint8Array(exports.memory.buffer, exports.rp_result_ptr() >>> 0, exports.rp_result_len() >>> 0).slice();
 exports.rp_reset();
 
 writeFileSync(outputPath, result);

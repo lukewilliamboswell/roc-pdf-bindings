@@ -57,8 +57,12 @@ def main(argv: list[str]) -> int:
     exports = instance.exports(store)
     memory = exports["memory"]
 
+    # Every ABI value is a u32, which WebAssembly carries as an i32: pass
+    # values above 2**31 - 1 as their two's complement and read results back
+    # as unsigned, so addresses above 2 GiB work.
     def call(name: str, *args: int) -> int:
-        return exports[name](store, *args)
+        result = exports[name](store, *(arg - (1 << 32) if arg >= 1 << 31 else arg for arg in args))
+        return result & 0xFFFFFFFF if isinstance(result, int) else result
 
     if call("rp_abi_version") != ABI_VERSION:
         raise RuntimeError(f"module ABI {call('rp_abi_version')} is not {ABI_VERSION}")

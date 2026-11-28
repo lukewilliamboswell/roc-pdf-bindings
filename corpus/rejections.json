@@ -1,9 +1,24 @@
 [
   {
-    "name": "invalid JSON",
+    "name": "duplicate key",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"language\":\"fr\",\"title\":\"t\",\"contents\":[]}}",
+    "error": "invalid_request",
+    "feature": "wire.duplicate_key",
+    "path": "/document/language"
+  },
+  {
+    "name": "lone surrogate",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"\\ud800\",\"contents\":[]}}",
+    "error": "invalid_request",
+    "feature": "wire.invalid_json",
+    "path": "/document/title"
+  },
+  {
+    "name": "unexpected end",
     "request": "{\"schema\":1,",
     "error": "invalid_request",
-    "feature": "wire.invalid_json"
+    "feature": "wire.invalid_json",
+    "path": ""
   },
   {
     "name": "unsupported schema",
@@ -51,6 +66,14 @@
     "name": "package diagnostic",
     "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"t\",\"contents\":[{\"type\":\"table\",\"caption\":\"no_caption\",\"columns\":[{\"width\":\"content\",\"align\":\"start\"}],\"body_rows\":[{\"cells\":[{\"type\":\"data\",\"inlines\":[{\"text\":\"x\"}]}]}]}]}}",
     "error": "invalid_document",
-    "feature": "table.header_missing"
+    "feature": "table.header_missing",
+    "path": "/document/contents/0"
+  },
+  {
+    "name": "package diagnostic in a table cell",
+    "request": "{\"schema\":1,\"options\":{},\"document\":{\"language\":\"en\",\"title\":\"t\",\"contents\":[{\"type\":\"table\",\"caption\":\"no_caption\",\"columns\":[{\"width\":{\"fixed\":10},\"align\":\"start\"}],\"header_rows\":[{\"cells\":[{\"type\":\"header\",\"scope\":\"column\",\"inlines\":[{\"text\":\"h\"}]}]}],\"body_rows\":[{\"cells\":[{\"type\":\"data\",\"inlines\":[{\"text\":\"Unbreakablewordthatisverylong\"}]}]}]}]}}",
+    "error": "invalid_document",
+    "feature": "layout.unbreakable_token",
+    "path": "/document/contents/0/body_rows/0/cells/0"
   }
 ]

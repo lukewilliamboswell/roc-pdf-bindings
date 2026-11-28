@@ -164,6 +164,22 @@ Decode := [].{
 		I64.from_str(text).map_err(|_| Decode.out_of_range(path, text, "-9223372036854775808 to 9223372036854775807"))
 	}
 
+	## A `Dec` from the exact text of a JSON number, never through a float.
+	## Any number syntax is accepted, including a fraction and an exponent, as
+	## long as the value is exactly representable: at most 18 fractional
+	## digits (trailing zeros do not count) and within `Dec`'s range.
+	dec : JsonTree.Value, Str -> Try(Dec, Error)
+	dec = |value, path| match value {
+		Number(text) =>
+			match dec_attos(text) {
+				Ok(attos) => Ok(Dec.from_attos(attos))
+				Err(TooPrecise) => Err({ feature: "wire.number_out_of_range", message: "${text} has more than 18 fractional digits, the precision of Dec", path })
+				Err(TooLarge) => Err(Decode.out_of_range(path, text, "-170141183460469231731.687303715884105728 to 170141183460469231731.687303715884105727"))
+				Err(NotANumber) => Err({ feature: "wire.wrong_type", message: "expected a number, found ${text}", path })
+			}
+		_ => Err(Decode.wrong_type(path, "a number"))
+	}
+
 	unknown_tag : Str, Str -> Error
 	unknown_tag = |path, tag| { feature: "wire.unknown_tag", message: "unknown tag \"${tag}\"", path }
 
@@ -193,6 +209,136 @@ Decode := [].{
 	}
 }
 
+byte_at : List(U8), U64 -> U8
+byte_at = |bytes, index| match bytes.get(index) {
+	Ok(byte) => byte
+	Err(OutOfBounds) => 0
+}
+
+is_digit : U8 -> Bool
+is_digit = |byte| byte >= '0' and byte <= '9'
+
+## Exponents are read up to this magnitude; anything larger is out of range
+## or too precise for any digit string that fits in memory.
+exponent_cap : U64
+exponent_cap = 1_000_000_000_000
+
+## Dec's I128 holds at most 39 decimal digits.
+max_atto_digits : I64
+max_atto_digits = 39
+
+## The value of JSON number text in attos (units of 10^-18), computed on the
+## decimal digits: the significant digits, shifted by the exponent, the
+## fraction length and the 18 fractional places of `Dec`.
+dec_attos : Str -> Try(I128, [NotANumber, TooLarge, TooPrecise])
+dec_attos = |text| {
+	bytes = text.to_utf8()
+	len = bytes.len()
+	negative = byte_at(bytes, 0) == '-'
+	var $i = if negative 1 else 0
+	# Significant digits, without leading zeros.
+	var $digits = List.with_capacity(len)
+	var $fraction_len = 0
+	int_start = $i
+	while $i < len and is_digit(byte_at(bytes, $i)) {
+		digit = byte_at(bytes, $i)
+		if digit != '0' or !$digits.is_empty() {
+			$digits = $digits.append(digit)
+		}
+		$i = $i + 1
+	}
+	if $i == int_start {
+		return Err(NotANumber)
+	}
+	if byte_at(bytes, $i) == '.' {
+		$i = $i + 1
+		fraction_start = $i
+		while $i < len and is_digit(byte_at(bytes, $i)) {
+			digit = byte_at(bytes, $i)
+			if digit != '0' or !$digits.is_empty() {
+				$digits = $digits.append(digit)
+			}
+			$fraction_len = $fraction_len + 1
+			$i = $i + 1
+		}
+		if $i == fraction_start {
+			return Err(NotANumber)
+		}
+	}
+	var $exponent = 0
+	var $exponent_negative = False
+	if byte_at(bytes, $i) == 'e' or byte_at(bytes, $i) == 'E' {
+		$i = $i + 1
+		sign = byte_at(bytes, $i)
+		if sign == '-' {
+			$exponent_negative = True
+			$i = $i + 1
+		} else if sign == '+' {
+			$i = $i + 1
+		}
+		exponent_start = $i
+		while $i < len and is_digit(byte_at(bytes, $i)) {
+			if $exponent < exponent_cap {
+				$exponent = $exponent * 10 + (byte_at(bytes, $i) - '0').to_u64()
+			}
+			$i = $i + 1
+		}
+		if $i == exponent_start {
+			return Err(NotANumber)
+		}
+	}
+	if $i != len {
+		return Err(NotANumber)
+	}
+	if $digits.is_empty() {
+		return Ok(0)
+	}
+	var $trailing = 0
+	while byte_at($digits, $digits.len() - 1 - $trailing) == '0' {
+		$trailing = $trailing + 1
+	}
+	significant = $digits.len() - $trailing
+	exponent = if $exponent_negative -($exponent.to_i64_wrap()) else $exponent.to_i64_wrap()
+	scale = exponent - $fraction_len.to_i64_wrap() + $trailing.to_i64_wrap() + 18
+	if scale < 0 {
+		return Err(TooPrecise)
+	}
+	if significant.to_i64_wrap() + scale > max_atto_digits {
+		return Err(TooLarge)
+	}
+	var $out = List.with_capacity(significant + scale.to_u64_wrap() + 1)
+	if negative {
+		$out = $out.append('-')
+	}
+	$out = $out.append_sublist($digits, { start: 0, len: significant })
+	var $zeros = scale
+	while $zeros > 0 {
+		$out = $out.append('0')
+		$zeros = $zeros - 1
+	}
+	match Str.from_utf8($out) {
+		Ok(attos_text) => I128.from_str(attos_text).map_err(|_| TooLarge)
+		Err(_) => Err(NotANumber)
+	}
+}
+
+expect Decode.dec(Number("1.5"), "/x") == Ok(1.5)
+expect Decode.dec(Number("-0.000000000000000001"), "/x") == Ok(-0.000000000000000001)
+expect Decode.dec(Number("12"), "/x") == Ok(12.0)
+expect Decode.dec(Number("-0"), "/x") == Ok(0.0)
+expect Decode.dec(Number("0.0e99999999999999999999"), "/x") == Ok(0.0)
+expect Decode.dec(Number("2.5E+3"), "/x") == Ok(2500.0)
+expect Decode.dec(Number("25e-1"), "/x") == Ok(2.5)
+expect Decode.dec(Number("1.2300000000000000000000"), "/x") == Ok(1.23)
+expect Decode.dec(Number("0.1"), "/x") == Ok(0.1)
+expect Decode.dec(Number("170141183460469231731.687303715884105727"), "/x") == Ok(Dec.highest)
+expect Decode.dec(Number("-170141183460469231731.687303715884105728"), "/x") == Ok(Dec.lowest)
+expect Decode.dec(Number("170141183460469231731.687303715884105728"), "/x").is_err()
+expect Decode.dec(Number("1e21"), "/x").is_err()
+expect Decode.dec(Number("1e99999999999999999999"), "/x").is_err()
+expect Decode.dec(Number("0.0000000000000000001"), "/x") == Err({ feature: "wire.number_out_of_range", message: "0.0000000000000000001 has more than 18 fractional digits, the precision of Dec", path: "/x" })
+expect Decode.dec(Number("1e-99999999999999999999"), "/x").is_err()
+expect Decode.dec(String("1.5"), "/x") == Err({ feature: "wire.wrong_type", message: "expected a number", path: "/x" })
 expect Decode.child("/a", "b~/c") == "/a/b~0~1c"
 expect Decode.u8(Number("255"), "/x") == Ok(255)
 expect Decode.u8(Number("256"), "/x") == Err({ feature: "wire.number_out_of_range", message: "256 is outside 0 to 255", path: "/x" })

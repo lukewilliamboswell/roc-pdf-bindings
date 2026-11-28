@@ -4,12 +4,13 @@
 ##
 ## It reads the type table once into an intermediate `Model` (`build_model`)
 ## that fixes every mapping rule: which types exist, their generated names,
-## which fields are optional, and how each union is encoded in JSON. Each
-## generated file has its own emitter over that model and re-derives nothing.
-## File names in the result are relative to the repository root.
+## which fields are optional, the scalar and list kinds, integer ranges, and
+## how each union is encoded in JSON. Each generated file has its own emitter
+## over that model and re-derives nothing. File names in the result are
+## relative to the repository root.
 ##
-## Only the Roc decoder emitter exists so far; the JSON Schema, TypeScript and
-## Python emitters are added beside it.
+## Emitters: the Roc decoder (`emit_wire_decode`) and the JSON Schema
+## (`emit_schema`). The TypeScript and Python emitters are added beside them.
 app [make_glue] { pf: platform glue }
 
 import pf.Types
@@ -26,8 +27,14 @@ make_glue = |types_list| {
 		_ => return Err("BindingsGlue expects the type table of exactly one platform, shim/platform/schema-root.roc")
 	}
 	model = build_model(rows)?
+	schema = emit_schema(model)?
 	wire_decode = emit_wire_decode(model)?
-	Ok([{ name: "shim/app/WireDecode.roc", content: wire_decode }])
+	Ok(
+		[
+			{ name: "schema/roc-pdf.schema.json", content: schema },
+			{ name: "shim/app/WireDecode.roc", content: wire_decode },
+		],
+	)
 }
 
 # ---------------------------------------------------------------------------
@@ -38,35 +45,55 @@ make_glue = |types_list| {
 ## are deliberately absent: the wire format does not depend on them.
 Row : { repr : TypeRepr, shape_id : U64 }
 
+## The integer kinds a wire type may use. `int_range` gives each one's bounds.
 IntKind : [I16, I32, I64, I8, U16, U32, U64, U8]
 
-## A leaf type, possibly wrapped in `lists` levels of `List`.
+## A leaf type. `Named` is the generated name of a declaration in the model
+## (a nominal record or union); `Dec` is a JSON number.
 Leaf : [Bool, Dec, Int(IntKind), Named(Str), Str]
 
+## A leaf wrapped in `lists` levels of `List` (JSON arrays).
 Ty : { leaf : Leaf, lists : U64 }
 
 ## A record field. `optional` means the wire type was `[Set(T), Unset]` and
-## `ty` is `T`; the field may be omitted from the JSON.
+## `ty` is `T`: the field may be omitted from the JSON, and is never `null`.
 Field : { name : Str, optional : Bool, ty : Ty }
 
-## A tag's payload: none; the fields of an anonymous record written as the
-## payload (named after the tag); a nominal record; or any other single value.
-Payload : [Fields(List(Field)), NoPayload, RecordRef(Str), Value(Ty)]
+## A record: its generated name and its fields, sorted by name.
+RecordShape : { fields : List(Field), name : Str }
+
+## A tag's payload:
+## - `NoPayload`.
+## - `Fields(record)`: an anonymous record written as the payload. Its
+##   generated `record.name` is the tag name, unique across the model.
+## - `RecordRef(record)`: a nominal record, with its fields resolved so an
+##   emitter can inline them. Occurs only in `Tagged` unions.
+## - `Value(ty)`: any other single value, including a nominal record in a
+##   `Keyed` union.
+Payload : [Fields(RecordShape), NoPayload, RecordRef(RecordShape), Value(Ty)]
 
 ## How a union appears in JSON:
 ## - `Enum`: every tag is payload-free and is its snake_case name.
-## - `Tagged`: every tag carries a record, written as that record's object
-##   plus a `type` field holding the snake_case tag name.
-## - `Keyed`: a payload-free tag is its snake_case name; a tag with one
-##   payload is the single-key object `{ "<snake_case tag>": payload }`.
+## - `Tagged`: every tag carries a record (`Fields` or `RecordRef`), written
+##   as that record's object plus a `type` field holding the snake_case tag
+##   name. No payload record has a field named `type`.
+## - `Keyed`: a payload-free tag (`NoPayload`) is its snake_case name; a tag
+##   with one payload (`Value`) is the single-key object
+##   `{ "<snake_case tag>": payload }`.
 JsonEncoding : [Enum, Keyed, Tagged]
 
+## `name` is the Roc tag name; `json` its snake_case JSON name, unique within
+## the union.
 Tag : { json : Str, name : Str, payload : Payload }
 
-Decl : [Record({ fields : List(Field), name : Str }), Union({ encoding : JsonEncoding, name : Str, tags : List(Tag) })]
+UnionShape : { encoding : JsonEncoding, name : Str, tags : List(Tag) }
 
-## Declarations sorted by name, fields and tags sorted by name, so every
-## emitter walks the same deterministic order.
+Decl : [Record(RecordShape), Union(UnionShape)]
+
+## Every nominal wire type, as declarations sorted by name, with fields and
+## tags sorted by name, so every emitter walks the same deterministic order.
+## Generated names are the Roc names with the `Wire.` prefix removed. Every
+## declaration name and anonymous payload record name is distinct.
 Model : { decls : List(Decl) }
 
 wire_prefix : Str
@@ -108,13 +135,42 @@ build_model = |rows| {
 			_ => {}
 		}
 	}
-	Ok({ decls: $decls.sort_with(|a, b| compare_str(decl_name(a), decl_name(b))) })
+	decls = $decls.sort_with(|a, b| compare_str(decl_name(a), decl_name(b)))
+	check_payload_names(decls)?
+	Ok({ decls: decls })
 }
 
 decl_name : Decl -> Str
 decl_name = |decl| match decl {
-	Record({ name, fields: _ }) => name
-	Union({ name, encoding: _, tags: _ }) => name
+	Record(record) => record.name
+	Union(union) => union.name
+}
+
+## Anonymous payload records are named after their tag; that name must not
+## be taken by a declaration or by another payload record.
+check_payload_names : List(Decl) -> Try({}, Str)
+check_payload_names = |decls| {
+	var $taken = decls.map(|decl| { name: decl_name(decl), owner: "Wire.${decl_name(decl)}" })
+	for decl in decls {
+		match decl {
+			Union(union) =>
+				for tag in union.tags {
+					match tag.payload {
+						Fields(record) => {
+							owner = "Wire.${union.name}.${tag.name}"
+							match $taken.find_first(|entry| entry.name == record.name) {
+								Ok(other) => return Err("${owner}: its record payload is named ${record.name}, which ${other.owner} also uses; rename the tag or declare the payload as a nominal record")
+								Err(NotFound) => {}
+							}
+							$taken = $taken.append({ name: record.name, owner })
+						}
+						_ => {}
+					}
+				}
+			Record(_) => {}
+		}
+	}
+	Ok({})
 }
 
 ## The generated name of a nominal wire type. Anything not declared inside
@@ -147,7 +203,7 @@ record_fields = |rows, raw_fields, owner| {
 
 field_of : List(Row), Str, U64, Str -> Try(Field, Str)
 field_of = |rows, name, type_id, context| {
-	row = row_at(rows, type_id)?
+	row = row_at(rows, type_id).map_err(|problem| "${context}: ${problem}")?
 	match row.repr {
 		RocTagUnion(union) =>
 			if union.name == "SetOrUnset" {
@@ -177,7 +233,7 @@ optional_payload = |tags, context| match tags {
 
 ty_of : List(Row), U64, Str -> Try(Ty, Str)
 ty_of = |rows, type_id, context| {
-	row = row_at(rows, type_id)?
+	row = row_at(rows, type_id).map_err(|problem| "${context}: ${problem}")?
 	scalar = |leaf| Ok({ leaf, lists: 0 })
 	match row.repr {
 		RocList(element) => {
@@ -219,21 +275,20 @@ ty_of = |rows, type_id, context| {
 	}
 }
 
-RawPayload : [Fields(List(Field)), NoPayload, RecordRef(Str), Value(Ty)]
-
-raw_payload : List(Row), TagVariant, Str -> Try(RawPayload, Str)
-raw_payload = |rows, tag, context| match tag.payload {
+tag_payload : List(Row), TagVariant, Str -> Try(Payload, Str)
+tag_payload = |rows, tag, context| match tag.payload {
 	[] => Ok(NoPayload)
 	[type_id] => {
-		row = row_at(rows, type_id)?
+		row = row_at(rows, type_id).map_err(|problem| "${context}: ${problem}")?
 		match row.repr {
 			RocRecord(record) =>
 				if record.anonymous {
 					fields = record_fields(rows, record.fields, context)?
-					Ok(Fields(fields))
+					Ok(Fields({ fields, name: tag.name }))
 				} else {
 					name = nominal_name(record.name).map_err(|problem| "${context}: ${problem}")?
-					Ok(RecordRef(name))
+					fields = record_fields(rows, record.fields, "Wire.${name}")?
+					Ok(RecordRef({ fields, name }))
 				}
 			_ => {
 				ty = ty_of(rows, type_id, context)?
@@ -244,13 +299,22 @@ raw_payload = |rows, tag, context| match tag.payload {
 	_ => Err("${context}: a tag carries at most one payload; wrap several in a record")
 }
 
+is_record_payload : Payload -> Bool
+is_record_payload = |payload| match payload {
+	Fields(_) | RecordRef(_) => True
+	_ => False
+}
+
 union_decl : List(Row), Str, List(TagVariant) -> Try(Decl, Str)
 union_decl = |rows, name, variants| {
+	if variants.is_empty() {
+		return Err("Wire.${name} has no tags")
+	}
 	var $raw = []
 	var $json_names = []
 	for variant in variants {
 		context = "Wire.${name}.${variant.name}"
-		payload = raw_payload(rows, variant, context)?
+		payload = tag_payload(rows, variant, context)?
 		json = snake_case(variant.name)
 		if $json_names.contains(json) {
 			return Err("Wire.${name}: two tags have the JSON name \"${json}\"")
@@ -259,43 +323,48 @@ union_decl = |rows, name, variants| {
 		$raw = $raw.append({ json, name: variant.name, payload })
 	}
 	tags = $raw.sort_with(|a, b| compare_str(a.name, b.name))
-	all_bare = tags.all(|tag| tag.payload == NoPayload)
-	all_records = tags.all(
-		|tag| match tag.payload {
-			Fields(_) | RecordRef(_) => True
-			_ => False
-		},
-	)
-	any_anonymous = tags.any(
+	if tags.all(|tag| tag.payload == NoPayload) {
+		Ok(Union({ encoding: Enum, name, tags }))
+	} else if tags.all(|tag| is_record_payload(tag.payload)) {
+		for tag in tags {
+			fields = match tag.payload {
+				Fields(record) | RecordRef(record) => record.fields
+				_ => []
+			}
+			if fields.any(|field| field.name == "type") {
+				return Err("Wire.${name}.${tag.name}: a field named type collides with the union's type field")
+			}
+		}
+		Ok(Union({ encoding: Tagged, name, tags }))
+	} else if tags.any(
 		|tag| match tag.payload {
 			Fields(_) => True
 			_ => False
 		},
-	)
-	if all_bare {
-		Ok(Union({ encoding: Enum, name, tags }))
-	} else if all_records {
-		for tag in tags {
-			match tag.payload {
-				Fields(fields) =>
-					if fields.any(|field| field.name == "type") {
-						return Err("Wire.${name}.${tag.name}: a field named type collides with the union's type field")
-					}
-				_ => {}
-			}
-		}
-		Ok(Union({ encoding: Tagged, name, tags }))
-	} else if any_anonymous {
+	) {
 		Err("Wire.${name}: a structural record payload is allowed only when every tag of the union carries a record")
 	} else {
 		keyed = tags.map(
 			|tag| match tag.payload {
-				RecordRef(record) => { ..tag, payload: Value({ leaf: Named(record), lists: 0 }) }
+				RecordRef(record) => { ..tag, payload: Value({ leaf: Named(record.name), lists: 0 }) }
 				_ => tag
 			},
 		)
 		Ok(Union({ encoding: Keyed, name, tags: keyed }))
 	}
+}
+
+## The inclusive bounds of an integer kind, as decimal text.
+int_range : IntKind -> { max : Str, min : Str }
+int_range = |kind| match kind {
+	U8 => { min: "0", max: "255" }
+	U16 => { min: "0", max: "65535" }
+	U32 => { min: "0", max: "4294967295" }
+	U64 => { min: "0", max: "18446744073709551615" }
+	I8 => { min: "-128", max: "127" }
+	I16 => { min: "-32768", max: "32767" }
+	I32 => { min: "-2147483648", max: "2147483647" }
+	I64 => { min: "-9223372036854775808", max: "9223372036854775807" }
 }
 
 # ---------------------------------------------------------------------------
@@ -352,6 +421,215 @@ compare_str = |a, b| {
 
 quote : Str -> Str
 quote = |text| "\"${text}\""
+
+generated_note : Str
+generated_note = "GENERATED by glue/BindingsGlue.roc from shim/platform/Wire.roc. Do not edit; run scripts/regenerate.py."
+
+# ---------------------------------------------------------------------------
+# Emitter: schema/roc-pdf.schema.json
+# ---------------------------------------------------------------------------
+
+## A JSON value to print. `Num` holds number text verbatim.
+JsonOut := [Arr(List(JsonOut)), Bool(Bool), Num(Str), Obj(List({ key : Str, value : JsonOut })), Text(Str)]
+
+kv : Str, JsonOut -> { key : Str, value : JsonOut }
+kv = |key, value| { key, value }
+
+## A JSON string literal: `"` and `\` escaped, control characters as `\u00XX`.
+json_string : Str -> Str
+json_string = |text| {
+	bytes = text.to_utf8()
+	hex = "0123456789abcdef".to_utf8()
+	var $out = List.with_capacity(bytes.len() + 2)
+	$out = $out.append('"')
+	for byte in bytes {
+		if byte == '"' or byte == '\\' {
+			$out = $out.append('\\').append(byte)
+		} else if byte < 0x20 {
+			$out = $out.append('\\').append('u').append('0').append('0')
+			$out = $out.append(hex.get((byte // 16).to_u64()) ?? '0').append(hex.get((byte % 16).to_u64()) ?? '0')
+		} else {
+			$out = $out.append(byte)
+		}
+	}
+	Str.from_utf8_lossy($out.append('"'))
+}
+
+is_scalar : JsonOut -> Bool
+is_scalar = |value| match value {
+	Arr(_) | Obj(_) => False
+	_ => True
+}
+
+## Two-space indentation; an array of scalars stays on one line.
+render_json : JsonOut, Str -> Str
+render_json = |value, indent| match value {
+	Text(text) => json_string(text)
+	Num(text) => text
+	Bool(flag) => if flag "true" else "false"
+	Arr(items) =>
+		if items.is_empty() {
+			"[]"
+		} else if items.all(is_scalar) {
+			"[${Str.join_with(items.map(|item| render_json(item, indent)), ", ")}]"
+		} else {
+			inner = "${indent}  "
+			"[\n${Str.join_with(items.map(|item| "${inner}${render_json(item, inner)}"), ",\n")}\n${indent}]"
+		}
+	Obj(members) =>
+		if members.is_empty() {
+			"{}"
+		} else {
+			inner = "${indent}  "
+			"{\n${Str.join_with(members.map(|member| "${inner}${json_string(member.key)}: ${render_json(member.value, inner)}"), ",\n")}\n${indent}}"
+		}
+}
+
+json_type : Str -> { key : Str, value : JsonOut }
+json_type = |name| kv("type", Text(name))
+
+leaf_schema : Leaf -> JsonOut
+leaf_schema = |leaf| match leaf {
+	Str => Obj([json_type("string")])
+	Bool => Obj([json_type("boolean")])
+	Dec => Obj([json_type("number")])
+	Int(kind) => {
+		range = int_range(kind)
+		Obj([json_type("integer"), kv("minimum", Num(range.min)), kv("maximum", Num(range.max))])
+	}
+	Named(name) => Obj([kv("$ref", Text("#/$defs/${name}"))])
+}
+
+ty_schema : Ty -> JsonOut
+ty_schema = |ty| {
+	var $schema = leaf_schema(ty.leaf)
+	var $depth = ty.lists
+	while $depth > 0 {
+		$schema = Obj([json_type("array"), kv("items", $schema)])
+		$depth = $depth - 1
+	}
+	$schema
+}
+
+## A closed object: `leading` properties first (the `type` of a tagged
+## union), then the fields; optional fields are not required.
+object_schema : List({ key : Str, value : JsonOut }), List(Str), List(Field) -> JsonOut
+object_schema = |leading, leading_required, fields| {
+	properties = leading.concat(fields.map(|field| kv(field.name, ty_schema(field.ty))))
+	required = leading_required.concat(fields.keep_if(|field| !field.optional).map(|field| field.name))
+	required_member = if required.is_empty() [] else [kv("required", Arr(required.map(|name| Text(name))))]
+	Obj(
+		[json_type("object"), kv("properties", Obj(properties))]
+			.concat(required_member)
+			.append(kv("additionalProperties", Bool(False))),
+	)
+}
+
+tag_schema : UnionShape, Tag -> JsonOut
+tag_schema = |union, tag| match union.encoding {
+	Enum => Obj([kv("const", Text(tag.json))])
+	Tagged =>
+		match tag.payload {
+			Fields(record) | RecordRef(record) => object_schema([kv("type", Obj([kv("const", Text(tag.json))]))], ["type"], record.fields)
+			_ => Obj([kv("const", Text(tag.json))])
+		}
+	Keyed =>
+		match tag.payload {
+			Value(ty) => object_schema([], [], [{ name: tag.json, optional: False, ty }])
+			_ => Obj([kv("const", Text(tag.json))])
+		}
+}
+
+decl_schema : Decl -> JsonOut
+decl_schema = |decl| match decl {
+	Record(record) => object_schema([], [], record.fields)
+	Union(union) =>
+		match union.encoding {
+			Enum => Obj([json_type("string"), kv("enum", Arr(union.tags.map(|tag| Text(tag.json))))])
+			_ => Obj([kv("oneOf", Arr(union.tags.map(|tag| tag_schema(union, tag))))])
+		}
+}
+
+## The response in the plan's diagnostics shape, used only when the type
+## table has no `Wire.Response`.
+fallback_response : List(Decl)
+fallback_response = {
+	str = { leaf: Str, lists: 0 }
+	strs = { leaf: Str, lists: 1 }
+	required = |name, ty| { name, optional: False, ty }
+	[
+		Record(
+			{
+				name: "Diagnostic",
+				fields: [
+					required("clause_references", strs),
+					required("code", str),
+					required("details", strs),
+					required("feature", str),
+					required("message", str),
+					{ name: "path", optional: True, ty: str },
+					required("requirement_ids", strs),
+					required("stage", str),
+				],
+			},
+		),
+		Union(
+			{
+				encoding: Enum,
+				name: "ErrorKind",
+				tags: ["InvalidDocument", "InvalidRequest", "InvalidResource", "LimitExceeded", "UnsupportedFeature"].map(|tag| { json: snake_case(tag), name: tag, payload: NoPayload }),
+			},
+		),
+		Record(
+			{
+				name: "Response",
+				fields: [
+					required("diagnostics", { leaf: Named("Diagnostic"), lists: 1 }),
+					required("error", { leaf: Named("ErrorKind"), lists: 0 }),
+					required("truncated", { leaf: Bool, lists: 0 }),
+				],
+			},
+		),
+	]
+}
+
+## The declarations the schema describes: the model, plus the fixed response
+## when the type table lacks one.
+schema_decls : Model -> Try(List(Decl), Str)
+schema_decls = |model| {
+	names = model.decls.map(decl_name)
+	if !names.contains("Request") {
+		return Err("the type table has no Wire.Request, the root of the request schema")
+	}
+	if names.contains("Response") {
+		Ok(model.decls)
+	} else {
+		for decl in fallback_response {
+			if names.contains(decl_name(decl)) {
+				return Err("Wire.${decl_name(decl)} exists but Wire.Response does not; declare Wire.Response or rename it")
+			}
+		}
+		Ok(model.decls.concat(fallback_response).sort_with(|a, b| compare_str(decl_name(a), decl_name(b))))
+	}
+}
+
+## Draft 2020-12. The root validates a request; `#/$defs/Response` validates
+## a rejection response. Every wire type is a definition under `$defs`.
+emit_schema : Model -> Try(Str, Str)
+emit_schema = |model| {
+	decls = schema_decls(model)?
+	root = Obj(
+		[
+			kv("$schema", Text("https://json-schema.org/draft/2020-12/schema")),
+			kv("$comment", Text(generated_note)),
+			kv("title", Text("roc-pdf render request")),
+			kv("description", Text("A render request for the roc-pdf WebAssembly module. A rejection response validates against #/$defs/Response.")),
+			kv("$ref", Text("#/$defs/Request")),
+			kv("$defs", Obj(decls.map(|decl| kv(decl_name(decl), decl_schema(decl))))),
+		],
+	)
+	Ok("${render_json(root, "")}\n")
+}
 
 # ---------------------------------------------------------------------------
 # Emitter: shim/app/WireDecode.roc
@@ -428,17 +706,6 @@ allowed_list = |names| "[${Str.join_with(names.sort_with(compare_str).map(quote)
 field_names : List(Field) -> List(Str)
 field_names = |fields| fields.map(|field| field.name)
 
-find_record : Model, Str -> Try(List(Field), Str)
-find_record = |model, name| {
-	for decl in model.decls {
-		match decl {
-			Record(record) => if record.name == name return Ok(record.fields)
-			_ => {}
-		}
-	}
-	Err("Wire.${name} is not a record")
-}
-
 emit_record : Str, List(Field) -> List(Str)
 emit_record = |name, fields| {
 	fn_name = decoder_name(name)
@@ -471,8 +738,8 @@ emit_enum = |name, tags| {
 	.concat(["\t\t_ => Err(Decode.unknown_tag(path, name))", "\t}", "}", ""])
 }
 
-emit_tagged : Model, Str, List(Tag) -> Try(List(Str), Str)
-emit_tagged = |model, name, tags| {
+emit_tagged : Str, List(Tag) -> Try(List(Str), Str)
+emit_tagged = |name, tags| {
 	fn_name = decoder_name(name)
 	var $lines = [
 		"${fn_name} : JsonTree.Value, Str -> Try(Wire.${name}, Decode.Error)",
@@ -483,19 +750,17 @@ emit_tagged = |model, name, tags| {
 	]
 	for tag in tags {
 		arm = match tag.payload {
-			Fields(fields) =>
-				["\t\t${quote(tag.json)} => {", "\t\t\tDecode.only(members, path, ${allowed_list(field_names(fields).append("type"))})?"]
-					.concat(field_bindings(fields, "\t\t\t"))
-					.concat(["\t\t\tOk(${tag.name}(${record_literal(fields)}))", "\t\t}"])
-			RecordRef(record) => {
-				fields = find_record(model, record)?
+			Fields(record) =>
+				["\t\t${quote(tag.json)} => {", "\t\t\tDecode.only(members, path, ${allowed_list(field_names(record.fields).append("type"))})?"]
+					.concat(field_bindings(record.fields, "\t\t\t"))
+					.concat(["\t\t\tOk(${tag.name}(${record_literal(record.fields)}))", "\t\t}"])
+			RecordRef(record) =>
 				[
 					"\t\t${quote(tag.json)} => {",
-					"\t\t\tDecode.only(members, path, ${allowed_list(field_names(fields).append("type"))})?",
-					"\t\t\tOk(${tag.name}(${decoder_name(record)}_fields(members, path)?))",
+					"\t\t\tDecode.only(members, path, ${allowed_list(field_names(record.fields).append("type"))})?",
+					"\t\t\tOk(${tag.name}(${decoder_name(record.name)}_fields(members, path)?))",
 					"\t\t}",
 				]
-			}
 			_ => return Err("Wire.${name}.${tag.name}: internal error, a tagged union tag without a record")
 		}
 		$lines = $lines.concat(arm)
@@ -506,10 +771,17 @@ emit_tagged = |model, name, tags| {
 emit_keyed : Str, List(Tag) -> List(Str)
 emit_keyed = |name, tags| {
 	fn_name = decoder_name(name)
-	arms = tags.map(
+	# A known tag in the other form is a wrong type, not an unknown tag.
+	arms = tags.join_map(
 		|tag| match tag.payload {
-			Value(ty) => "\tKeyed(${quote(tag.json)}, payload) => Ok(${tag.name}(${ty_decode_call(ty, "payload", "Decode.child(path, ${quote(tag.json)})")}?))"
-			_ => "\tBare(${quote(tag.json)}) => Ok(${tag.name})"
+			Value(ty) => [
+				"\tKeyed(${quote(tag.json)}, payload) => Ok(${tag.name}(${ty_decode_call(ty, "payload", "Decode.child(path, ${quote(tag.json)})")}?))",
+				"\tBare(${quote(tag.json)}) => Err(Decode.wrong_type(path, ${quote("an object with the single key \\\"${tag.json}\\\"")}))",
+			]
+			_ => [
+				"\tBare(${quote(tag.json)}) => Ok(${tag.name})",
+				"\tKeyed(${quote(tag.json)}, _) => Err(Decode.wrong_type(path, ${quote("the string \\\"${tag.json}\\\"")}))",
+			]
 		},
 	)
 	[
@@ -518,6 +790,17 @@ emit_keyed = |name, tags| {
 	]
 	.concat(arms)
 	.concat(["\tBare(other) => Err(Decode.unknown_tag(path, other))", "\tKeyed(other, _) => Err(Decode.unknown_tag(path, other))", "}", ""])
+}
+
+decl_decoder : Decl -> Try(List(Str), Str)
+decl_decoder = |decl| match decl {
+	Record(record) => Ok(emit_record(record.name, record.fields))
+	Union(union) =>
+		match union.encoding {
+			Enum => Ok(emit_enum(union.name, union.tags))
+			Tagged => emit_tagged(union.name, union.tags)
+			Keyed => Ok(emit_keyed(union.name, union.tags))
+		}
 }
 
 emit_wire_decode : Model -> Try(Str, Str)
@@ -533,15 +816,7 @@ emit_wire_decode = |model| {
 				"",
 			],
 		)
-		body = match decl {
-			Record(record) => emit_record(record.name, record.fields)
-			Union(union) =>
-				match union.encoding {
-					Enum => emit_enum(union.name, union.tags)
-					Tagged => emit_tagged(model, union.name, union.tags)?
-					Keyed => emit_keyed(union.name, union.tags)
-				}
-		}
+		body = decl_decoder(decl)?
 		$bodies = $bodies.concat(body)
 	}
 	lines = [
@@ -562,49 +837,384 @@ emit_wire_decode = |model| {
 }
 
 # ---------------------------------------------------------------------------
-# Tests on a small fixture table
+# Tests on small fixture tables
 # ---------------------------------------------------------------------------
 
-fixture_row : TypeRepr -> Row
-fixture_row = |repr| { repr, shape_id: 0 }
+## A fixture table: row `i` has shape id `i`.
+table : List(TypeRepr) -> List(Row)
+table = |reprs| reprs.map_with_index(|repr, index| { repr, shape_id: index })
 
+fx_field : Str, U64 -> RecordField
+fx_field = |name, type_id| { is_padding: False, name, type_id }
+
+fx_record : Str, List(RecordField) -> TypeRepr
+fx_record = |name, fields| RocRecord({ anonymous: False, fields, name })
+
+fx_anon : List(RecordField) -> TypeRepr
+fx_anon = |fields| RocRecord({ anonymous: True, fields, name: "__AnonStruct_bb4c170b4eb0b433" })
+
+fx_union : Str, List(TagVariant) -> TypeRepr
+fx_union = |name, tags| RocTagUnion({ name, tags })
+
+fx_tag : Str, List(U64) -> TagVariant
+fx_tag = |name, payload| { name, payload }
+
+## `[Set(<id>), Unset]`.
+fx_optional : U64 -> TypeRepr
+fx_optional = |id| fx_union("SetOrUnset", [fx_tag("Set", [id]), fx_tag("Unset", [])])
+
+## A record `Wire.R` with one field `f` of the type at row 1.
+fx_field_of : TypeRepr -> Try(Model, Str)
+fx_field_of = |repr| build_model(table([fx_record("Wire.R", [fx_field("f", 1)]), repr]))
+
+scalar_ty : Leaf -> Ty
+scalar_ty = |leaf| { leaf, lists: 0 }
+
+rendered_decl_schema : Try(Model, Str) -> Str
+rendered_decl_schema = |model| match model {
+	Ok({ decls: [decl, ..] }) => render_json(decl_schema(decl), "")
+	_ => "no model"
+}
+
+# Naming helpers.
 expect snake_case("AccessibleArchiveWithFiles") == "accessible_archive_with_files"
 expect snake_case("Text") == "text"
 expect compare_str("body_rows", "caption") == Before
 expect nominal_name("Wire.Block") == Ok("Block")
 expect nominal_name("EndOrStart").is_err()
+expect nominal_name("Wire.Block.Inner") == Err("Wire.Block.Inner is nested; declare wire types directly inside Wire")
+expect json_string("a\"b\\c\n") == "\"a\\\"b\\\\c\\u000a\""
+expect int_range(I64) == { min: "-9223372036854775808", max: "9223372036854775807" }
+
+# Records: fields sorted by name, padding skipped, optionality, scalar kinds.
+expect {
+	rows = table(
+		[
+			fx_record("Wire.Column", [fx_field("width", 1), fx_field("align", 2), { is_padding: True, name: "_pad", type_id: 1 }]),
+			RocU32,
+			fx_optional(1),
+		],
+	)
+	build_model(rows) == Ok({ decls: [Record({ name: "Column", fields: [{ name: "align", optional: True, ty: scalar_ty(Int(U32)) }, { name: "width", optional: False, ty: scalar_ty(Int(U32)) }] })] })
+}
+
+expect fx_field_of(RocDec) == Ok({ decls: [Record({ name: "R", fields: [{ name: "f", optional: False, ty: scalar_ty(Dec) }] })] })
+expect fx_field_of(RocList(2)) == Err("Wire.R.f: type id 2 is outside the type table")
+
+expect {
+	rows = table([fx_record("Wire.R", [fx_field("f", 1)]), RocList(2), RocList(3), RocI64])
+	build_model(rows) == Ok({ decls: [Record({ name: "R", fields: [{ name: "f", optional: False, ty: { leaf: Int(I64), lists: 2 } }] })] })
+}
+
+# An optional field whose payload is a nominal union.
+expect {
+	rows = table([fx_record("Wire.R", [fx_field("f", 1)]), fx_optional(2), fx_union("Wire.Align", [fx_tag("Start", []), fx_tag("End", [])])])
+	build_model(rows)
+	== Ok(
+		{
+			decls: [
+				Union({ encoding: Enum, name: "Align", tags: [{ json: "end", name: "End", payload: NoPayload }, { json: "start", name: "Start", payload: NoPayload }] }),
+				Record({ name: "R", fields: [{ name: "f", optional: True, ty: scalar_ty(Named("Align")) }] }),
+			],
+		},
+	)
+}
+
+# Rows sharing a shape id are one declaration.
+expect {
+	rows = [{ repr: RocRecord({ anonymous: False, fields: [], name: "Wire.Empty" }), shape_id: 0 }, { repr: RocRecord({ anonymous: False, fields: [], name: "Wire.Empty" }), shape_id: 0 }]
+	build_model(rows) == Ok({ decls: [Record({ name: "Empty", fields: [] })] })
+}
+
+# Fail loudly, naming the type.
+expect fx_field_of(RocBox(0)) == Err("Wire.R.f: Box is not allowed in wire types; recurse through List")
+expect fx_field_of(RocErasedCallable(Opaque)) == Err("Wire.R.f: functions are not allowed in wire types")
+expect fx_field_of(RocUnknown("a")) == Err("Wire.R.f: unresolved type a; wire types take no type parameters")
+expect fx_field_of(RocF64) == Err("Wire.R.f: floating-point numbers are not allowed in wire types; use Dec")
+expect fx_field_of(RocF32) == Err("Wire.R.f: floating-point numbers are not allowed in wire types; use Dec")
+expect fx_field_of(RocI128) == Err("Wire.R.f: 128-bit integers are not allowed in wire types")
+expect fx_field_of(RocU128) == Err("Wire.R.f: 128-bit integers are not allowed in wire types")
+expect fx_field_of(RocUnit) == Err("Wire.R.f: the unit type {} is not allowed in wire types")
+expect fx_field_of(RocU8x16) == Err("Wire.R.f: vector types are not allowed in wire types")
+expect fx_field_of(fx_anon([])) == Err("Wire.R.f: a structural record is allowed only as a tag payload; declare it as a nominal type inside Wire")
+expect fx_field_of(fx_union("EndOrStart", [fx_tag("End", []), fx_tag("Start", [])])) == Err("Wire.R.f: EndOrStart is a structural or non-Wire type; declare it as a nominal type inside Wire")
+expect fx_field_of(fx_record("Other.Thing", [])) == Err("Wire.R.f: Other.Thing is a structural or non-Wire type; declare it as a nominal type inside Wire")
+expect fx_field_of(fx_union("SetOrUnset", [fx_tag("Set", [0, 0]), fx_tag("Unset", [])])) == Err("Wire.R.f: Set must carry exactly one payload")
+
+expect {
+	rows = table([fx_record("Wire.R", [fx_field("f", 1)]), RocList(2), fx_optional(3), RocStr])
+	build_model(rows) == Err("Wire.R.f: [Set(T), Unset] is allowed only as the type of a record field")
+}
+
+expect {
+	rows = table([fx_record("Wire.R", [fx_field("f", 1)]), fx_optional(2), fx_optional(3), RocStr])
+	build_model(rows) == Err("Wire.R.f: [Set(T), Unset] is allowed only as the type of a record field")
+}
+
+expect {
+	rows = table([fx_union("Wire.Shape", [fx_tag("Boxed", [1])]), RocBox(2), RocStr])
+	build_model(rows) == Err("Wire.Shape.Boxed: Box is not allowed in wire types; recurse through List")
+}
+
+expect {
+	rows = [{ repr: fx_record("Wire.Wrap", [fx_field("x", 2)]), shape_id: 0 }, { repr: fx_record("Wire.Wrap", [fx_field("x", 3)]), shape_id: 1 }, { repr: RocStr, shape_id: 2 }, { repr: RocU8, shape_id: 3 }]
+	build_model(rows) == Err("Wire.Wrap has more than one shape; wire types take no type parameters")
+}
+
+expect build_model(table([fx_record("Wire.", [])])) == Err("a wire type has an empty name")
+expect build_model(table([fx_union("Wire.Never", [])])) == Err("Wire.Never has no tags")
+
+# Union encodings.
+expect {
+	rows = table([fx_union("Wire.Width", [fx_tag("Share", [1]), fx_tag("Content", [])]), RocU16])
+	build_model(rows) == Ok({ decls: [Union({ encoding: Keyed, name: "Width", tags: [{ json: "content", name: "Content", payload: NoPayload }, { json: "share", name: "Share", payload: Value(scalar_ty(Int(U16))) }] })] })
+}
+
+expect {
+	# A Tagged union mixing an anonymous payload (named after its tag) and a
+	# nominal record (fields resolved).
+	rows = table(
+		[
+			fx_union("Wire.Block", [fx_tag("Title", [1]), fx_tag("Table", [3])]),
+			fx_anon([fx_field("text", 2)]),
+			RocStr,
+			fx_record("Wire.Table", [fx_field("caption", 2)]),
+		],
+	)
+	caption = [{ name: "caption", optional: False, ty: scalar_ty(Str) }]
+	build_model(rows)
+	== Ok(
+		{
+			decls: [
+				Union(
+					{
+						encoding: Tagged,
+						name: "Block",
+						tags: [
+							{ json: "table", name: "Table", payload: RecordRef({ name: "Table", fields: caption }) },
+							{ json: "title", name: "Title", payload: Fields({ name: "Title", fields: [{ name: "text", optional: False, ty: scalar_ty(Str) }] }) },
+						],
+					},
+				),
+				Record({ name: "Table", fields: caption }),
+			],
+		},
+	)
+}
+
+expect {
+	# A nominal record in a Keyed union is a plain value.
+	rows = table([fx_union("Wire.Fill", [fx_tag("Solid", [1]), fx_tag("NoFill", [])]), fx_record("Wire.Color", [])])
+	match build_model(rows) {
+		Ok({ decls: [_, Union(union)] }) => union.tags == [{ json: "no_fill", name: "NoFill", payload: NoPayload }, { json: "solid", name: "Solid", payload: Value(scalar_ty(Named("Color"))) }]
+		_ => False
+	}
+}
+
+expect {
+	rows = table([fx_union("Wire.Mixed", [fx_tag("Note", [1]), fx_tag("Plain", [])]), fx_anon([])])
+	build_model(rows) == Err("Wire.Mixed: a structural record payload is allowed only when every tag of the union carries a record")
+}
+
+expect {
+	rows = table([fx_union("Wire.Pair", [fx_tag("Two", [1, 1])]), RocStr])
+	build_model(rows) == Err("Wire.Pair.Two: a tag carries at most one payload; wrap several in a record")
+}
+
+expect {
+	rows = table([fx_union("Wire.Clash", [fx_tag("AB", []), fx_tag("A_b", [])])])
+	build_model(rows) == Err("Wire.Clash: two tags have the JSON name \"a_b\"")
+}
+
+expect {
+	rows = table([fx_union("Wire.Block", [fx_tag("Title", [1])]), fx_anon([fx_field("type", 2)]), RocStr])
+	build_model(rows) == Err("Wire.Block.Title: a field named type collides with the union's type field")
+}
+
+expect {
+	rows = table([fx_union("Wire.Block", [fx_tag("Table", [1])]), fx_record("Wire.Table", [fx_field("type", 2)]), RocStr])
+	build_model(rows) == Err("Wire.Block.Table: a field named type collides with the union's type field")
+}
+
+expect {
+	rows = table([fx_union("Wire.Block", [fx_tag("Title", [2])]), fx_union("Wire.Furniture", [fx_tag("Title", [2])]), fx_anon([])])
+	build_model(rows) == Err("Wire.Furniture.Title: its record payload is named Title, which Wire.Block.Title also uses; rename the tag or declare the payload as a nominal record")
+}
+
+expect {
+	rows = table([fx_union("Wire.Cell", [fx_tag("Header", [2])]), fx_record("Wire.Header", []), fx_anon([])])
+	build_model(rows) == Err("Wire.Cell.Header: its record payload is named Header, which Wire.Header also uses; rename the tag or declare the payload as a nominal record")
+}
+
+# Decoder emitter.
 expect ty_decoder({ leaf: Named("Row"), lists: 2 }) == "|v1, p1| Decode.list(v1, p1, |v2, p2| Decode.list(v2, p2, decode_row))"
+expect ty_decode_call({ leaf: Dec, lists: 0 }, "payload", "p") == "Decode.dec(payload, p)"
 
 expect {
-	rows = [
-		{ repr: RocRecord({ anonymous: False, fields: [{ is_padding: False, name: "width", type_id: 1 }, { is_padding: False, name: "align", type_id: 2 }], name: "Wire.Column" }), shape_id: 0 },
-		{ repr: RocU32, shape_id: 1 },
-		{ repr: RocTagUnion({ name: "SetOrUnset", tags: [{ name: "Set", payload: [1] }, { name: "Unset", payload: [] }] }), shape_id: 2 },
-	]
-	build_model(rows) == Ok({ decls: [Record({ name: "Column", fields: [{ name: "align", optional: True, ty: { leaf: Int(U32), lists: 0 } }, { name: "width", optional: False, ty: { leaf: Int(U32), lists: 0 } }] })] })
+	fields = [{ name: "amount", optional: False, ty: scalar_ty(Dec) }, { name: "note", optional: True, ty: { leaf: Str, lists: 1 } }]
+	Str.join_with(emit_record("Line", fields), "\n")
+	== Str.join_with(
+		[
+			"decode_line : JsonTree.Value, Str -> Try(Wire.Line, Decode.Error)",
+			"decode_line = |value, path| {",
+			"\tmembers = Decode.members(value, path)?",
+			"\tDecode.only(members, path, [\"amount\", \"note\"])?",
+			"\tdecode_line_fields(members, path)",
+			"}",
+			"",
+			"decode_line_fields : List(JsonTree.Member), Str -> Try(Wire.Line, Decode.Error)",
+			"decode_line_fields = |members, path| {",
+			"\tf_amount = Decode.required(members, path, \"amount\", Decode.dec)?",
+			"\tf_note = Decode.optional(members, path, \"note\", |v1, p1| Decode.list(v1, p1, Decode.str))?",
+			"\tOk({ amount: f_amount, note: f_note })",
+			"}",
+			"",
+		],
+		"\n",
+	)
 }
 
 expect {
-	rows = [
-		{ repr: RocTagUnion({ name: "Wire.Shape", tags: [{ name: "Box", payload: [1] }] }), shape_id: 0 },
-		{ repr: RocBox(2), shape_id: 1 },
-		fixture_row(RocStr),
+	tags = [{ json: "content", name: "Content", payload: NoPayload }, { json: "share", name: "Share", payload: Value(scalar_ty(Int(U16))) }]
+	emit_keyed("Width", tags)
+	== [
+		"decode_width : JsonTree.Value, Str -> Try(Wire.Width, Decode.Error)",
+		"decode_width = |value, path| match Decode.keyed(value, path)? {",
+		"\tBare(\"content\") => Ok(Content)",
+		"\tKeyed(\"content\", _) => Err(Decode.wrong_type(path, \"the string \\\"content\\\"\"))",
+		"\tKeyed(\"share\", payload) => Ok(Share(Decode.u16(payload, Decode.child(path, \"share\"))?))",
+		"\tBare(\"share\") => Err(Decode.wrong_type(path, \"an object with the single key \\\"share\\\"\"))",
+		"\tBare(other) => Err(Decode.unknown_tag(path, other))",
+		"\tKeyed(other, _) => Err(Decode.unknown_tag(path, other))",
+		"}",
+		"",
 	]
-	build_model(rows).is_err()
 }
 
 expect {
-	rows = [
-		{ repr: RocRecord({ anonymous: False, fields: [{ is_padding: False, name: "align", type_id: 1 }], name: "Wire.Column" }), shape_id: 0 },
-		{ repr: RocTagUnion({ name: "EndOrStart", tags: [{ name: "End", payload: [] }, { name: "Start", payload: [] }] }), shape_id: 1 },
-	]
-	build_model(rows) == Err("Wire.Column.align: EndOrStart is a structural or non-Wire type; declare it as a nominal type inside Wire")
+	tags = [{ json: "title", name: "Title", payload: Fields({ name: "Title", fields: [{ name: "text", optional: False, ty: scalar_ty(Str) }] }) }]
+	match emit_tagged("Block", tags) {
+		Ok(lines) => lines.contains("\t\t\tDecode.only(members, path, [\"text\", \"type\"])?") and lines.contains("\t\t_ => Err(Decode.unknown_tag(Decode.child(path, \"type\"), tag))")
+		Err(_) => False
+	}
+}
+
+# Schema emitter.
+expect rendered_decl_schema(fx_field_of(RocU8)) == "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"f\": {\n      \"type\": \"integer\",\n      \"minimum\": 0,\n      \"maximum\": 255\n    }\n  },\n  \"required\": [\"f\"],\n  \"additionalProperties\": false\n}"
+expect rendered_decl_schema(fx_field_of(RocDec)).contains("\"f\": {\n      \"type\": \"number\"\n    }")
+expect {
+	# An optional field is not required; with no required field there is no
+	# `required` keyword.
+	model = build_model(table([fx_record("Wire.R", [fx_field("f", 1)]), fx_optional(2), RocStr]))
+	rendered_decl_schema(model) == "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"f\": {\n      \"type\": \"string\"\n    }\n  },\n  \"additionalProperties\": false\n}"
 }
 
 expect {
-	rows = [
-		{ repr: RocTagUnion({ name: "Wire.Width", tags: [{ name: "Content", payload: [] }, { name: "Share", payload: [1] }] }), shape_id: 0 },
-		{ repr: RocU16, shape_id: 1 },
-	]
-	build_model(rows) == Ok({ decls: [Union({ encoding: Keyed, name: "Width", tags: [{ json: "content", name: "Content", payload: NoPayload }, { json: "share", name: "Share", payload: Value({ leaf: Int(U16), lists: 0 }) }] })] })
+	model = build_model(table([fx_record("Wire.R", [fx_field("f", 1)]), RocList(2), fx_record("Wire.Row", [])]))
+	rendered_decl_schema(model).contains("\"f\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"$ref\": \"#/$defs/Row\"\n      }\n    }")
 }
+
+expect {
+	model = build_model(table([fx_union("Wire.Align", [fx_tag("Start", []), fx_tag("End", [])])]))
+	rendered_decl_schema(model) == "{\n  \"type\": \"string\",\n  \"enum\": [\"end\", \"start\"]\n}"
+}
+
+expect {
+	model = build_model(table([fx_union("Wire.Width", [fx_tag("Share", [1]), fx_tag("Content", [])]), RocU16]))
+	rendered_decl_schema(model)
+	== Str.join_with(
+		[
+			"{",
+			"  \"oneOf\": [",
+			"    {",
+			"      \"const\": \"content\"",
+			"    },",
+			"    {",
+			"      \"type\": \"object\",",
+			"      \"properties\": {",
+			"        \"share\": {",
+			"          \"type\": \"integer\",",
+			"          \"minimum\": 0,",
+			"          \"maximum\": 65535",
+			"        }",
+			"      },",
+			"      \"required\": [\"share\"],",
+			"      \"additionalProperties\": false",
+			"    }",
+			"  ]",
+			"}",
+		],
+		"\n",
+	)
+}
+
+expect {
+	model = build_model(table([fx_union("Wire.Block", [fx_tag("Title", [1])]), fx_anon([fx_field("text", 2), fx_field("level", 3)]), RocStr, fx_optional(4), RocI8]))
+	rendered_decl_schema(model)
+	== Str.join_with(
+		[
+			"{",
+			"  \"oneOf\": [",
+			"    {",
+			"      \"type\": \"object\",",
+			"      \"properties\": {",
+			"        \"type\": {",
+			"          \"const\": \"title\"",
+			"        },",
+			"        \"level\": {",
+			"          \"type\": \"integer\",",
+			"          \"minimum\": -128,",
+			"          \"maximum\": 127",
+			"        },",
+			"        \"text\": {",
+			"          \"type\": \"string\"",
+			"        }",
+			"      },",
+			"      \"required\": [\"type\", \"text\"],",
+			"      \"additionalProperties\": false",
+			"    }",
+			"  ]",
+			"}",
+		],
+		"\n",
+	)
+}
+
+expect {
+	# The request is the root; without Wire.Response the fixed response
+	# definitions are added.
+	match build_model(table([fx_record("Wire.Request", [])])) {
+		Ok(model) =>
+			match emit_schema(model) {
+				Ok(schema) =>
+					schema.starts_with("{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",")
+					and schema.contains("\"$ref\": \"#/$defs/Request\",")
+					and schema.contains("    \"Response\": {")
+					and schema.contains("\"required\": [\"clause_references\", \"code\", \"details\", \"feature\", \"message\", \"requirement_ids\", \"stage\"]")
+					and schema.contains("\"enum\": [\"invalid_document\", \"invalid_request\", \"invalid_resource\", \"limit_exceeded\", \"unsupported_feature\"]")
+					and schema.ends_with("}\n")
+				Err(_) => False
+			}
+		Err(_) => False
+	}
+}
+
+expect {
+	match build_model(table([fx_record("Wire.Request", []), fx_record("Wire.Response", [])])) {
+		Ok(model) =>
+			match emit_schema(model) {
+				Ok(schema) => !schema.contains("ErrorKind") and schema.contains("    \"Response\": {")
+				Err(_) => False
+			}
+		Err(_) => False
+	}
+}
+
+expect {
+	match build_model(table([fx_record("Wire.Request", []), fx_record("Wire.Diagnostic", [])])) {
+		Ok(model) => emit_schema(model) == Err("Wire.Diagnostic exists but Wire.Response does not; declare Wire.Response or rename it")
+		Err(_) => False
+	}
+}
+
+expect emit_schema({ decls: [] }) == Err("the type table has no Wire.Request, the root of the request schema")

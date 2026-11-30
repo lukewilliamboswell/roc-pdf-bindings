@@ -82,7 +82,7 @@ the request JSON and the resources. They are the render's arguments, live
 from `rp_render` to its end, so excluding them would let a caller hold far
 more than the cap. If they alone exceed the cap, `rp_render` traps before
 any Roc code runs. The cap bounds live bytes, not the module's linear memory,
-which also holds the 8 MiB stack and the static data (17.4 MB at start) and
+which also holds the 8 MiB stack and the static data (25 MiB at start) and
 which the allocator can grow somewhat past live bytes. Linear memory never
 shrinks; the wrappers replace an instance whose memory has grown past a
 threshold.

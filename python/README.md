@@ -21,16 +21,16 @@ limitations](#known-limitations). Every type and field is listed in the
 
 ## Install
 
-The package is not on PyPI yet. Install the wheel a release or CI run
-builds (the `roc_pdf-wheel` artifact); pip fetches wasmtime from PyPI:
+Download the `.whl` from the
+[latest GitHub release](https://github.com/lukewilliamboswell/roc-pdf-bindings/releases/latest)
+and install it. Pip fetches wasmtime from PyPI.
 
 ```sh
-pip install ./roc_pdf-0.1.0-py3-none-any.whl
+python -m pip install ./roc_pdf-0.1.0-py3-none-any.whl
 ```
 
-Once it is published, `pip install roc-pdf` will install the same package.
 It needs CPython 3.11 or later on a platform wasmtime publishes wheels for,
-and the wheel is about 7.2 MB.
+and the wheel is about 11 MB.
 
 ## A first document
 
@@ -431,9 +431,8 @@ Roc compiler that built the module and the module's SHA-256.
 
 ## Known limitations
 
-- **Size.** The module is about 22.5 MB (the wheel 7.2 MB) because it
-  carries roc-pdf's packaged font families and Unicode tables. Moving the
-  packaged fonts out of the module is planned.
+- **Size.** The 30 MB module includes roc-pdf's packaged font families and
+  Unicode tables. Moving the packaged fonts out of the module is planned.
 - **Facade coverage.** The wire format covers roc-pdf's flow documents.
   Fixed-page documents and form fields, the rendering report, and
   registering the packaged faces beside your own fonts are deferred;
@@ -443,7 +442,7 @@ Roc compiler that built the module and the module's SHA-256.
 - **Known roc-pdf defects.** Some invalid documents, such as an empty
   title block or extreme lengths, are reported as a `PdfInternalError`
   instead of a diagnostic, and a few crash the render with an internal
-  error. Each is a roc-pdf 0.6.0 defect, listed with a reproducer in
+  error. Reproducers for these upstream defects are listed in
   [`fuzz/known.json`](https://github.com/lukewilliamboswell/roc-pdf-bindings/blob/main/fuzz/known.json).
 
 ## Licence

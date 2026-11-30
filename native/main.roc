@@ -1,6 +1,6 @@
 app [main!] {
 	pf: platform "https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst",
-	pdf: "https://github.com/lukewilliamboswell/roc-pdf/releases/download/0.6.0/92FuzV6jfMirJt255b2HbswRf1xgAX7XFQQ6DdYosc5J.tar.zst",
+	pdf: "https://github.com/lukewilliamboswell/roc-pdf/releases/download/0.7.0/92FuzV6jfMirJt255b2HbswRf1xgAX7XFQQ6DdYosc5J.tar.zst",
 	arabic_invoice: "examples/arabic-invoice/package.roc",
 	invoice_with_data: "examples/invoice-with-data/package.roc",
 	pilot_findings: "examples/pilot-findings/package.roc",

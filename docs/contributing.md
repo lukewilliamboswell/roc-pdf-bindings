@@ -24,7 +24,8 @@ they are built this way, the versioning rules and the roadmap are in
 
 The scripts use `$ROC` or `roc` on `PATH`, and `$ZIG` or `zig` on `PATH`, and
 refuse a compiler whose version differs from the pin. The package URLs in
-`shim/app/main.roc` and `native/main.roc` must equal the pinned ones.
+`shim/app/main.roc`, `native/main.roc` and the native example packages must
+equal the pinned ones.
 
 Local setup:
 
@@ -642,7 +643,7 @@ render, and the resources stay live while the PDF that embeds them is built.
 Buffers allocated before `rp_render` are not capped as they are allocated,
 since the cap is not known yet; `rp_render` traps with kind 1 before running
 Roc if they already exceed it. The cap bounds live bytes, not linear memory,
-which starts at 17.4 MB (the 8 MiB stack and the static data) and which the
+which starts at 25 MiB (the 8 MiB stack and the static data) and which the
 allocator may grow past live bytes through fragmentation. The
 host's own bookkeeping (pending buffers, the resource table and its names) is
 not counted; it is proportional to the number of resources.
@@ -705,11 +706,9 @@ allocation past the cap (kind 1), and resource names and bytes arriving
 intact. The host suite runs both harnesses on the checked build and the
 probe.
 
-Measured on an Apple Silicon laptop, Node 23.9 and wasmtime 51, for the
-skeleton: linear memory 19,136,512 bytes after the first render and after the
-1,000th, peak live heap 471,456 bytes, 0 live allocations after every
-`rp_reset`, and about 2 ms per render in both runtimes. The checked build
-gives the same figures.
+On Apple Silicon with Node 23.9 and wasmtime 51, the skeleton uses 27,852,800
+bytes of linear memory after both the first and 1,000th renders. The peak live
+Roc heap is 471,456 bytes, and every `rp_reset` leaves zero live allocations.
 
 ## npm package
 
@@ -803,7 +802,7 @@ the committed `package-lock.json`.
 
 The published files are exactly: `dist/**/*.js` and `dist/**/*.d.ts` for
 each module of `src/`, `dist/roc_pdf.wasm`, `README.md`, `LICENSE`,
-`licenses/*` and `package.json`. The tarball is about 7.2 MB (22.7 MB
+`licenses/*` and `package.json`. The tarball is about 11.2 MB (30.4 MB
 unpacked).
 
 ### Tests
@@ -863,7 +862,7 @@ roc_pdf-<version>.dist-info/METADATA  RECORD  WHEEL  licenses/LICENSE
 roc_pdf-<version>.dist-info/licenses/licenses/<every file of licenses/>
 ```
 
-The wheel is about 7.2 MB, the deflated 22.5 MB module.
+The wheel is about 11.3 MB, mostly the compressed 30.3 MB module.
 
 ### Lifecycle
 
@@ -1109,7 +1108,7 @@ record the minimized reproducer in `fuzz/known/` and `fuzz/known.json`
 (under `internal` by feature, or `traps`); otherwise fix the shim and turn
 the reproducer into a rejection or corpus case.
 
-`fuzz/known.json` lists the roc-pdf 0.6.0 defects the fuzzer meets
+`fuzz/known.json` lists the roc-pdf defects the fuzzer meets
 (roc-pdf#130 to #133), each with its reproducer, all confirmed by a
 native render. Eight authoring mistakes end in `internal` rather than an
 authoring diagnostic: an empty title block, a small title leading inside

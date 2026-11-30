@@ -6,8 +6,27 @@ JavaScript and Python bindings for
 same bytes native roc-pdf produces for the same document.
 
 **Status: experimental, 0.x.** The packages follow roc-pdf's `0.x` facade
-and may change in any minor release. They are not on npm or PyPI yet; each
-release attaches the npm tarball and the Python wheel.
+and may change in any minor release.
+
+## Install
+
+Download the npm tarball or Python wheel from the
+[latest GitHub release](https://github.com/lukewilliamboswell/roc-pdf-bindings/releases/latest).
+Both packages include the WebAssembly renderer and can be installed without
+Roc or Zig.
+
+```sh
+# JavaScript and TypeScript
+npm install ./roc-pdf-0.1.0.tgz
+
+# Python
+python -m pip install ./roc_pdf-0.1.0-py3-none-any.whl
+```
+
+Use the filename you downloaded. The JavaScript package has no runtime
+dependencies. For Python, pip installs `wasmtime` as a dependency.
+
+## Documentation
 
 - **Guides:** [JavaScript and TypeScript](npm/README.md) (Node 20 and
   later, Deno, Bun, browsers) and [Python](python/README.md) (CPython 3.11

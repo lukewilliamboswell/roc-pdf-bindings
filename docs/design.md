@@ -99,9 +99,8 @@ refactor.
 
 ## Evidence
 
-The questions that could have changed the design were settled by
-experiment in November 2026, on Roc 0.1.0-RC2 and the pinned nightly, Zig
-0.17.1, Node 23.9 and wasmtime 41 and 51:
+The November 2026 experiments used Roc 0.1.0-RC2 and the original nightly
+pin, Zig 0.17.1, Node 23.9 and wasmtime 41 and 51.
 
 | Question | Finding |
 | --- | --- |
@@ -114,6 +113,10 @@ experiment in November 2026, on Roc 0.1.0-RC2 and the pinned nightly, Zig
 | Is the stack enough? | The engines' native stacks bind before the 8 MiB shadow stack, which sets the `max_json_depth` ceiling of 256 ([limits.md](limits.md#the-stack)). |
 | Do Python threads scale? | Yes: renders release the GIL, giving 2.7 times one thread's throughput on 4 threads and 4.0 times on 8. |
 | Can diagnostics point into the request? | Yes: roc-pdf's authored paths translate to JSON Pointers by walking the request. |
+
+The compiler update for roc-pdf 0.7.0 increased the WebAssembly data section
+from about 8.4 MB to 16.2 MB. The module is now about 30.3 MB raw and 11 MB
+packed.
 
 ## Assumptions
 

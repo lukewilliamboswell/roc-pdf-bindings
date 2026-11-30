@@ -20,16 +20,16 @@ in the [wire type reference](https://github.com/lukewilliamboswell/roc-pdf-bindi
 
 ## Install
 
-The package is not on the npm registry yet. Install the tarball a release
-or CI run builds (the `roc-pdf-npm` artifact), for example:
+Download the `.tgz` from the
+[latest GitHub release](https://github.com/lukewilliamboswell/roc-pdf-bindings/releases/latest)
+and install it from your project directory:
 
 ```sh
 npm install ./roc-pdf-0.1.0.tgz
 ```
 
-Once it is published, `npm install roc-pdf` will install the same package.
 It is an ES module with bundled TypeScript types, and it carries
-`roc_pdf.wasm` (about 22.5 MB, 7.2 MB packed) beside its JavaScript.
+`roc_pdf.wasm` (about 30 MB, 11 MB packed) beside its JavaScript.
 
 ## A first document
 
@@ -424,9 +424,8 @@ compiler that built the module and the module's SHA-256.
 
 ## Known limitations
 
-- **Size.** The module is about 22.5 MB (7.2 MB packed) because it carries
-  roc-pdf's packaged font families and Unicode tables. Moving the packaged
-  fonts out of the module is planned.
+- **Size.** The module includes roc-pdf's packaged font families and Unicode
+  tables. Moving the packaged fonts out of the module is planned.
 - **Facade coverage.** The wire format covers roc-pdf's flow documents.
   Fixed-page documents and form fields, the rendering report, and
   registering the packaged faces beside your own fonts are deferred;
@@ -437,7 +436,7 @@ compiler that built the module and the module's SHA-256.
 - **Known roc-pdf defects.** Some invalid documents, such as an empty
   title block or extreme lengths, are reported as a `PdfInternalError`
   instead of a diagnostic, and a few crash the render with an internal
-  error. Each is a roc-pdf 0.6.0 defect, listed with a reproducer in
+  error. Reproducers for these upstream defects are listed in
   [`fuzz/known.json`](https://github.com/lukewilliamboswell/roc-pdf-bindings/blob/main/fuzz/known.json).
 
 ## Licence

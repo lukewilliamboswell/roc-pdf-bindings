@@ -23,7 +23,14 @@ CACHE = ROOT / "build" / "cache"
 
 # Files that pin a package URL, which must agree with pins.json.
 URL_PINS = {
-    "roc_pdf": ["shim/app/main.roc", "native/main.roc"],
+    "roc_pdf": [
+        "shim/app/main.roc",
+        "native/main.roc",
+        *sorted(
+            path.relative_to(ROOT).as_posix()
+            for path in (ROOT / "native" / "examples").glob("*/package.roc")
+        ),
+    ],
     "roc_parser": ["shim/app/main.roc"],
     "basic_cli": ["native/main.roc"],
 }

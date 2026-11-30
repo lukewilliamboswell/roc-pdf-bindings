@@ -1,9 +1,9 @@
 {
   "roc": {
-    "nightly": "nightly-2026-11-25-d5a4f1e",
-    "commit": "d5a4f1e9e128359a8d4d3caea40fe3ba7e6eb1e2",
+    "nightly": "nightly-2026-11-27-f79ae91",
+    "commit": "f79ae91d2f6aa4a25df8b96096d6bb8d7f6388e0",
     "zig_glue": {
-      "url": "https://raw.githubusercontent.com/roc-lang/roc/d5a4f1e9e128359a8d4d3caea40fe3ba7e6eb1e2/src/glue/src/ZigGlue.roc",
+      "url": "https://raw.githubusercontent.com/roc-lang/roc/f79ae91d2f6aa4a25df8b96096d6bb8d7f6388e0/src/glue/src/ZigGlue.roc",
       "sha256": "e32e682a3e64c4c73302f177ed110e98f1eda5e1689da8a2b2315af2776f1263"
     }
   },
@@ -21,8 +21,8 @@
     }
   },
   "roc_pdf": {
-    "version": "0.6.0",
-    "url": "https://github.com/lukewilliamboswell/roc-pdf/releases/download/0.6.0/92FuzV6jfMirJt255b2HbswRf1xgAX7XFQQ6DdYosc5J.tar.zst",
+    "version": "0.7.0",
+    "url": "https://github.com/lukewilliamboswell/roc-pdf/releases/download/0.7.0/92FuzV6jfMirJt255b2HbswRf1xgAX7XFQQ6DdYosc5J.tar.zst",
     "sha256": "b30f5b13fd29ac2efd6ea9409b182c29e3fe75d5ecbf4c292b3b4192e5392aa2"
   },
   "roc_parser": {

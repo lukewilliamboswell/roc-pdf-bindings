@@ -25,8 +25,8 @@ const default_max_memory_bytes: u32 = 1024 * 1024 * 1024;
 
 /// The largest `max_json_depth` a caller may pass. The parser does not
 /// recurse, but the decoder and roc-pdf do, once per level of the document:
-/// sections nested to depth 256 take about 250 KiB of the engine's native
-/// stack, half of wasmtime's default 512 KiB (docs/limits.md). A larger
+/// sections nested to depth 256 take 382 KiB of the engine's native stack
+/// on x86-64, three quarters of wasmtime's default 512 KiB (docs/limits.md). A larger
 /// override is refused with a protocol trap, never lowered.
 const max_json_depth_ceiling: u32 = 256;
 

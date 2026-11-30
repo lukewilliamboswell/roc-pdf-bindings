@@ -77,7 +77,7 @@ warning.
 - `fuzz` (Linux) downloads the same artifact and runs the `coverage` and
   `fuzz` suites. On a failure it uploads the fuzzer's reproducers as the
   artifact `fuzz-findings`.
-- `npm` (Linux, macOS, Windows; Node 20 and 24) and `npm-runtimes` (Linux;
+- `npm` (Linux, macOS, Windows; Node 22 and 24) and `npm-runtimes` (Linux;
   Deno, Bun and the runner's Google Chrome, headless) download the same
   artifact and run `scripts/test.py --suite npm` with one `--npm-runtime`
   each: they build the package around the module, type-check it, check the
@@ -715,7 +715,7 @@ Roc heap is 471,456 bytes, and every `rp_reset` leaves zero live allocations.
 `npm/` is the `roc-pdf` npm package (a working name): an ES module with
 bundled `.d.ts` types, no runtime dependencies, and `roc_pdf.wasm` inside
 it. Its user guide is [`npm/README.md`](../npm/README.md). It targets
-Node 20 and later, Deno, Bun and current browsers. Its version equals the
+Node 22 and later, Deno, Bun and current browsers. Its version equals the
 Python package's ([design.md](design.md#versions)); `scripts/build.mjs`
 refuses a disagreement.
 
@@ -1069,7 +1069,11 @@ it. All 433 items of the 110 request types are covered.
 `fuzz/fuzz.py` drives the built module through the raw ABI from Python
 with wasmtime. It compiles the module once and reuses one instance,
 resetting it after every input and replacing it after a trap or once its
-memory passes 128 MiB, as a wrapper does. Both targets are seeded from the
+memory passes 128 MiB, as a wrapper does. Its timeout uses wasmtime's epoch
+interruption, which makes every frame larger, so it raises `max_wasm_stack`
+from the default 512 KiB by the same factor, to 720 KiB: a request fits the
+fuzzer's stack when it fits the wrappers' default one
+([limits.md](limits.md#the-stack)). Both targets are seeded from the
 corpus requests, the acceptance cases and the rejection cases:
 
 - `bytes` feeds arbitrary bytes to the parser and the decoder: seeds

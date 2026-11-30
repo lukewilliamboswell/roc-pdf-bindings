@@ -217,7 +217,8 @@ def main(argv: list[str]) -> int:
     trap("an unknown rp_heap_stat", "protocol", lambda raw: raw.call("rp_heap_stat", 3))
 
     # A trap the host does not raise, here an engine stack too small for the
-    # deepest request the ceiling allows (about 250 KiB), is reported as
+    # deepest request the ceiling allows (244 KiB on arm64, 382 KiB on
+    # x86-64), is reported as
     # unclassified.
     small_stack = wasmtime.Config()
     small_stack.max_wasm_stack = 64 * 1024

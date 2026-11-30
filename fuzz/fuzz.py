@@ -77,6 +77,13 @@ CI_ITERATIONS = {"bytes": 30000, "render": 6000}
 # points of zero, far beyond any page. A run without --ci does not, and
 # finds them.
 CI_LENGTH_BOUND = 1_000_000
+# The timeout needs epoch interruption, whose checks make every wasm frame
+# larger: the deepest request the depth ceiling allows needs 382 KiB of
+# wasmtime stack without them and 538 KiB with them on x86-64 (244 and
+# 336 KiB on arm64; docs/limits.md, "The stack"). The wrappers run without
+# them on wasmtime's default 512 KiB, so the fuzzer scales that default by
+# the same factor, 1.41, to fit what the wrappers fit and no more.
+MAX_WASM_STACK = 720 * 1024
 
 
 # ---------------------------------------------------------------------------
@@ -90,6 +97,7 @@ class Module:
     def __init__(self, path: Path, timeout: float) -> None:
         config = wasmtime.Config()
         config.epoch_interruption = True
+        config.max_wasm_stack = MAX_WASM_STACK
         self.engine = wasmtime.Engine(config)
         self.module = wasmtime.Module.from_file(self.engine, str(path))
         self.timeout = timeout

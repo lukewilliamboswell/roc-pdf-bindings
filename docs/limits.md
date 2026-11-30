@@ -104,20 +104,35 @@ The decoder and roc-pdf recurse once per level of the document they walk.
 The smallest wasmtime stack each request at the ceiling needs, measured with
 wasmtime 51:
 
-| Request nested to `max_json_depth` 256 | Native stack |
-| --- | --- |
-| 253 nested arrays as the `title` (rejected by the decoder at the top) | under 8 KiB |
-| 125 nested `strong` inlines in a `rich_paragraph` | about 92 KiB |
-| 126 nested `section` blocks | about 250 KiB |
+| Request nested to `max_json_depth` 256 | arm64 | x86-64 |
+| --- | --- | --- |
+| 125 nested `strong` inlines in a `rich_paragraph` | 90 KiB | 93 KiB |
+| 126 nested `section` blocks | 244 KiB | 382 KiB |
 
 Both deep documents decode and end in roc-pdf's own depth budget
 (`semantics.inline_depth`, `semantics.container_depth`) on the engines'
 default stacks: wasmtime's `max_wasm_stack` of 512 KiB and Node's of about
 1 MB. With `budgets.max_container_depth` and `max_semantic_depth` raised to
 allow them, the 126 nested sections render, and `corpus/deep-nesting` checks
-that they do from both runtimes on those default stacks. 256, the ceiling, keeps the deepest request at about half of
-wasmtime's default stack. An exhausted engine stack still ends in a trap,
-never a wrong result, but the host cannot tell it apart from other
-unexpected traps (`rp_last_trap` returns 6), so the wrappers report it as an
-internal error. The wrappers keep the engines' default stacks; a thread with
-a smaller stack than the default lowers the depth that fits.
+that they do from both runtimes on those default stacks. 256, the ceiling,
+keeps the deepest request within three quarters of wasmtime's default stack
+on x86-64 and under half on arm64.
+
+Node 22 and later render the 126 nested sections in under 500 KB of V8
+stack (`node --stack-size=500`), both before and after V8 recompiles the
+module's hot functions with its optimizing compiler. Node 20's optimized
+code takes more stack per call: once it is in use, at most 107 nested
+sections (JSON depth 218) fit Node 20's default stack. The npm package
+therefore needs Node 22 or later.
+
+Engine options that add checks to WebAssembly code also take stack.
+wasmtime's epoch interruption raises the 126 nested sections' need to
+538 KiB on x86-64 (336 KiB on arm64), past the default; an embedder of the
+raw module that enables it should raise `max_wasm_stack` to match, as
+`fuzz/fuzz.py` does.
+
+An exhausted engine stack still ends in a trap, never a wrong result, but
+the host cannot tell it apart from other unexpected traps (`rp_last_trap`
+returns 6), so the wrappers report it as an internal error. The wrappers
+keep the engines' default stacks; a thread with a smaller stack than the
+default lowers the depth that fits.

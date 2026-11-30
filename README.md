@@ -28,7 +28,7 @@ dependencies. For Python, pip installs `wasmtime` as a dependency.
 
 ## Documentation
 
-- **Guides:** [JavaScript and TypeScript](npm/README.md) (Node 20 and
+- **Guides:** [JavaScript and TypeScript](npm/README.md) (Node 22 and
   later, Deno, Bun, browsers) and [Python](python/README.md) (CPython 3.11
   and later).
 - **Reference:** every [wire type](docs/reference.md), the
